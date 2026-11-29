@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-//go:embed data/privateFares.json
+//go:embed data/private-fares.json
 var privateFaresJSON []byte
 
 // PrivateFare 構造体は私鉄の運賃区間を定義します。

@@ -856,8 +856,8 @@ func scannerDataHashes(reg *ticketfareio.Registry) map[string]string {
 		"connecting_edges.json": hashBytes(read(graphdata.GetConnectingEdgesReader())),
 		"special_zones.json":    hashBytes(read(graphdataSpecialZonesReader())),
 		"zone_routes.json":      hashBytes(readZoneRoutesBytes()),
-		"specificFares.json":    hashBytes(marshal(reg.GetSpecificFares())),
-		"adjustedFares.json":    hashBytes(marshal(reg.GetAdjustedFares())),
+		"specific-fares.json":   hashBytes(marshal(reg.GetSpecificFares())),
+		"adjusted-fares.json":   hashBytes(marshal(reg.GetAdjustedFares())),
 	}
 }
 

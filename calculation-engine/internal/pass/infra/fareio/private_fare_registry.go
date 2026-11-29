@@ -8,7 +8,7 @@ import (
 	passdomain "calculation-engine/internal/pass/domain"
 )
 
-//go:embed data/privatePassFares.json
+//go:embed data/private-pass-fares.json
 var privatePassFaresJSON []byte
 
 // PrivateFare 構造体は私鉄の定期運賃区間を定義します。

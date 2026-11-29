@@ -104,7 +104,7 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		}
 		// A-河原田: 10km, 津-D: 10km -> JR合計20km
 		// 20kmの本州幹線運賃は330円
-		// 私鉄区間（河原田-津）は520円（privateFares.jsonに定義）
+		// 私鉄区間（河原田-津）は520円（private-fares.jsonに定義）
 		// 合計: 330 + 520 = 850円
 		if res.Fare != 850 {
 			t.Errorf("期待値 850 (JR 330 + 私鉄 520), 実際 %d", res.Fare)

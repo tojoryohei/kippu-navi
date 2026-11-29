@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 // 外房線 新茂原→茂原は2.9kmのJR東日本幹線、加算・バリアフリー料金なし。
 // 乗車券: fare/east.goの第84条の3（1〜3km）、migration.spec.tsの¥160と照合。
-// 定期: pass/infra/fareio/data/eastTrunkFares.jsonの3km欄。
+// 定期: pass/infra/fareio/data/east-trunk-fares.jsonの3km欄。
 // pass/route_split_test.goの同区間・隣接駅の分割なしケースと同じ条件。
 for (const { kind, months, label, fare } of [
   { kind: "ticket", months: 1, label: "乗車券", fare: "¥160" },
