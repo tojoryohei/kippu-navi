@@ -67,7 +67,12 @@ import {
     </ul>
     <p>
       特定運賃：
-      <a class="text-blue-700 underline" href={specificFareSource.url}>
+      <a
+        class="text-blue-700 underline"
+        href={specificFareSource.url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {specificFareSource.title}（PDF）
       </a>
     </p>
@@ -78,7 +83,12 @@ import {
     <ul class="list-inside list-disc space-y-2">
       {sourceFiles.map((file) => (
         <li>
-          <a class="break-all text-blue-700 underline" href={sourceUrl(file)}>
+          <a
+            class="break-all text-blue-700 underline"
+            href={sourceUrl(file)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             {file}
           </a>
         </li>
