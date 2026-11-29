@@ -5,8 +5,7 @@
     "workers/frontend.mjs",
     "src/lib/analytics.ts",
     "src/pwa/client.ts",
-    "src/pwa/service-worker.js",
-    "src/app/split/lib/getOptimalPassWithCache.ts"
+    "src/pwa/service-worker.js"
   ],
   "ignoreBinaries": [
     "go",

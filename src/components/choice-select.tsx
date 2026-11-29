@@ -49,10 +49,10 @@ export default function ChoiceSelect<T>({ inputId, label, describedBy, className
   };
   return <div className={`${prefix} ${className}`}>
     {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- 余白クリックも内部のcomboboxへフォーカスする。 */}
-    <div className={`${prefix}__control${disabled ? ` ${prefix}__control--is-disabled` : ""}${focused ? ` ${prefix}__control--is-focused` : ""}`}
+    <div className={`${prefix}-control${disabled ? ` ${prefix}-control-is-disabled` : ""}${focused ? ` ${prefix}-control-is-focused` : ""}`}
       onClick={() => { if (!disabled) { input.current?.focus(); if (!searchable && !open) moveActive(Math.max(0, selectedIndex)); setOpen(searchable ? true : !open); } }}>
-      <div className={`${prefix}__value-container`}>
-        {!searchable && <span className={`${prefix}__${value ? "single-value" : "placeholder"}`}>{text || placeholder}</span>}
+      <div className={`${prefix}-value-container`}>
+        {!searchable && <span className={`${prefix}-${value ? "single-value" : "placeholder"}`}>{text || placeholder}</span>}
         <input ref={input} id={id} role="combobox" type="text" autoComplete="off" disabled={disabled}
           className={`choice-input${searchable ? "" : " choice-input-readonly"}`}
           aria-label={label} aria-describedby={describedBy} aria-expanded={shown}
@@ -121,15 +121,15 @@ function ChoiceMenu<T>({ id, prefix, options, active, navigation, onHover, value
   const option = (item: T, index: number) => <div id={`${id}-option-${index}`} role="option" tabIndex={-1} aria-selected={value !== null && getKey(item) === getKey(value)}
     aria-disabled={isOptionDisabled?.(item) || undefined}
     aria-setsize={options.length} aria-posinset={index + 1}
-    className={`${isOptionDisabled?.(item) ? "cursor-not-allowed opacity-40 " : ""}${prefix}__option${index === active ? ` ${prefix}__option--is-focused` : ""}${value !== null && getKey(item) === getKey(value) ? ` ${prefix}__option--is-selected` : ""}`}
+    className={`${isOptionDisabled?.(item) ? "cursor-not-allowed opacity-40 " : ""}${prefix}-option${index === active ? ` ${prefix}-option-is-focused` : ""}${value !== null && getKey(item) === getKey(value) ? ` ${prefix}-option-is-selected` : ""}`}
     onPointerMove={event => {
       // ホイールやタッチによる移動で候補フォーカスを変えず、スクロールを引き戻さない。
       if (event.pointerType === "mouse" && (event.movementX || event.movementY)) onHover(index);
     }} onClick={() => select(item)}>{renderOption ? renderOption(item) : getLabel(item)}</div>;
-  return <div className={`${prefix}__menu`}>
-    <div ref={scroll} id={`${id}-listbox`} role="listbox" tabIndex={-1} aria-label="候補" className={`${prefix}__menu-list${virtual ? " choice-virtual-menu" : ""}`}
+  return <div className={`${prefix}-menu`}>
+    <div ref={scroll} id={`${id}-listbox`} role="listbox" tabIndex={-1} aria-label="候補" className={`${prefix}-menu-list${virtual ? " choice-virtual-menu" : ""}`}
       onMouseDown={event => event.preventDefault()}>
-      {options.length === 0 && <div className={`${prefix}__menu-notice ${prefix}__menu-notice--no-options`}>該当する駅がありません</div>}
+      {options.length === 0 && <div className={`${prefix}-menu-notice ${prefix}-menu-notice-no-options`}>該当する駅がありません</div>}
       {virtual ? <div ref={space} className="station-virtual-space">{virtualizer.getVirtualItems().map(item => <div key={item.key} data-index={item.index} className="station-virtual-row" ref={node => {
         if (node) { node.style.transform = `translateY(${item.start}px)`; virtualizer.measureElement(node); }
       }}>{option(options[item.index], item.index)}</div>)}</div> : options.map((item, index) => <div key={index}>{option(item, index)}</div>)}

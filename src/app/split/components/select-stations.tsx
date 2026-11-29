@@ -1,5 +1,5 @@
 import type { Station } from "@/app/types";
-import SelectStation from "@/app/split/components/SelectStation";
+import SelectStation from "@/app/split/components/select-station";
 
 interface SelectStationsProps {
   instanceId: string;

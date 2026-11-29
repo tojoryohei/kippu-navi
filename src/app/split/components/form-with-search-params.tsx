@@ -1,6 +1,6 @@
-import CalculatorHydration from "@/components/CalculatorHydration";
-import Form from "@/app/split/components/Form";
-import CalculatorErrorBoundary from "@/components/CalculatorErrorBoundary";
+import CalculatorHydration from "@/components/calculator-hydration";
+import Form from "@/app/split/components/form";
+import CalculatorErrorBoundary from "@/components/calculator-error-boundary";
 import { useCalculatorLocation } from "@/lib/calculator-location";
 import type { SearchType } from "@/app/types";
 

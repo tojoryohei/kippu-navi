@@ -109,11 +109,11 @@ test("乗車券運賃は専用Workerを使い、定期券・分割ではWorker�
   await page.getByRole("button", { name: "定期券", exact: true }).click();
   await expect(page).toHaveURL(/\/fare\/pass\?/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("定期券");
-  await expect(page.locator(".line-select__control").first()).toHaveCSS(
+  await expect(page.locator(".line-select-control").first()).toHaveCSS(
     "height",
     "38px",
   );
-  await expect(page.locator(".line-select__single-value").first()).toHaveText(
+  await expect(page.locator(".line-select-single-value").first()).toHaveText(
     "外房",
   );
   await expect(page.getByText("計算結果", { exact: true })).toBeVisible();
@@ -337,7 +337,7 @@ test("環境確認中も入力画面が表示され、完了後に計算でき�
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/split.worker*.js", async (route) => {
+  await page.route("**/split-worker*.js", async (route) => {
     await gate;
     await route.continue();
   });
@@ -365,7 +365,7 @@ test("駅入力欄が横幅いっぱいになり候補メニューを表示す�
   expect(dimensions.clientWidth).toBeGreaterThanOrEqual(dimensions.scrollWidth);
   await expect(
     page
-      .locator(".station-select__option")
+      .locator(".station-select-option")
       .filter({ hasText: "鹿島サッカースタジアム" })
       .first(),
   ).toBeVisible();
@@ -393,7 +393,7 @@ test("駅候補のアクセシビリティ通知を画面に露出させない",
     await page.goto(route);
     await expect(page.getByRole("combobox").first()).toBeVisible();
     if (route === "/fare/ticket") {
-      const lineControl = page.locator(".line-select__control").first();
+      const lineControl = page.locator(".line-select-control").first();
       await expect(lineControl).toBeVisible();
     }
     const input = page.getByRole("combobox").first();
@@ -408,7 +408,7 @@ test("駅候補のアクセシビリティ通知を画面に露出させない",
       inputDimensions.scrollWidth,
     );
     const noOptions = page
-      .locator(".station-select__menu-notice--no-options")
+      .locator(".station-select-menu-notice-no-options")
       .first();
     await expect(noOptions).toBeVisible();
     await expect(page.locator("style[data-emotion]")).toHaveCount(0);

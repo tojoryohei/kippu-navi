@@ -1,7 +1,7 @@
 import { SearchOperationError, type EngineCapability, type SearchDiagnostics, type SearchErrorDetails, type SearchErrorStage } from "@/lib/search-errors";
 import { copyDiagnostics, exceptionDiagnostics } from "@/lib/error-diagnostics";
 import { captureUnhandledError } from "@/lib/analytics";
-import engineWorkerUrl from "../app/split/split.worker.ts?worker&url";
+import engineWorkerUrl from "../app/split/split-worker.ts?worker&url";
 import { workerRequest, type ReleaseStatus } from "@/pwa/status";
 
 export interface EngineReadiness {

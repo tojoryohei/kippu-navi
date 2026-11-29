@@ -1,8 +1,8 @@
 import { useRef, type ReactNode } from "react";
-import ChoiceSelect from "@/components/ChoiceSelect";
+import ChoiceSelect from "@/components/choice-select";
 import { RiArrowDownSLine, RiCloseFill } from "react-icons/ri";
 import type { Station } from "@/app/types";
-import SelectStations from "@/app/split/components/SelectStations";
+import SelectStations from "@/app/split/components/select-stations";
 
 const splitOptions = Array.from({ length: 11 }, (_, value) => ({
   value,

@@ -1,4 +1,4 @@
-import stationData from "@/app/split/data/stationDatas.json";
+import stationData from "@/app/split/data/station-data.json";
 
 export const stationCatalog = {
   description: "分割検索画面と共通の正式駅名一覧。nameをそのまま送信してください。掲載は全券種・全区間の計算成立を保証しません。",

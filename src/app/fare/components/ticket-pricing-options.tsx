@@ -1,5 +1,5 @@
-import ChoiceSelect from "@/components/ChoiceSelect";
-import { ticketDiscounts, type PassengerType, type DiscountId } from "@/app/fare/lib/ticketPricing";
+import ChoiceSelect from "@/components/choice-select";
+import { ticketDiscounts, type PassengerType, type DiscountId } from "@/app/fare/lib/ticket-pricing";
 
 interface Props {
   passengerType: PassengerType;

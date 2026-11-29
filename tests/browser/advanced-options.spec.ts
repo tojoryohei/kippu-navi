@@ -13,7 +13,7 @@ test("見出し・キーボード追加・削除・空表示", async ({ page }) 
   await expect(page.locator('[data-calculator-ready="true"]')).toBeVisible();
   const details = page.locator("form details");
   await expect(details.locator("summary")).toHaveText("詳細オプション");
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("2回");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("2回");
   await expect(page.locator("#selected-no-split-stations li")).toHaveCount(1);
   await expect(details).not.toHaveAttribute("open", "");
   await details.locator("summary").focus();
@@ -26,7 +26,7 @@ test("見出し・キーボード追加・削除・空表示", async ({ page }) 
   await splitCount.press("ArrowDown");
   await expect(splitCount).toHaveAttribute('aria-activedescendant', (await page.getByRole('option', { name: '3回', exact: true }).getAttribute('id'))!);
   await splitCount.press("Enter");
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("3回");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("3回");
   const search = page.getByLabel("分割禁止駅", { exact: true });
   await search.fill("しんじゅく");
   await search.press("ArrowDown");
@@ -44,22 +44,22 @@ test("見出し・キーボード追加・削除・空表示", async ({ page }) 
 
 test("券種切り替え・URL復元・計算要求の設定を維持", async ({ page }) => {
   await page.goto("/split/auto/ticket?from=新茂原&to=茂原&noSplitStation=東京&maxSplits=2");
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("2回");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("2回");
   await page.locator("form summary").click();
-  await page.locator(".split-options-search .station-select__control").first().click();
+  await page.locator(".split-options-search .station-select-control").first().click();
   await page.getByRole("option", { name: "3回", exact: true }).click();
   const request = page.waitForRequest(req => req.url().includes("/api/") && new URL(req.url()).searchParams.get("maxSplits") === "3");
   await page.getByRole("button", { name: "乗車券を計算", exact: true }).click();
   expect(new URL((await request).url()).searchParams.getAll("noSplitStation")).toEqual(["東京"]);
   await page.reload();
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("3回");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("3回");
   await expect(page.locator("#selected-no-split-stations li")).toHaveCount(1);
   await page.getByRole("button", { name: "定期券", exact: true }).click();
   await expect(page).toHaveURL(/\/split\/auto\/pass\?/);
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("3回");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("3回");
   await page.locator("form summary").click();
   await page.getByLabel("分割禁止駅", { exact: true }).fill("品川");
-  await expect(page.locator(".split-options-search .station-select__option").first()).toBeVisible();
+  await expect(page.locator(".split-options-search .station-select-option").first()).toBeVisible();
   await page.getByLabel("分割禁止駅", { exact: true }).fill("");
   await page.locator("form summary").click();
   const icPassRequest = page.waitForRequest(req => req.url().includes("/api/split/auto/ic-pass"));
@@ -70,7 +70,7 @@ test("券種切り替え・URL復元・計算要求の設定を維持", async ({
   await expect(page.getByLabel("最大分割数", { exact: true })).toHaveCount(0);
   await expect(page.getByText("1回（固定）", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "乗車券", exact: true }).click();
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("制限なし");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("制限なし");
   await expect.poll(() => new URL(page.url()).searchParams.has("maxSplits")).toBe(false);
 });
 
@@ -89,7 +89,7 @@ test("無制限のmaxSplitsをURLとAPIリクエストから省略する", async
   expect(ticketQuery.has("maxSplits")).toBe(false);
   expect(ticketQuery.has("months")).toBe(false);
   expect(new URL(page.url()).searchParams.has("maxSplits")).toBe(false);
-  await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("制限なし");
+  await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("制限なし");
 
   const passRequest = page.waitForRequest(req => req.url().includes("/api/split/auto/pass"));
   await page.getByRole("button", { name: "定期券", exact: true }).click();
@@ -110,13 +110,13 @@ for (const width of [320, 1280]) {
     await expect(page.getByRole("status").filter({ hasText: "選択済み：0駅" })).toBeVisible();
     await expect(page.getByText("分割しない駅は設定されていません。", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const controls = page.locator(".split-options-search .station-select__control");
+    const controls = page.locator(".split-options-search .station-select-control");
     await expect(controls).toHaveCount(2);
     await page.evaluate(() => window.scrollTo(0, 0));
     await controls.first().click();
     await expect(page.getByRole("listbox")).toBeVisible();
     await page.getByRole("option", { name: "10回", exact: true }).click();
-    await expect(page.locator(".split-count-select .station-select__single-value")).toHaveText("10回");
+    await expect(page.locator(".split-count-select .station-select-single-value")).toHaveText("10回");
   });
 }
 
@@ -129,7 +129,7 @@ test("乗車駅・降車駅を一覧と検索候補から除外", async ({ page 
   await search.fill("新茂原");
   await expect(page.locator(".split-options-search").getByText("該当する駅がありません")).toBeVisible();
   await search.fill("東京");
-  await expect(page.locator(".split-options-search .station-select__option").filter({ hasText: /^とうきょう東京$/ })).toHaveCount(0);
+  await expect(page.locator(".split-options-search .station-select-option").filter({ hasText: /^とうきょう東京$/ })).toHaveCount(0);
   await page.getByRole("combobox").first().fill("新宿");
   await expect(page.locator("#selected-no-split-stations li")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "新茂原を分割しない駅から削除" })).toBeVisible();

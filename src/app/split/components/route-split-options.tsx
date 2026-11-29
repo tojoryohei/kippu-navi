@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import AdvancedOptions from "@/app/split/components/AdvancedOptions";
+import AdvancedOptions from "@/app/split/components/advanced-options";
 import { createEngineClient } from "@/lib/engine-client";
 import type { PathStep, Station } from "@/app/types";
 

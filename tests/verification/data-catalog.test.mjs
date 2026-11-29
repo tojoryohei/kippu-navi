@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fareCalculationHref } from '../../src/lib/fare-route-link.ts';
-import { parseRoute } from '../../src/app/fare/lib/routeParser.ts';
+import { parseRoute } from '../../src/app/fare/lib/route-parser.ts';
 import routeLines from '../../src/app/fare/data/lines.json' with { type: 'json' };
 import routeStations from '../../src/app/fare/data/stations.json' with { type: 'json' };
 import { catalogLines, distances, lineHref, fareRecords, downloadData, toCsv } from '../../src/lib/data-catalog.ts';

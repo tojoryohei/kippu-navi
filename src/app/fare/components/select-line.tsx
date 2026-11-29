@@ -1,4 +1,4 @@
-import ChoiceSelect from "@/components/ChoiceSelect";
+import ChoiceSelect from "@/components/choice-select";
 import type { SelectLineProps } from "@/app/types";
 
 export default function SelectLine({ instanceId, value, onChange, options, isDisabled }: SelectLineProps) {

@@ -58,7 +58,7 @@ test("Workerの読込失敗を元の検索に記録し、通常の計算ボタ�
       }
       return route.fulfill({ status: 200, json: {} });
     }
-    if (/\/split\.worker[^/]*\.js$/.test(url.pathname)) {
+    if (/\/split-worker[^/]*\.js$/.test(url.pathname)) {
       if (route.request().resourceType() === "fetch") return route.fulfill({ status: 503, contentType: "text/html", body: "unavailable" });
       if (++loads <= 2) return route.abort();
     }
@@ -105,7 +105,7 @@ test("Workerの読込失敗を元の検索に記録し、通常の計算ボタ�
   expect(workerEvents.every(event => event.contexts.engine_diagnostics.workerScriptProbe?.status === 503)).toBe(true);
   expect(workerEvents[0].tags.failure_id).toBeTruthy();
   expect(info.urls).toHaveLength(3);
-  expect(info.urls[0]).toMatch(/\/_astro\/split\.worker.+\.js$/);
+  expect(info.urls[0]).toMatch(/\/_astro\/split-worker.+\.js$/);
   expect(info.urls[1]).toBe(info.urls[0]);
   expect(info.urls[2]).toBe(info.urls[0]);
   expect(info.locations.some(location => location.endsWith(info.urls[2]))).toBe(true);
@@ -120,7 +120,7 @@ for (const auto of [false, true]) test(`旧Workerの404は入力条件を残し�
     const url = new URL(route.request().url());
     if (!["localhost", "127.0.0.1"].includes(url.hostname)) return route.abort();
     if (url.pathname.startsWith("/api/")) return route.fulfill({ json: { normal: ["新橋", "品川"], results: [["新橋", "品川"]] } });
-    if (missing && /\/split\.worker[^/]*\.js$/.test(url.pathname)) {
+    if (missing && /\/split-worker[^/]*\.js$/.test(url.pathname)) {
       // 診断の404が返るまでに変更した入力も、自動更新時に保持する。
       const attempt = ++loads;
       await gate;
@@ -134,7 +134,7 @@ for (const auto of [false, true]) test(`旧Workerの404は入力条件を残し�
     : "/fare/ticket?" + new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" }));
   await selectStation(page, page.getByRole("combobox").first(), "新橋");
   if (!auto) {
-    await page.locator(".line-select__control").first().click();
+    await page.locator(".line-select-control").first().click();
     await page.getByRole("option", { name: "東海道", exact: true }).click();
     await selectStation(page, page.getByRole("combobox").nth(2), "品川");
   }
@@ -152,7 +152,7 @@ test("自動更新後もWorkerが404なら再更新せず案内文だけを表�
     const url = new URL(route.request().url());
     if (!["localhost", "127.0.0.1"].includes(url.hostname)) return route.abort();
     if (route.request().isNavigationRequest()) documents++;
-    if (/\/split\.worker[^/]*\.js$/.test(url.pathname)) return route.fulfill({ status: 404, body: "missing" });
+    if (/\/split-worker[^/]*\.js$/.test(url.pathname)) return route.fulfill({ status: 404, body: "missing" });
     return route.continue();
   });
   await page.goto("/fare/ticket?" + new URLSearchParams({ route: "東京[東海道]品川" }));
@@ -296,7 +296,7 @@ for (const { api, missingWorker, message } of [
     await context.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") return route.abort();
-      if (!/\/split\.worker[^/]*\.js$/.test(url.pathname)) return route.continue();
+      if (!/\/split-worker[^/]*\.js$/.test(url.pathname)) return route.continue();
       workerLoads++;
       const response = await route.fetch();
       return route.fulfill({
@@ -330,7 +330,7 @@ for (const { legacy, late } of [{ legacy: true, late: false }, { legacy: true, l
         apiRequests++;
         return route.fulfill({ json: { normal: ["東京", "品川"], results: [["東京", "品川"]] } });
       }
-      if (/\/split\.worker[^/]*\.js$/.test(url.pathname)) {
+      if (/\/split-worker[^/]*\.js$/.test(url.pathname)) {
         workerLoads++;
         const response = await route.fetch();
         const body = await response.text();

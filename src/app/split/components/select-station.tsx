@@ -1,5 +1,5 @@
-import StationSelect from "@/components/StationSelect";
-import stationData from "@/app/split/data/stationDatas.json";
+import StationSelect from "@/components/station-select";
+import stationData from "@/app/split/data/station-data.json";
 import type { Station, SelectStationProps } from "@/app/types";
 
 interface Props extends SelectStationProps {

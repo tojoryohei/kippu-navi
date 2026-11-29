@@ -1,7 +1,7 @@
-import { normalizeTicketPricing } from "@/app/fare/lib/ticketPricing";
-import CalculatorHydration from "@/components/CalculatorHydration";
-import Form from "@/app/fare/components/Form";
-import CalculatorErrorBoundary from "@/components/CalculatorErrorBoundary";
+import { normalizeTicketPricing } from "@/app/fare/lib/ticket-pricing";
+import CalculatorHydration from "@/components/calculator-hydration";
+import Form from "@/app/fare/components/form";
+import CalculatorErrorBoundary from "@/components/calculator-error-boundary";
 import { useCalculatorLocation } from "@/lib/calculator-location";
 import type { SearchType, CalculationMode } from "@/app/types";
 

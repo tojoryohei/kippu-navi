@@ -1,4 +1,4 @@
-import { parseRoute } from '../app/fare/lib/routeParser.ts';
+import { parseRoute } from '../app/fare/lib/route-parser.ts';
 import stations from '../app/fare/data/stations.json' with { type: 'json' };
 import lines from '../app/fare/data/lines.json' with { type: 'json' };
 

@@ -1,8 +1,8 @@
 ---
-import Layout from "@/layouts/Layout.astro";
+import Layout from "@/layouts/layout.astro";
 import { RiShuffleFill } from "react-icons/ri";
-import CalculatorScope from "@/components/CalculatorScope.astro";
-import CalculatorResources from "@/components/CalculatorResources.astro";
+import CalculatorScope from "@/components/calculator-scope.astro";
+import CalculatorResources from "@/components/calculator-resources.astro";
 
 const metadata = {
   title: "分割乗車券計算（経路自動検索）",
@@ -34,7 +34,7 @@ const jsonLd = {
   },
 };
 
-import Calculator from "@/app/split/components/FormWithSearchParams";
+import Calculator from "@/app/split/components/form-with-search-params";
 ---
 
 <Layout metadata={metadata}>
