@@ -8,6 +8,10 @@
   @apply content-card p-5 sm:p-8;
 }
 
+@utility page-title {
+  @apply text-2xl font-bold text-slate-900 sm:text-3xl;
+}
+
 @utility section-heading {
   @apply mb-4 border-b border-slate-200 pb-2 text-2xl font-bold text-slate-800;
 }
