@@ -39,6 +39,9 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Check frontend formatting
+        run: npm run format:check
+
       - name: Test Cloudflare Worker
         run: npm run test:worker
 
@@ -171,6 +174,15 @@ jobs:
 
       - name: Setup Takumi Guard for Go
         uses: flatt-security/setup-takumi-guard-golang@02545d3425218766aac4dca114dcc3f6eaa0df4a # v1
+
+      - name: Check Go formatting
+        working-directory: calculation-engine
+        run: |
+          unformatted=$(gofmt -l .)
+          if [[ -n "$unformatted" ]]; then
+            printf '以下のファイルを gofmt で整形してください。\n%s\n' "$unformatted"
+            exit 1
+          fi
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9

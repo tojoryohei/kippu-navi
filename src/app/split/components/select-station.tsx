@@ -7,6 +7,26 @@ interface Props extends SelectStationProps {
   describedBy?: string;
   className?: string;
 }
-export default function SelectStation({ instanceId, value, onChange, options, isDisabled, mode = "input", describedBy, className }: Props) {
-  return <StationSelect inputId={instanceId} value={value} onChange={onChange} options={options ?? stationData as Station[]} disabled={isDisabled} mode={mode} describedBy={describedBy} className={className} />;
+export default function SelectStation({
+  instanceId,
+  value,
+  onChange,
+  options,
+  isDisabled,
+  mode = "input",
+  describedBy,
+  className,
+}: Props) {
+  return (
+    <StationSelect
+      inputId={instanceId}
+      value={value}
+      onChange={onChange}
+      options={options ?? (stationData as Station[])}
+      disabled={isDisabled}
+      mode={mode}
+      describedBy={describedBy}
+      className={className}
+    />
+  );
 }

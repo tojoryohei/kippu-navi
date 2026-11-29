@@ -1,9 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
 // CIでは同じビルドの資材を配置済みなので、predevでの再生成を省く。
-const devCommand = process.env.PLAYWRIGHT_PREBUILT === "1"
-  ? "npm --ignore-scripts run dev"
-  : "npm run dev";
+const devCommand =
+  process.env.PLAYWRIGHT_PREBUILT === "1"
+    ? "npm --ignore-scripts run dev"
+    : "npm run dev";
 
 export default defineConfig({
   testDir: "./tests/dev",

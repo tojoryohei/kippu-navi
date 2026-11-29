@@ -8,7 +8,13 @@ const metadata = {
 ---
 
 <Layout metadata={metadata}>
-  <aside class="mx-auto mt-6 max-w-4xl px-4 text-sm text-slate-600">技術上の最適化と、実際の発売可否は別です。<a class="text-blue-700 underline" href="/articles/calculation-scope">対応券種・探索範囲・購入前の確認事項</a>をご確認ください。</aside>
+  <aside class="mx-auto mt-6 max-w-4xl px-4 text-sm text-slate-600">
+    技術上の最適化と、実際の発売可否は別です。
+    <a class="text-blue-700 underline" href="/articles/calculation-scope">
+      対応券種・探索範囲・購入前の確認事項
+    </a>
+    をご確認ください。
+  </aside>
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <header class="text-center mb-8">
@@ -70,14 +76,10 @@ const metadata = {
     </nav>
 
     {/* コンテンツコンテナ */}
-    <div
-      class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 space-y-12"
-    >
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 space-y-12">
       {/* 1. なぜきっぷを分割すると安くなるのか？ */}
       <section id="why-split" class="scroll-mt-20">
-        <h2
-          class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center"
-        >
+        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
           {"1. なぜきっぷを分割すると安くなるのか？"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -97,22 +99,20 @@ const metadata = {
                   "運賃のキロ単価は一定ではなく、距離帯によって変動するため、分割した方が安価となる場合があります。"
                 }
               </p>
-              <div
-                class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700"
-              >
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
                   【例：横浜駅〜東京駅（東海道本線）の場合】
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong> 営業キロ28.8kmは「26km～30km」の運賃帯（28kmとして計算）となり、消費税や端数処理を経て<strong
-                      >530円</strong
-                    >となります。
+                    <strong>通しで購入：</strong>{" "}
+                    営業キロ28.8kmは「26km～30km」の運賃帯（28kmとして計算）となり、消費税や端数処理を経て
+                    <strong>530円</strong>となります。
                   </li>
                   <li>
-                    <strong>蒲田駅で分割：</strong> 横浜〜蒲田（14.4km）、蒲田〜東京（14.4km）はそれぞれ「10km～15km」の運賃帯（13kmとして計算）となり、260円×2枚で<strong
-                      >520円</strong
-                    >となります。
+                    <strong>蒲田駅で分割：</strong>{" "}
+                    横浜〜蒲田（14.4km）、蒲田〜東京（14.4km）はそれぞれ「10km～15km」の運賃帯（13kmとして計算）となり、260円×2枚で
+                    <strong>520円</strong>となります。
                   </li>
                 </ul>
                 <p class="mt-2">結果として、分割するだけで10円安くなります。</p>
@@ -131,7 +131,9 @@ const metadata = {
                         refY="3.5"
                         orient="auto"
                       >
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#374151"
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#374151"
                         ></polygon>
                       </marker>
                     </defs>
@@ -143,7 +145,8 @@ const metadata = {
                       x2="700"
                       y2="125"
                       stroke="#9CA3AF"
-                      stroke-width="4"></line>
+                      stroke-width="4"
+                    ></line>
 
                     {/* 2. 上部の矢印（通し運賃：横浜〜東京） */}
                     <line
@@ -153,7 +156,8 @@ const metadata = {
                       y2="70"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="400"
                       y="55"
@@ -172,7 +176,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="242.5"
                       y="205"
@@ -191,7 +196,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="557.5"
                       y="205"
@@ -210,14 +216,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="100"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">横浜</text
+                      class="text-base font-bold"
                     >
+                      横浜
+                    </text>
 
                     {/* 蒲田駅 */}
                     <circle
@@ -226,14 +235,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="400"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">蒲田</text
+                      class="text-base font-bold"
                     >
+                      蒲田
+                    </text>
 
                     {/* 東京駅 */}
                     <circle
@@ -242,14 +254,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="700"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">東京</text
+                      class="text-base font-bold"
                     >
+                      東京
+                    </text>
                   </svg>
                 </div>
               </div>
@@ -264,29 +279,27 @@ const metadata = {
                   "私鉄などと競合する区間には、通常の距離制運賃よりも安い「特定運賃」が設定されていることがあり、その区間を独立させて分割することで全体が安くなります。"
                 }
               </p>
-              <div
-                class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700"
-              >
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
                   【例：横浜駅〜池袋駅（東海道本線・山手線）の場合】
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong> 営業キロ37.4kmに対する通常計算で<strong
-                      >720円</strong
-                    >となります。
+                    <strong>通しで購入：</strong>{" "}
+                    営業キロ37.4kmに対する通常計算で<strong>720円</strong>
+                    となります。
                   </li>
                   <li>
-                    <strong>渋谷駅で分割：</strong> 営業キロ29.2kmに対する運賃は530円ですが、渋谷〜横浜間には東急東横線に対抗するための「特定運賃」が設定されており、特例として<strong
-                      >440円</strong
-                    >となります。池袋〜渋谷間は通常の計算による<strong
-                      >210円</strong
-                    >です。
+                    <strong>渋谷駅で分割：</strong>{" "}
+                    営業キロ29.2kmに対する運賃は530円ですが、渋谷〜横浜間には東急東横線に対抗するための「特定運賃」が設定されており、特例として
+                    <strong>440円</strong>
+                    となります。池袋〜渋谷間は通常の計算による
+                    <strong>210円</strong>です。
                   </li>
                 </ul>
                 <p class="mt-2">
-                  これらを合計すると<strong>650円</strong
-                  >となり、特定運賃の恩恵を受けることで通しで買うよりも安くなります。
+                  これらを合計すると<strong>650円</strong>
+                  となり、特定運賃の恩恵を受けることで通しで買うよりも安くなります。
                 </p>
                 <div class="w-full flex justify-center my-8 overflow-x-auto">
                   <svg
@@ -303,7 +316,9 @@ const metadata = {
                         refY="3.5"
                         orient="auto"
                       >
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#374151"
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#374151"
                         ></polygon>
                       </marker>
                     </defs>
@@ -315,7 +330,8 @@ const metadata = {
                       x2="700"
                       y2="125"
                       stroke="#9CA3AF"
-                      stroke-width="4"></line>
+                      stroke-width="4"
+                    ></line>
 
                     {/* 2. 上部の矢印（通し運賃） */}
                     <line
@@ -325,7 +341,8 @@ const metadata = {
                       y2="70"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="400"
                       y="55"
@@ -344,7 +361,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="292.5"
                       y="205"
@@ -363,7 +381,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="607.5"
                       y="205"
@@ -382,14 +401,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="100"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">横浜</text
+                      class="text-base font-bold"
                     >
+                      横浜
+                    </text>
 
                     {/* 渋谷駅 */}
                     <circle
@@ -398,14 +420,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="500"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">渋谷</text
+                      class="text-base font-bold"
                     >
+                      渋谷
+                    </text>
 
                     {/* 池袋駅 */}
                     <circle
@@ -414,14 +439,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="700"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">池袋</text
+                      class="text-base font-bold"
                     >
+                      池袋
+                    </text>
                   </svg>
                 </div>
               </div>
@@ -436,27 +464,26 @@ const metadata = {
                   "これは①とよく似ています。営業キロが長くなるにつれて運賃が上昇する間隔が広がるため（例：50kmまでは5kmごと、101km〜600kmは20kmごと）、短距離の乗車券を別途購入して長距離側の営業キロを調整することで、全体を低減できる場合があります。"
                 }
               </p>
-              <div
-                class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700"
-              >
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
                   【例：福山駅〜静岡駅（山陽本線・東海道本線）の場合】
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong> 営業キロ611.0kmは「601km～640km」の運賃帯（620kmとして計算）となり<strong
-                      >9,790円</strong
-                    >となります。
+                    <strong>通しで購入：</strong>{" "}
+                    営業キロ611.0kmは「601km～640km」の運賃帯（620kmとして計算）となり
+                    <strong>9,790円</strong>となります。
                   </li>
                   <li>
-                    <strong>焼津駅で分割：</strong> 営業キロ597.5kmは「581km～600km」の運賃帯（590kmとして計算）となり、<strong
-                      >9,460円</strong
-                    >となります。焼津から静岡は13.5kmで240円です。1.5km分は無駄になりますが、先述の7.5km分の運賃削減効果（通し運賃の620km帯から590km帯への引き下げによる差額）が上回るため、全体として安くなります。
+                    <strong>焼津駅で分割：</strong>{" "}
+                    営業キロ597.5kmは「581km～600km」の運賃帯（590kmとして計算）となり、
+                    <strong>9,460円</strong>
+                    となります。焼津から静岡は13.5kmで240円です。1.5km分は無駄になりますが、先述の7.5km分の運賃削減効果（通し運賃の620km帯から590km帯への引き下げによる差額）が上回るため、全体として安くなります。
                   </li>
                 </ul>
                 <p class="mt-2">
-                  これらを合計すると<strong>9,700円</strong
-                  >となり、営業キロの幅を小さく調整することで通しで買うよりも安くなります。
+                  これらを合計すると<strong>9,700円</strong>
+                  となり、営業キロの幅を小さく調整することで通しで買うよりも安くなります。
                 </p>
                 <div class="w-full flex justify-center my-8 overflow-x-auto">
                   <svg
@@ -473,7 +500,9 @@ const metadata = {
                         refY="3.5"
                         orient="auto"
                       >
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#374151"
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#374151"
                         ></polygon>
                       </marker>
                     </defs>
@@ -485,7 +514,8 @@ const metadata = {
                       x2="700"
                       y2="125"
                       stroke="#9CA3AF"
-                      stroke-width="4"></line>
+                      stroke-width="4"
+                    ></line>
 
                     {/* 2. 上部の矢印（通し運賃） */}
                     <line
@@ -495,7 +525,8 @@ const metadata = {
                       y2="70"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="400"
                       y="55"
@@ -514,7 +545,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="292.5"
                       y="205"
@@ -533,7 +565,8 @@ const metadata = {
                       y2="180"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="607.5"
                       y="205"
@@ -552,14 +585,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="100"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">福山</text
+                      class="text-base font-bold"
                     >
+                      福山
+                    </text>
 
                     {/* 焼津駅 */}
                     <circle
@@ -568,14 +604,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="500"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">焼津</text
+                      class="text-base font-bold"
                     >
+                      焼津
+                    </text>
 
                     {/* 静岡駅 */}
                     <circle
@@ -584,14 +623,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="700"
                       y="152"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">静岡</text
+                      class="text-base font-bold"
                     >
+                      静岡
+                    </text>
                   </svg>
                 </div>
               </div>
@@ -606,22 +648,20 @@ const metadata = {
                   "割安な「電車特定区間」と通常の「幹線」をまたがって乗車する場合、全区間が割高な幹線の賃率で計算されてしまうため、境界付近で分割して電車特定区間を独立させます。"
                 }
               </p>
-              <div
-                class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700"
-              >
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
                   【例：久宝寺駅〜大河原駅（関西本線）の場合】
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong> 営業キロ55.5kmは「51km～60km」の運賃帯で幹線の賃率として計算され、消費税や端数処理を経て<strong
-                      >990円</strong
-                    >となります。
+                    <strong>通しで購入：</strong>{" "}
+                    営業キロ55.5kmは「51km～60km」の運賃帯で幹線の賃率として計算され、消費税や端数処理を経て
+                    <strong>990円</strong>となります。
                   </li>
                   <li>
-                    <strong>法隆寺駅と木津駅で分割：</strong> 3つの分割区間の営業キロはそれぞれ「16km～20km」の運賃帯（18kmとして計算）となり、幹線運賃のままだとそれぞれ330円となります。しかし、法隆寺駅で分割することにより久宝寺駅～法隆寺駅間が電車特定区間内完結で320円となり、合計は<strong
-                      >980円</strong
-                    >となります。
+                    <strong>法隆寺駅と木津駅で分割：</strong>{" "}
+                    3つの分割区間の営業キロはそれぞれ「16km～20km」の運賃帯（18kmとして計算）となり、幹線運賃のままだとそれぞれ330円となります。しかし、法隆寺駅で分割することにより久宝寺駅～法隆寺駅間が電車特定区間内完結で320円となり、合計は
+                    <strong>980円</strong>となります。
                   </li>
                 </ul>
                 <p class="mt-2">結果として、分割すると10円安くなります。</p>
@@ -640,7 +680,9 @@ const metadata = {
                         refY="3.5"
                         orient="auto"
                       >
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#374151"
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#374151"
                         ></polygon>
                       </marker>
                     </defs>
@@ -656,7 +698,8 @@ const metadata = {
                       fill="#F3F4F6"
                       stroke="#9CA3AF"
                       stroke-width="2"
-                      stroke-dasharray="6 4"></rect>
+                      stroke-dasharray="6 4"
+                    ></rect>
                     {/* 背景エリアのラベル */}
                     <text
                       x="200"
@@ -675,7 +718,8 @@ const metadata = {
                       x2="700"
                       y2="150"
                       stroke="#9CA3AF"
-                      stroke-width="4"></line>
+                      stroke-width="4"
+                    ></line>
 
                     {/* 2. 上部の矢印（通し運賃） */}
                     <line
@@ -685,10 +729,9 @@ const metadata = {
                       y2="100"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
-                    {
-                      /* テキストは特定区間のラベルと被らないよう、右側（木津駅付近）に配置 */
-                    }
+                      marker-end="url(#arrowhead)"
+                    ></line>
+                    {/* テキストは特定区間のラベルと被らないよう、右側（木津駅付近）に配置 */}
                     <text
                       x="500"
                       y="85"
@@ -707,7 +750,8 @@ const metadata = {
                       y2="210"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="192.5"
                       y="235"
@@ -726,7 +770,8 @@ const metadata = {
                       y2="210"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="400"
                       y="235"
@@ -745,7 +790,8 @@ const metadata = {
                       y2="210"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="607.5"
                       y="235"
@@ -764,14 +810,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="100"
                       y="177"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">久宝寺</text
+                      class="text-base font-bold"
                     >
+                      久宝寺
+                    </text>
 
                     {/* 法隆寺駅 */}
                     <circle
@@ -780,14 +829,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="300"
                       y="177"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">法隆寺</text
+                      class="text-base font-bold"
                     >
+                      法隆寺
+                    </text>
 
                     {/* 木津駅 */}
                     <circle
@@ -796,14 +848,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="500"
                       y="177"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">木津</text
+                      class="text-base font-bold"
                     >
+                      木津
+                    </text>
 
                     {/* 大河原駅 */}
                     <circle
@@ -812,14 +867,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="700"
                       y="177"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">大河原</text
+                      class="text-base font-bold"
                     >
+                      大河原
+                    </text>
                   </svg>
                 </div>
               </div>
@@ -834,31 +892,27 @@ const metadata = {
                   "分割することにより、特定都区市内の特例制度を利用して運賃計算経路を短縮したり、逆に特例の適用を避けるために境界駅で分割することで安くなることがあります。"
                 }
               </p>
-              <div
-                class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700"
-              >
+              <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
                   【例：宮島口駅〜網干駅（山陽本線）の場合】
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong> 営業キロ261.1kmは「261km～280km」の運賃帯で<strong
-                      >4,840円</strong
-                    >となります。
+                    <strong>通しで購入：</strong>{" "}
+                    営業キロ261.1kmは「261km～280km」の運賃帯で
+                    <strong>4,840円</strong>となります。
                   </li>
                   <li>
-                    <strong>五日市駅で分割：</strong> 五日市駅は広島市内にあるので、五日市〜網干（251.7km）は、「広島市内→網干」として中心駅の広島駅からの運賃計算です。広島～網干（239.6km）は「221～240km」の運賃帯（230kmとして計算）となり、<strong
-                      >4,070円</strong
-                    >となります。
+                    <strong>五日市駅で分割：</strong>{" "}
+                    五日市駅は広島市内にあるので、五日市〜網干（251.7km）は、「広島市内→網干」として中心駅の広島駅からの運賃計算です。広島～網干（239.6km）は「221～240km」の運賃帯（230kmとして計算）となり、
+                    <strong>4,070円</strong>となります。
                   </li>
                 </ul>
                 <p class="mt-2">
                   結果として、分割するだけで250円安くなります。
                 </p>
                 <div class="w-full flex justify-center my-8 overflow-x-auto">
-                  {
-                    /* viewBoxで描画領域を定義（幅800, 高さ280に拡張してゾーンを収める） */
-                  }
+                  {/* viewBoxで描画領域を定義（幅800, 高さ280に拡張してゾーンを収める） */}
                   <svg
                     viewBox="0 0 800 280"
                     class="w-full max-w-3xl min-w-150 h-auto font-sans"
@@ -873,7 +927,9 @@ const metadata = {
                         refY="3.5"
                         orient="auto"
                       >
-                        <polygon points="0 0, 10 3.5, 0 7" fill="#374151"
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#374151"
                         ></polygon>
                       </marker>
                     </defs>
@@ -888,7 +944,8 @@ const metadata = {
                       fill="#F3F4F6"
                       stroke="#9CA3AF"
                       stroke-width="2"
-                      stroke-dasharray="6 6"></rect>
+                      stroke-dasharray="6 6"
+                    ></rect>
                     <text
                       x="400"
                       y="55"
@@ -916,7 +973,8 @@ const metadata = {
                       y2="95"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
 
                     {/* 3. 中心駅のラベル */}
                     <text
@@ -936,7 +994,8 @@ const metadata = {
                       x2="700"
                       y2="150"
                       stroke="#9CA3AF"
-                      stroke-width="4"></line>
+                      stroke-width="4"
+                    ></line>
 
                     {/* 5. 下部の矢印1（宮島口〜五日市の分割運賃） */}
                     <line
@@ -946,7 +1005,8 @@ const metadata = {
                       y2="220"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="195"
                       y="245"
@@ -965,7 +1025,8 @@ const metadata = {
                       y2="220"
                       stroke="#374151"
                       stroke-width="2"
-                      marker-end="url(#arrowhead)"></line>
+                      marker-end="url(#arrowhead)"
+                    ></line>
                     <text
                       x="550"
                       y="245"
@@ -984,14 +1045,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="100"
                       y="178"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">宮島口</text
+                      class="text-base font-bold"
                     >
+                      宮島口
+                    </text>
 
                     {/* 五日市駅 */}
                     <circle
@@ -1000,14 +1064,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="300"
                       y="178"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">五日市</text
+                      class="text-base font-bold"
                     >
+                      五日市
+                    </text>
 
                     {/* 広島駅 */}
                     <circle
@@ -1016,14 +1083,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="400"
                       y="178"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">広島</text
+                      class="text-base font-bold"
                     >
+                      広島
+                    </text>
 
                     {/* 網干駅 */}
                     <circle
@@ -1032,14 +1102,17 @@ const metadata = {
                       r="8"
                       fill="white"
                       stroke="#111827"
-                      stroke-width="3"></circle>
+                      stroke-width="3"
+                    ></circle>
                     <text
                       x="700"
                       y="178"
                       text-anchor="middle"
                       fill="#111827"
-                      class="text-base font-bold">網干</text
+                      class="text-base font-bold"
                     >
+                      網干
+                    </text>
                   </svg>
                 </div>
               </div>
@@ -1050,9 +1123,7 @@ const metadata = {
 
       {/* 2. 当サイトの探索アルゴリズムと技術的優位性 */}
       <section id="algorithm" class="scroll-mt-20">
-        <h2
-          class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center"
-        >
+        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
           {"2. 当サイトの探索アルゴリズムと技術的優位性"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1071,22 +1142,19 @@ const metadata = {
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div
-              class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm"
-            >
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
                 経路入力不要の自動探索
               </h3>
               <p class="text-sm text-slate-700">
-                K-最短経路アルゴリズム（{"Yen's Algorithm"}{
+                K-最短経路アルゴリズム（{"Yen's Algorithm"}
+                {
                   "）を応用することで、利用者が自ら経路を入力することなく、分割乗車券によって安価となる「迂回経路」も含めた候補ルートの列挙を自動で行います。"
                 }
               </p>
             </div>
 
-            <div
-              class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm"
-            >
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
                 ヒューリスティック探索の不採用
               </h3>
@@ -1097,9 +1165,7 @@ const metadata = {
               </p>
             </div>
 
-            <div
-              class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm"
-            >
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
                 同額パターンの比較
               </h3>
@@ -1110,9 +1176,7 @@ const metadata = {
               </p>
             </div>
 
-            <div
-              class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm"
-            >
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
                 多層キャッシュによる高速化
               </h3>
@@ -1128,9 +1192,7 @@ const metadata = {
 
       {/* 3. 運賃の「逆転現象」への対応 */}
       <section id="reversal-phenomenon" class="scroll-mt-20">
-        <h2
-          class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center"
-        >
+        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
           {"3. 運賃の「逆転現象」への対応"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1157,9 +1219,7 @@ const metadata = {
 
       {/* 4. 技術情報 */}
       <section id="technical-info" class="scroll-mt-20">
-        <h2
-          class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center"
-        >
+        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
           {"4. 技術情報"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1173,74 +1233,72 @@ const metadata = {
             技術スタック
           </h3>
           <div class="overflow-x-auto mb-8">
-            <table
-              class="w-full text-left border-collapse text-sm border-slate-200"
-            >
+            <table class="w-full text-left border-collapse text-sm border-slate-200">
               <thead>
                 <tr class="bg-slate-50 border-b border-slate-200">
                   <th class="p-3 font-semibold text-slate-700">領域</th>
                   <th class="p-3 font-semibold text-slate-700">技術・ツール</th>
-                  <th class="p-3 font-semibold text-slate-700"
-                    >採用の目的・意図</th
-                  >
+                  <th class="p-3 font-semibold text-slate-700">
+                    採用の目的・意図
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 text-slate-700">
                 <tr>
                   <td class="p-3 font-medium text-slate-900">Frontend</td>
                   <td class="p-3">Astro, React Islands, TypeScript</td>
-                  <td class="p-3 text-slate-600"
-                    >静的HTMLを配信し、計算フォームだけをReactで動作させます。画面遷移はClientRouterで処理します。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    静的HTMLを配信し、計算フォームだけをReactで動作させます。画面遷移はClientRouterで処理します。
+                  </td>
                 </tr>
                 <tr>
                   <td class="p-3 font-medium text-slate-900">Styling</td>
                   <td class="p-3">Tailwind CSS</td>
-                  <td class="p-3 text-slate-600"
-                    >一貫性のあるモダンなUIデザインの迅速な実装と、クリーンなスタイル管理。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    一貫性のあるモダンなUIデザインの迅速な実装と、クリーンなスタイル管理。
+                  </td>
                 </tr>
                 <tr>
                   <td class="p-3 font-medium text-slate-900">Backend / API</td>
                   <td class="p-3">Go API / Cloud Run</td>
-                  <td class="p-3 text-slate-600"
-                    >分割計算の経路探索をGo APIで実行し、Cloudflare
-                    Worker経由で同一オリジンから呼び出します。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    分割計算の経路探索をGo APIで実行し、Cloudflare
+                    Worker経由で同一オリジンから呼び出します。
+                  </td>
                 </tr>
                 <tr>
-                  <td class="p-3 font-medium text-slate-900"
-                    >Precomputed Data</td
-                  >
+                  <td class="p-3 font-medium text-slate-900">
+                    Precomputed Data
+                  </td>
                   <td class="p-3">事前計算バイナリ</td>
-                  <td class="p-3 text-slate-600"
-                    >運賃と距離の事前計算データをGo
-                    APIが読み込み、検索時の計算量を抑えます。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    運賃と距離の事前計算データをGo
+                    APIが読み込み、検索時の計算量を抑えます。
+                  </td>
                 </tr>
                 <tr>
                   <td class="p-3 font-medium text-slate-900">Infrastructure</td>
                   <td class="p-3">Cloudflare / Google Cloud Run</td>
-                  <td class="p-3 text-slate-600"
-                    >ステートレスなコンテナによる安定稼働と、アクセス状況に応じた柔軟なオートスケーリング。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    ステートレスなコンテナによる安定稼働と、アクセス状況に応じた柔軟なオートスケーリング。
+                  </td>
                 </tr>
                 <tr>
                   <td class="p-3 font-medium text-slate-900">Object Storage</td>
                   <td class="p-3">Cloudflare Workers Static Assets</td>
-                  <td class="p-3 text-slate-600"
-                    >WASMとグラフBINを内容ハッシュ付きURLで配信し、UIだけの更新ではブラウザのエンジンキャッシュを再利用します。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    WASMとグラフBINを内容ハッシュ付きURLで配信し、UIだけの更新ではブラウザのエンジンキャッシュを再利用します。
+                  </td>
                 </tr>
                 <tr>
-                  <td class="p-3 font-medium text-slate-900"
-                    >CI/CD / DevSecOps</td
-                  >
+                  <td class="p-3 font-medium text-slate-900">
+                    CI/CD / DevSecOps
+                  </td>
                   <td class="p-3">GitHub Actions, Takumi Guard</td>
-                  <td class="p-3 text-slate-600"
-                    >自動テスト・Strict
-                    Lintの実施、npmパッケージのサプライチェーン攻撃対策、およびブランチごとのプレビュー環境自動生成。</td
-                  >
+                  <td class="p-3 text-slate-600">
+                    自動テスト・Strict
+                    Lintの実施、npmパッケージのサプライチェーン攻撃対策、およびブランチごとのプレビュー環境自動生成。
+                  </td>
                 </tr>
               </tbody>
             </table>

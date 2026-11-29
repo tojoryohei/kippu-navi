@@ -1,6 +1,6 @@
-import type { SearchErrorDetails } from './search-errors';
+import type { SearchErrorDetails } from "./search-errors";
 
-const PREFIX = 'worker-reload-pending:';
+const PREFIX = "worker-reload-pending:";
 const MAX_AGE_MS = 30 * 60_000;
 export interface EngineReloadRecovery {
   failureId?: string;
@@ -12,14 +12,17 @@ export interface EngineReloadRecovery {
 /** 入力保存後のURLと元障害を、同じタブのリロード先へ引き継ぐ。 */
 export function saveEngineReload(error: SearchErrorDetails) {
   const recovery: EngineReloadRecovery = {
-    failureId: error.failureId, startedAt: Date.now(),
+    failureId: error.failureId,
+    startedAt: Date.now(),
     url: location.pathname + location.search,
     workerUrl: error.diagnostics?.workerUrl,
   };
   sessionStorage.setItem(PREFIX + location.pathname, JSON.stringify(recovery));
 }
 
-export function readEngineReload(consume = false): EngineReloadRecovery | undefined {
+export function readEngineReload(
+  consume = false,
+): EngineReloadRecovery | undefined {
   try {
     const key = PREFIX + location.pathname;
     const raw = sessionStorage.getItem(key);
@@ -34,5 +37,7 @@ export function readEngineReload(consume = false): EngineReloadRecovery | undefi
     if (value.url !== location.pathname + location.search) return;
     if (consume) sessionStorage.removeItem(key);
     return value;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }

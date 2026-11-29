@@ -1,7 +1,9 @@
 import type { BrowserOptions } from "@sentry/browser";
 
 // Keep the restrictive collection policy used before the Sentry 11 upgrade.
-export const sentryDataCollection: NonNullable<BrowserOptions["dataCollection"]> = {
+export const sentryDataCollection: NonNullable<
+  BrowserOptions["dataCollection"]
+> = {
   userInfo: false,
   cookies: false,
   httpHeaders: false,

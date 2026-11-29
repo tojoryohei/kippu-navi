@@ -89,12 +89,15 @@ npm run generate:ticket-fares
 ```sh
 npm run typecheck
 npm run lint
+npm run format:check
 npm run knip
 npx playwright install chromium
 npm run test:e2e
 npm run test:dev
 npm start
 ```
+
+Astro・TypeScript・TSXの整形には `npm run format`、Goの整形にはリポジトリルートから `gofmt -w calculation-engine` を実行します。CIでも両方の整形をチェックします。
 
 `npm run test:e2e`（または`npx playwright test`）は、テストサーバー起動前に`npm run build`を実行し、ハッシュ付きエンジン資材とPWA保存一覧を生成します。ポート4321を使用中のプレビューサーバーは停止してから実行してください。
 

@@ -1,10 +1,23 @@
-export type DeferredWindow = Pick<Window, "requestAnimationFrame" | "setTimeout" | "clearTimeout" | "requestIdleCallback" | "cancelIdleCallback" | "addEventListener" | "removeEventListener"> & {
+export type DeferredWindow = Pick<
+  Window,
+  | "requestAnimationFrame"
+  | "setTimeout"
+  | "clearTimeout"
+  | "requestIdleCallback"
+  | "cancelIdleCallback"
+  | "addEventListener"
+  | "removeEventListener"
+> & {
   performance?: Pick<Performance, "now" | "getEntriesByName">;
   PerformanceObserver?: typeof PerformanceObserver;
 };
 
 /** 通常はFCPから1秒の経過とloadを待ち、期限となるFCPから5秒後にはloadを待たずに起動する。 */
-export function deferThirdParty(start: () => void, targetWindow: DeferredWindow, targetDocument: Pick<Document, "readyState">) {
+export function deferThirdParty(
+  start: () => void,
+  targetWindow: DeferredWindow,
+  targetDocument: Pick<Document, "readyState">,
+) {
   let started = false;
   let anchored = false;
   let minimumElapsed = false;
@@ -27,14 +40,25 @@ export function deferThirdParty(start: () => void, targetWindow: DeferredWindow,
     start();
   };
   const schedule = () => {
-    if (started || !minimumElapsed || !framesReady || !loaded || idle !== undefined || fallback !== undefined) return;
+    if (
+      started ||
+      !minimumElapsed ||
+      !framesReady ||
+      !loaded ||
+      idle !== undefined ||
+      fallback !== undefined
+    )
+      return;
     if (typeof targetWindow.requestIdleCallback === "function") {
       idle = targetWindow.requestIdleCallback(run, { timeout: 5000 });
     } else {
       fallback = targetWindow.setTimeout(run, 0);
     }
   };
-  const afterLoad = () => { loaded = true; schedule(); };
+  const afterLoad = () => {
+    loaded = true;
+    schedule();
+  };
   const anchor = (paintTime: number, wait: number) => {
     if (started || anchored) return;
     anchored = true;
@@ -43,20 +67,33 @@ export function deferThirdParty(start: () => void, targetWindow: DeferredWindow,
     // loadやアイドルが来なくてもFCPから5秒で開始する。処理中のタスクは中断しない。
     deadline = targetWindow.setTimeout(run, Math.max(0, 5000 - elapsed));
     const remaining = Math.max(0, wait - elapsed);
-    if (remaining === 0) { minimumElapsed = true; schedule(); }
-    else minimum = targetWindow.setTimeout(() => { minimumElapsed = true; schedule(); }, Math.ceil(remaining));
+    if (remaining === 0) {
+      minimumElapsed = true;
+      schedule();
+    } else
+      minimum = targetWindow.setTimeout(() => {
+        minimumElapsed = true;
+        schedule();
+      }, Math.ceil(remaining));
   };
   let observesPaint = false;
   try {
     const Observer = targetWindow.PerformanceObserver;
-    if (Observer?.supportedEntryTypes.includes("paint") && targetWindow.performance) {
-      observer = new Observer(list => {
-        const paint = list.getEntries().find(entry => entry.name === "first-contentful-paint");
+    if (
+      Observer?.supportedEntryTypes.includes("paint") &&
+      targetWindow.performance
+    ) {
+      observer = new Observer((list) => {
+        const paint = list
+          .getEntries()
+          .find((entry) => entry.name === "first-contentful-paint");
         if (paint) anchor(paint.startTime, 1000);
       });
       observer.observe({ type: "paint", buffered: true });
       observesPaint = true;
-      const paint = targetWindow.performance.getEntriesByName("first-contentful-paint")[0];
+      const paint = targetWindow.performance.getEntriesByName(
+        "first-contentful-paint",
+      )[0];
       if (paint) anchor(paint.startTime, 1000);
     }
   } catch {

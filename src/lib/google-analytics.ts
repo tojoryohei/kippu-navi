@@ -1,4 +1,7 @@
-import { deferThirdParty, type DeferredWindow } from "./deferred-third-party.ts";
+import {
+  deferThirdParty,
+  type DeferredWindow,
+} from "./deferred-third-party.ts";
 
 interface GoogleAnalyticsWindow extends DeferredWindow {
   dataLayer?: unknown[];
@@ -35,36 +38,43 @@ export function initializeGoogleAnalytics(
   if (!measurementId || states.has(targetWindow)) return;
   const state: AnalyticsState = { status: "scheduled", pending: [] };
   states.set(targetWindow, state);
-  deferThirdParty(() => {
-    state.status = "loading";
-    targetWindow.__googleAnalyticsInitialized = measurementId;
-    targetWindow.dataLayer ||= [];
-    targetWindow.gtag ||= function () {
-      targetWindow.dataLayer?.push(arguments);
-    };
-    targetWindow.gtag("js", new Date());
-    targetWindow.gtag("config", measurementId, { send_page_view: false });
+  deferThirdParty(
+    () => {
+      state.status = "loading";
+      targetWindow.__googleAnalyticsInitialized = measurementId;
+      targetWindow.dataLayer ||= [];
+      targetWindow.gtag ||= function () {
+        targetWindow.dataLayer?.push(arguments);
+      };
+      targetWindow.gtag("js", new Date());
+      targetWindow.gtag("config", measurementId, { send_page_view: false });
 
-    const script = targetDocument.createElement("script");
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
-    script.dataset.astroTransitionPersist = "google-analytics";
-    script.dataset.astroExec = "";
-    script.onload = () => {
-      if (state.status !== "loading") return;
-      state.status = "ready";
-      // 待機中の遷移先ではなく、各ページビュー発生時のURLとタイトルを送る。
-      for (const pageView of state.pending) targetWindow.gtag?.("event", "page_view", pageView);
-      state.pending = [];
-    };
-    script.onerror = () => {
-      state.status = "failed";
-      state.pending = [];
-    };
-    const placeholder = targetDocument.querySelector('[data-astro-transition-persist="google-analytics"]');
-    if (placeholder) placeholder.replaceWith(script);
-    else targetDocument.head.append(script);
-  }, targetWindow, targetDocument);
+      const script = targetDocument.createElement("script");
+      script.async = true;
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+      script.dataset.astroTransitionPersist = "google-analytics";
+      script.dataset.astroExec = "";
+      script.onload = () => {
+        if (state.status !== "loading") return;
+        state.status = "ready";
+        // 待機中の遷移先ではなく、各ページビュー発生時のURLとタイトルを送る。
+        for (const pageView of state.pending)
+          targetWindow.gtag?.("event", "page_view", pageView);
+        state.pending = [];
+      };
+      script.onerror = () => {
+        state.status = "failed";
+        state.pending = [];
+      };
+      const placeholder = targetDocument.querySelector(
+        '[data-astro-transition-persist="google-analytics"]',
+      );
+      if (placeholder) placeholder.replaceWith(script);
+      else targetDocument.head.append(script);
+    },
+    targetWindow,
+    targetDocument,
+  );
 }
 
 export function trackGooglePageView(
@@ -75,7 +85,10 @@ export function trackGooglePageView(
   if (!measurementId) return;
   initializeGoogleAnalytics(measurementId, targetWindow, targetDocument);
   const state = states.get(targetWindow)!;
-  const pageView = { page_location: targetWindow.location.href, page_title: targetDocument.title };
+  const pageView = {
+    page_location: targetWindow.location.href,
+    page_title: targetDocument.title,
+  };
   if (state.status === "ready") {
     targetWindow.gtag?.("event", "page_view", pageView);
   } else if (state.status !== "failed") {

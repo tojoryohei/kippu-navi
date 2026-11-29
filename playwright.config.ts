@@ -10,7 +10,8 @@ export default defineConfig({
   ],
   timeout: 60_000,
   fullyParallel: false,
-  grepInvert: process.env.RUN_PERFORMANCE_TESTS === "1" ? undefined : /@performance/,
+  grepInvert:
+    process.env.RUN_PERFORMANCE_TESTS === "1" ? undefined : /@performance/,
   workers: 2,
   use: {
     baseURL: "http://localhost:4321",
@@ -20,9 +21,10 @@ export default defineConfig({
   },
   webServer: {
     // ハッシュ付きエンジン資材とPWA保存一覧まで生成してから配信する。
-    command: process.env.PLAYWRIGHT_PREBUILT === "1"
-      ? "node scripts/preview-pwa.mjs"
-      : "npm run build && node scripts/preview-pwa.mjs",
+    command:
+      process.env.PLAYWRIGHT_PREBUILT === "1"
+        ? "node scripts/preview-pwa.mjs"
+        : "npm run build && node scripts/preview-pwa.mjs",
     url: "http://localhost:4321",
     // 別ビルドを配信する既存サーバーで誤って検証しない。
     reuseExistingServer: false,
