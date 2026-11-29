@@ -1,10 +1,10 @@
 import { useEngineState, useEngineReload } from "@/lib/use-engine-state";
-import TicketPricingOptions from "@/app/fare/components/TicketPricingOptions";
-import RouteDistanceTable from "./RouteDistanceTable";
-import { ticketDiscounts, normalizeTicketPricing, type PassengerType, type DiscountId } from "@/app/fare/lib/ticketPricing";
-import CalculationProgress, { type RouteCalculationProgress } from "@/app/split/components/CalculationProgress";
-import RouteSplitOptions from "@/app/split/components/RouteSplitOptions";
-import SplitResults from "@/app/split/components/SplitResults";
+import TicketPricingOptions from "@/app/fare/components/ticket-pricing-options";
+import RouteDistanceTable from "./route-distance-table";
+import { ticketDiscounts, normalizeTicketPricing, type PassengerType, type DiscountId } from "@/app/fare/lib/ticket-pricing";
+import CalculationProgress, { type RouteCalculationProgress } from "@/app/split/components/calculation-progress";
+import RouteSplitOptions from "@/app/split/components/route-split-options";
+import SplitResults from "@/app/split/components/split-results";
 import type { SplitFareResult } from "@/app/types";
 import { useForm, Controller, type SubmitHandler, useFieldArray, useWatch } from "react-hook-form";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -16,14 +16,14 @@ import { formatEngineError, isRetryableEngineError, SearchOperationError } from 
 
 import stationData from "@/app/fare/data/stations.json";
 import lineData from "@/app/fare/data/lines.json";
-import { getLineByName, getKana, isPrivateRailwayLine, isShinkansen } from '@/app/fare/lib/loadData';
-import SelectStation from "@/app/fare/components/SelectStation";
-import SelectLine from "@/app/fare/components/SelectLine";
+import { getLineByName, getKana, isPrivateRailwayLine, isShinkansen } from '@/app/fare/lib/load-data';
+import SelectStation from "@/app/fare/components/select-station";
+import SelectLine from "@/app/fare/components/select-line";
 
 import { replaceCalculatorUrl } from "@/lib/calculator-location";
 import { navigatePreservingScroll } from "@/lib/navigation";
 import { createEngineClient, type EngineClient } from "@/lib/engine-client";
-import { stringifyRoute, parseRoute } from "@/app/fare/lib/routeParser";
+import { stringifyRoute, parseRoute } from "@/app/fare/lib/route-parser";
 
 import type { Station, Line, TicketFareResult, PassFareResult, TicketFareResponse, IFormInput, PathStep, CalculationMode, SearchType } from "@/app/types";
 

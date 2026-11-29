@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ChoiceSelect from "./ChoiceSelect";
+import ChoiceSelect from "./choice-select";
 import type { Station } from "@/app/types";
 
 interface Props {

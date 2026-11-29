@@ -6,7 +6,7 @@
     "src/lib/analytics.ts",
     "src/pwa/client.ts",
     "src/pwa/service-worker.js",
-    "src/app/split/lib/getOptimalPassWithCache.ts"
+    "src/app/split/lib/get-optimal-pass-with-cache.ts"
   ],
   "ignoreBinaries": [
     "go",

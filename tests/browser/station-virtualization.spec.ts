@@ -13,7 +13,7 @@ for (const path of ["/fare/ticket", "/split/auto/ticket"]) {
     await expect(options.first()).toBeVisible();
     const total = Number(await options.first().getAttribute("aria-setsize"));
     expect(total).toBeGreaterThan(100);
-    const counts = await page.locator(".station-select__menu-list").evaluate(menu => {
+    const counts = await page.locator(".station-select-menu-list").evaluate(menu => {
       const bounds = menu.getBoundingClientRect();
       const nodes = [...menu.querySelectorAll('[role="option"]')];
       return { rendered: nodes.length, visible: nodes.filter(node => {
@@ -38,7 +38,7 @@ for (const path of ["/fare/ticket", "/split/auto/ticket"]) {
     await expect(page.locator('[role=option][aria-posinset="1"]')).toBeInViewport();
     await input.press("PageDown");
     const focused = await input.getAttribute("aria-activedescendant");
-    await expect(focused ? page.locator(`[id="${focused}"]`) : page.locator(".station-select__option--is-focused")).toBeInViewport();
+    await expect(focused ? page.locator(`[id="${focused}"]`) : page.locator(".station-select-option-is-focused")).toBeInViewport();
     await input.press("ArrowDown");
     await input.press("ArrowUp");
     await input.press("PageUp");
@@ -59,7 +59,7 @@ for (const path of ["/fare/ticket", "/split/auto/ticket"]) {
     await expect(page.locator('[data-calculator-ready="true"]')).toBeVisible();
     // 運賃データには同名の燕三条が2件あるため、両方への到達も検証する。
     await page.getByRole("combobox").first().fill(path === "/fare/ticket" ? "つ" : "し");
-    const menu = page.locator(".station-select__menu-list");
+    const menu = page.locator(".station-select-menu-list");
     await expect(menu).toBeVisible();
     const total = Number(await page.getByRole("option").first().getAttribute("aria-setsize"));
     const visited = new Set<number>();
@@ -93,7 +93,7 @@ test("狭い画面で折り返した候補が重ならない", async ({ page }) 
   await page.goto("/fare/ticket");
   await expect(page.locator('[data-calculator-ready="true"]')).toBeVisible();
   await page.getByRole("combobox").first().fill("し");
-  await page.locator(".station-select__menu-list").evaluate(node => { node.style.width = "120px"; node.style.fontSize = "32px"; });
+  await page.locator(".station-select-menu-list").evaluate(node => { node.style.width = "120px"; node.style.fontSize = "32px"; });
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(async () => page.locator(".station-virtual-row").evaluateAll(nodes => {
     const boxes = nodes.map(node => node.getBoundingClientRect()).sort((a, b) => a.top - b.top);
@@ -128,7 +128,7 @@ test("読み上げ対象を画面外でも保持し、ホイール操作で戻�
   const input = page.getByRole("combobox").first();
   await input.fill("し");
   await input.press("Home");
-  const menu = page.locator(".station-select__menu-list");
+  const menu = page.locator(".station-select-menu-list");
   const firstActive = await input.getAttribute("aria-activedescendant");
   expect(firstActive).toBeTruthy();
   // マウス移動を伴わず、先頭の読み上げ対象が画面外でも残ることを確認する。
@@ -138,7 +138,7 @@ test("読み上げ対象を画面外でも保持し、ホイール操作で戻�
     const input = document.querySelector<HTMLInputElement>("#station-start-station-input");
     const id = input?.getAttribute("aria-activedescendant");
     const option = id ? document.getElementById(id) : null;
-    const menu = document.querySelector(".station-select__menu-list");
+    const menu = document.querySelector(".station-select-menu-list");
     if (!id || !option || !menu) return false;
     const menuRect = menu.getBoundingClientRect();
     const optionRect = option.getBoundingClientRect();
@@ -156,7 +156,7 @@ test("読み上げ対象を画面外でも保持し、ホイール操作で戻�
   await expect.poll(() => page.evaluate(() => {
     const id = document.querySelector("#station-start-station-input")?.getAttribute("aria-activedescendant");
     const option = id ? document.getElementById(id) : null;
-    const menu = document.querySelector(".station-select__menu-list");
+    const menu = document.querySelector(".station-select-menu-list");
     const total = Number(document.querySelector('[role="option"]')?.getAttribute("aria-setsize"));
     if (!option || !menu || !total || Number(option.getAttribute("aria-posinset")) !== total) return false;
     const rect = option.getBoundingClientRect();
@@ -174,7 +174,7 @@ test.describe("タッチ環境の駅候補", () => {
     await expect(page.locator('[data-calculator-ready="true"]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole("combobox").first().fill("し");
-    const menu = page.locator(".station-select__menu-list");
+    const menu = page.locator(".station-select-menu-list");
     await expect(menu).toBeVisible();
     await menu.scrollIntoViewIfNeeded();
     // レイアウト確定とコンポジタへの反映を待ってから座標を取得する。

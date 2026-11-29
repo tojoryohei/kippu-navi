@@ -5,7 +5,7 @@ import { appendSplitResults } from "@/lib/append-split-results";
 import { useState, useTransition, useEffect, useRef, useCallback } from "react";
 import { useForm, Controller, type SubmitHandler, useWatch } from "react-hook-form";
 import { RiArrowUpDownLine } from "react-icons/ri";
-import SplitResults from "@/app/split/components/SplitResults";
+import SplitResults from "@/app/split/components/split-results";
 import { replaceCalculatorUrl } from "@/lib/calculator-location";
 import { navigatePreservingScroll } from "@/lib/navigation";
 import { createEngineClient, type EngineClient } from "@/lib/engine-client";
@@ -13,9 +13,9 @@ import { captureEngineRecovery, captureSearchError, captureSuccessfulSearch, cre
 import { buildSearchUrl } from "@/lib/analytics-events";
 import { formatEngineError, classifyCalculationError, isRetryableEngineError, SearchOperationError } from "@/lib/search-errors";
 
-import stationDatas from "@/app/split/data/stationDatas.json";
-import SelectStation from "@/app/split/components/SelectStation";
-import AdvancedOptions from "@/app/split/components/AdvancedOptions";
+import stationData from "@/app/split/data/station-data.json";
+import SelectStation from "@/app/split/components/select-station";
+import AdvancedOptions from "@/app/split/components/advanced-options";
 import { API_REQUEST_TIMEOUT_MS, createAbortTimeout, fetchWithNetworkRetry, getApiUrl } from "@/app/lib/api";
 import type {
     SearchOption,
@@ -31,10 +31,10 @@ import type {
     SplitCalculationSegment,
 } from "@/app/types";
 
-let stationMap: Map<string, (typeof stationDatas)[number]> | undefined;
+let stationMap: Map<string, (typeof stationData)[number]> | undefined;
 
 function getStationMap() {
-    return stationMap ??= new Map(stationDatas.map(station => [station.name, station]));
+    return stationMap ??= new Map(stationData.map(station => [station.name, station]));
 }
 
 interface ExtendedSplitFormInput {
@@ -688,7 +688,7 @@ export default function SplitForm({
         return true;
     };
 
-    const handleTabChange = (tab: "ticket" | "pass" | "icpass") => {
+    const handleTabChange = (tab: "ticket" | "pass" | "ic-pass") => {
         setResult(null);
         setError(null);
         setServerTime(null);
@@ -701,16 +701,16 @@ export default function SplitForm({
                 ? selectedPeriod
                 : "pass6";
             nextPath = "/split/auto/pass";
-        } else if (tab === "icpass") {
+        } else if (tab === "ic-pass") {
             nextSearchType = (selectedPeriod === "pass1" || selectedPeriod === "pass3" || selectedPeriod === "pass6")
                 ? selectedPeriod
                 : "pass6";
             nextPath = "/split/auto/ic-pass";
         }
 
-        if (tab === "icpass" && maxSplits !== 1) {
+        if (tab === "ic-pass" && maxSplits !== 1) {
             setValue("maxSplits", 1);
-        } else if (isIcPass && tab !== "icpass") {
+        } else if (isIcPass && tab !== "ic-pass") {
             // IC定期券専用の固定上限を他の券種へ引き継がない。
             setValue("maxSplits", 0);
         }
@@ -803,7 +803,7 @@ export default function SplitForm({
                 </button>
                 <button
                     type="button"
-                    onClick={() => handleTabChange("icpass")}
+                    onClick={() => handleTabChange("ic-pass")}
                     className={`py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all cursor-pointer text-center ${isIcPass
                         ? "bg-white text-blue-600 shadow-sm font-bold"
                         : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
@@ -880,7 +880,7 @@ export default function SplitForm({
                                         <SelectStation
                                             instanceId="start-station-split"
                                             {...field}
-                                            options={stationDatas}
+                                            options={stationData}
                                         />
                                     )}
                                 />
@@ -920,7 +920,7 @@ export default function SplitForm({
                                         <SelectStation
                                             instanceId="end-station-split"
                                             {...field}
-                                            options={stationDatas}
+                                            options={stationData}
                                         />
                                     )}
                                 />
@@ -942,7 +942,7 @@ export default function SplitForm({
                         stations={forbiddenStations.filter((station) =>
                             station.name !== startStationVal?.name && station.name !== endStationVal?.name
                         )}
-                        options={(stationDatas as Station[]).filter((station) =>
+                        options={(stationData as Station[]).filter((station) =>
                             station.name !== startStationVal?.name && station.name !== endStationVal?.name
                         )}
                         onStationsChange={(value) => setValue("forbiddenStations", value)}

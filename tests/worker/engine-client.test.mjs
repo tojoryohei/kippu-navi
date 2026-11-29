@@ -15,7 +15,7 @@ test('経路入力の進捗と経路自動の途中結果は終端まで通知�
   };
   // Nodeでも実ソースを読み込み、ブラウザ専用の計測依存だけを置き換える。
   const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split.worker-test.js"', shortCircuit: true };
+    if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split-worker-test.js"', shortCircuit: true };
     if (specifier === "@/lib/error-diagnostics") return { url: new URL('../../src/lib/error-diagnostics.ts', import.meta.url).href, shortCircuit: true };
     if (specifier === "@/lib/analytics") return { url: "data:text/javascript,export const captureUnhandledError = () => {}", shortCircuit: true };
     if (specifier === "@/lib/search-errors") return { url: new URL('../../src/lib/search-errors.ts', import.meta.url).href, shortCircuit: true };
@@ -45,7 +45,7 @@ test('経路入力の進捗と経路自動の途中結果は終端まで通知�
 });
 
 const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
-  if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split.worker-test.js"', shortCircuit: true };
+  if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split-worker-test.js"', shortCircuit: true };
   if (specifier === "@/lib/analytics") return { url: 'data:text/javascript,export const captureUnhandledError = (error) => globalThis.workerErrors?.push(error)', shortCircuit: true };
   if (specifier.startsWith('@/')) return { url: new URL('../../src/' + specifier.slice(2) + '.ts', import.meta.url).href, shortCircuit: true };
   return nextResolve(specifier, context);

@@ -22,7 +22,7 @@ JR線の運賃、最安分割きっぷを計算するWebアプリケーション
 
 | 役割 | 実装 |
 | --- | --- |
-| 静的ページ・SEO | Astro、`src/pages`、`src/layouts/Layout.astro` |
+| 静的ページ・SEO | Astro、`src/pages`、`src/layouts/layout.astro` |
 | 計算フォーム | React Islands、`src/app/fare`、`src/app/split` |
 | 計算エンジン | Go / WASM、共有Web Worker |
 | 分割経路探索API | Go、Cloud Run（本番・ステージング別サービス）、Cloudflare Edge Cache |

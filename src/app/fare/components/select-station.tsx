@@ -1,4 +1,4 @@
-import StationSelect from "@/components/StationSelect";
+import StationSelect from "@/components/station-select";
 import stationData from "@/app/fare/data/stations.json";
 import type { Station, SelectStationProps } from "@/app/types";
 

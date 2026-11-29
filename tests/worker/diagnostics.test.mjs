@@ -23,7 +23,7 @@ const hooks = registerHooks({
     if (specifier === 'posthog-js') return { url: 'data:text/javascript,export default globalThis.diagnosticsTest.posthog', shortCircuit: true };
     if (specifier === '@/lib/google-analytics') return { url: 'data:text/javascript,export const initializeGoogleAnalytics = () => {}; export const trackGooglePageView = () => {}', shortCircuit: true };
     if (specifier.startsWith('@/')) return { url: new URL('../../src/' + specifier.slice(2) + '.ts', import.meta.url).href, shortCircuit: true };
-    if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split.worker-test.js"', shortCircuit: true };
+    if (specifier.endsWith('?worker&url')) return { url: 'data:text/javascript,export default "/_astro/split-worker-test.js"', shortCircuit: true };
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -130,7 +130,7 @@ test('元例外を保持して同一障害のSentry送信をまとめ、検索�
   for (const event of events.slice(-1)) {
     assert.equal(event.tags.worker_phase, 'before_start');
     assert.equal(event.contexts.engine_diagnostics.workerPhase, 'before_start');
-    assert.equal(event.contexts.engine_diagnostics.workerUrl, '/_astro/split.worker-test.js');
+    assert.equal(event.contexts.engine_diagnostics.workerUrl, '/_astro/split-worker-test.js');
     assert.ok(event.contexts.engine_diagnostics.workerElapsedMs >= 0);
   }
   assert.equal(events.at(-1).fingerprint, undefined);
