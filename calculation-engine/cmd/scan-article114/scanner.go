@@ -839,8 +839,8 @@ func newScanData() (*scanData, error) {
 	return &scanData{physical: physical, full: full, zones: zones, routes: routes, current: current, raw: raw, specificMatcher: specificMatcher, currentAdjusted: currentMatcher, adjustedRoutes: adjustedKeys, adjustedFares: fareReg.GetAdjustedFares(), dataHashes: scannerDataHashes(fareReg), currentFareCache: make(map[string]fareEvaluation), rawFareCache: make(map[string]fareEvaluation)}, nil
 }
 
-// The following indirections live in main.go so the scanner remains easy to
-// test with synthetic readers without exposing embedded data from graphdata.
+// 通常実行時の実装はmain.goで設定する。テストではgraphdataの埋め込みデータを
+// 公開せずに、読み込み処理を差し替えられる。
 var ticketDataReader func() io.Reader
 var fareDataReaders func() []io.Reader
 var readZoneRoutesBytes func() []byte

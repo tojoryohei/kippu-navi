@@ -14,7 +14,8 @@ func NewArticle70Corrector(routes *ticketdomain.Article70Routes) *Article70Corre
 	return &Article70Corrector{article70Routes: routes}
 }
 
-// Article70Corrector は70条特例エリア（大都市近郊区間・太線区間）を通過または発着する際に、最短経路へ補正します。
+// Correct は、第70条の太線区間を通過するか区間の内外をまたぐ経路について、
+// 該当する区間を登録済みの経路に置き換えます。
 func (u *Article70Corrector) Correct(path []int, g graph.Graph) ([]int, error) {
 	return u.correctWithSource(path, path, g)
 }

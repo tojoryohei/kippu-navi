@@ -3,7 +3,7 @@ export type DeferredWindow = Pick<Window, "requestAnimationFrame" | "setTimeout"
   PerformanceObserver?: typeof PerformanceObserver;
 };
 
-/** FCPから1秒とloadを待ち、第三者スクリプトを別々のタスクで起動する。 */
+/** 通常はFCPから1秒の経過とloadを待ち、期限となるFCPから5秒後にはloadを待たずに起動する。 */
 export function deferThirdParty(start: () => void, targetWindow: DeferredWindow, targetDocument: Pick<Document, "readyState">) {
   let started = false;
   let anchored = false;
