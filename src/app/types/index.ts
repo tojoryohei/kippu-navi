@@ -111,12 +111,6 @@ export interface SplitStationResponse {
     error?: string;
 }
 
-export interface SplitCacheResult {
-    data: SplitStationResponse;
-    isCacheHit: boolean;
-    time: number;
-}
-
 interface SplitCalculationBreakdown {
     Fare: number;
     BarrierFreeFee: number;
