@@ -1,8 +1,9 @@
+/// <reference lib="webworker" />
+
 import { monitorGoRuntime } from "@/lib/go-runtime-lifecycle";
 import { normalizeWasmEnvironmentError } from "@/lib/wasm-environment";
 import { readEngineAsset } from "@/lib/read-engine-asset";
 import { createSplitResultStream } from "@/lib/split-result-stream";
-/// <reference lib="webworker" />
 import * as Sentry from "@sentry/browser";
 import { classifyCalculationError, normalizeCalculationError, type SearchDiagnostics, type SearchErrorDetails } from "@/lib/search-errors";
 import { exceptionDiagnostics } from "@/lib/error-diagnostics";
