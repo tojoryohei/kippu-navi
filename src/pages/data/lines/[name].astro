@@ -17,12 +17,13 @@ interface Props {
   line: CatalogLine;
 }
 const { line } = Astro.props;
+const lineLabel = `${line.name}（${line.rows[0].station}〜${line.rows.at(-1)!.station}）`;
 ---
 
 <DataLayout
-  title={`${line.name}の営業キロ・換算キロ`}
-  breadcrumbLabel={line.name}
-  description={`${line.name}の駅ごとの営業キロ・換算キロ。駅順と距離程を確認できます。`}
+  title={`${lineLabel}の営業キロ・換算キロ`}
+  breadcrumbLabel={lineLabel}
+  description={`${line.name}の営業キロ・換算キロの一覧です。駅順と距離程を確認できます。`}
 >
   <p>
     {kinds[line.kind]} / {line.classification} / {line.rows.length}駅
