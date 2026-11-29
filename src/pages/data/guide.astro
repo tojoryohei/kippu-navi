@@ -13,8 +13,8 @@ import {
   title="データの見方・出典"
   description="駅ごとの営業キロ・換算キロの読み方と、特例運賃の収録範囲・出典・CSVとJSONの項目を説明します。"
 >
-  <section class="data-panel space-y-3">
-    <h2 class="text-xl font-bold">駅ごとの営業キロ・換算キロ</h2>
+  <section class="content-panel space-y-3">
+    <h2 class="section-heading">駅ごとの営業キロ・換算キロ</h2>
     <p>
       距離表は、各路線・支線の駅順を専用データに直接記載し、1駅1行にしたものです。営業キロは運賃計算の基礎となる距離程、換算キロは地方交通線などの運賃計算に用いる距離程です。
     </p>
@@ -33,8 +33,8 @@ import {
       で確認できます。
     </p>
   </section>
-  <section class="data-panel space-y-3">
-    <h2 class="text-xl font-bold">駅名の表記</h2>
+  <section class="content-panel space-y-3">
+    <h2 class="section-heading">駅名の表記</h2>
     <p>
       当サイトでは、駅名に含まれる英字の「J」「R」を全角大文字の「Ｊ」「Ｒ」で、小書きの「ヶ」を大きい「ケ」で表記しています。
     </p>
@@ -42,8 +42,8 @@ import {
       例えば「JR総持寺」「茅ヶ崎」は、「ＪＲ総持寺」「茅ケ崎」と表記しています。
     </p>
   </section>
-  <section class="data-panel space-y-3">
-    <h2 class="text-xl font-bold">収録範囲と確認状況</h2>
+  <section class="content-panel space-y-3">
+    <h2 class="section-heading">収録範囲と確認状況</h2>
     <p>
       距離表は収録しているJR在来線・新幹線を対象としています。私鉄は掲載していません。
     </p>
@@ -58,8 +58,8 @@ import {
       から路線・駅と参照資料を添えてお知らせください。
     </p>
   </section>
-  <section class="data-panel space-y-3">
-    <h2 class="text-xl font-bold">出典と更新方法</h2>
+  <section class="content-panel space-y-3">
+    <h2 class="section-heading">出典と更新方法</h2>
     <ul class="list-inside list-disc space-y-2">
       {publicationSources.map((source) => (
         <li>{source}</li>
@@ -99,8 +99,8 @@ import {
     </p>
     <p class="break-all text-sm">データリビジョン（SHA-256）：{revision}</p>
   </section>
-  <section class="data-panel space-y-4" aria-labelledby="download-heading">
-    <h2 id="download-heading" class="text-xl font-bold">
+  <section class="content-panel space-y-4" aria-labelledby="download-heading">
+    <h2 id="download-heading" class="section-heading">
       データのダウンロード
     </h2>
     <div class="space-y-2">
@@ -126,8 +126,8 @@ import {
       </div>
     </div>
   </section>
-  <section id="downloads" class="data-panel space-y-3">
-    <h2 class="text-xl font-bold">CSV・JSONの項目定義</h2>
+  <section id="downloads" class="content-panel space-y-3">
+    <h2 class="section-heading">CSV・JSONの項目定義</h2>
     <p>
       JSONのformatVersionは12、revisionは原典データと出典情報のハッシュ、publicationsは出典資料、referencesは出典リンクと対象範囲、recordsは全件配列です。距離単位は0.1km、金額単位は円です。CSVはUTF-8
       BOM付き・改行CRLF、先頭行は項目名です。距離の配布データも1駅1行です。

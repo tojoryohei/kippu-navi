@@ -74,8 +74,8 @@ const lineLabel = `${line.name}（${line.rows[0].station}〜${line.rows.at(-1)!.
     </table>
   </div>
   {line.note && <p class="text-sm text-slate-600">{line.note}</p>}
-  <section class="data-panel space-y-2">
-    <h2 class="text-xl font-bold">データの出典</h2>
+  <section class="content-panel space-y-2">
+    <h2 class="section-heading">データの出典</h2>
     <ul class="list-inside list-disc space-y-2">
       {publicationSources.map((source) => (
         <li>{source}</li>

@@ -17,6 +17,7 @@ const metadata = {
 };
 
 const recentChangelogs = await getChangelogs(3);
+const infoBodyClass = "space-y-4 leading-relaxed text-slate-600";
 ---
 
 <Layout metadata={metadata}>
@@ -50,7 +51,7 @@ const recentChangelogs = await getChangelogs(3);
         {/* 分割きっぷ計算（経路自動検索） */}
         <a
           href="/split/auto/ticket"
-          class="group bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
+          class="group content-panel hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
         >
           <div class="flex items-center space-x-4 mb-4">
             <div class="bg-blue-100 p-3 rounded-xl group-hover:bg-blue-600 transition-colors duration-300">
@@ -89,7 +90,7 @@ const recentChangelogs = await getChangelogs(3);
         {/* 分割きっぷ計算（経路入力検索） */}
         <a
           href="/split/route/ticket"
-          class="group bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
+          class="group content-panel hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
         >
           <div class="flex items-center space-x-4 mb-4">
             <div class="bg-blue-100 p-3 rounded-xl group-hover:bg-blue-600 transition-colors duration-300">
@@ -126,7 +127,7 @@ const recentChangelogs = await getChangelogs(3);
         {/* JR運賃計算機 */}
         <a
           href="/fare/ticket"
-          class="group bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
+          class="group content-panel hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
         >
           <div class="flex items-center space-x-4 mb-4">
             <div class="bg-slate-100 p-3 rounded-xl group-hover:bg-slate-700 transition-colors duration-300">
@@ -160,7 +161,7 @@ const recentChangelogs = await getChangelogs(3);
         {/* データ一覧 */}
         <a
           href="/data"
-          class="group bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
+          class="group content-panel hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
         >
           <div class="flex items-center space-x-4 mb-4">
             <div class="bg-slate-100 p-3 rounded-xl group-hover:bg-slate-700 transition-colors duration-300">
@@ -195,12 +196,9 @@ const recentChangelogs = await getChangelogs(3);
         </a>
       </div>
 
-      {/* 1. きっぷナビが提供する価値 */}
-      <div class="mt-16 bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">
-          {"きっぷナビが提供する価値"}
-        </h2>
-        <div class="space-y-4 text-slate-600 leading-relaxed">
+      <section class="content-panel">
+        <h2 class="section-heading">{"きっぷナビが提供する価値"}</h2>
+        <div class={infoBodyClass}>
           <p>
             {
               "JRの運賃は乗車経路に応じて計算されますが、途中の駅できっぷを区切って購入する「分割きっぷ」を利用することで、通しで購入するよりも安くなるケースが存在します。"
@@ -215,57 +213,57 @@ const recentChangelogs = await getChangelogs(3);
             }
           </p>
         </div>
-      </div>
-
-      <section class="mt-8 rounded-2xl border border-slate-100 bg-white p-8 shadow-sm">
-        <h2 class="mb-4 text-2xl font-bold text-slate-800">
-          経路と内訳から、分割の効果を確かめる
-        </h2>
-        <p class="leading-relaxed text-slate-600">
-          区間によって、分割で変わる金額や必要なきっぷの枚数は異なります。2026年10月19日の乗車券の計算例を、経路・枚数とあわせて紹介します。
-        </p>
-        <ul class="mt-4 space-y-3 text-slate-700">
-          <li>
-            <strong>大阪―岐阜：530円差</strong>
-            。東海道線経由で、通し3,080円に対し5枚の合計2,550円。
-            <a class="text-blue-700 underline" href="/articles/popular-routes">
-              経路と各券の内訳
-            </a>
-          </li>
-          <li>
-            <strong>東京―横浜：10円差</strong>
-            。東海道線経由で、通し530円に対し蒲田で分けた2枚の合計520円。
-          </li>
-          <li>
-            <strong>東京―品川：分割なしが最安</strong>
-            。通し210円に対し、新橋で分けた2枚は360円。分割すると高くなる例もあります。
-          </li>
-        </ul>
-        <div class="mt-5 grid gap-4 sm:grid-cols-2">
-          <a
-            class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
-            href="/articles/split-ticket-case-study"
-          >
-            安くなる場合・ならない場合の計算例
-          </a>
-          <a
-            class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
-            href="/articles/calculation-scope"
-          >
-            計算結果で分かること・確認が必要なこと
-          </a>
-        </div>
-        <p class="mt-4 text-sm text-slate-600">
-          特急料金・割引商品は含まない比較です。条件や確認資料は各記事で説明しています。
-        </p>
       </section>
 
-      {/* 3. お知らせ・更新情報（最新3件のみ） */}
-      <div class="mt-8 bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-        <div class="flex justify-between items-end mb-4 border-b pb-2">
-          <h2 class="text-2xl font-bold text-slate-800">
-            {"お知らせ・更新情報（最新3件）"}
-          </h2>
+      <section class="content-panel">
+        <h2 class="section-heading">経路と内訳から、分割の効果を確かめる</h2>
+        <div class={infoBodyClass}>
+          <p>
+            区間によって、分割で変わる金額や必要なきっぷの枚数は異なります。2026年10月19日の乗車券の計算例を、経路・枚数とあわせて紹介します。
+          </p>
+          <ul class="space-y-3">
+            <li>
+              <strong>大阪―岐阜：530円差</strong>
+              。東海道線経由で、通し3,080円に対し5枚の合計2,550円。
+              <a
+                class="text-blue-700 underline"
+                href="/articles/popular-routes"
+              >
+                経路と各券の内訳
+              </a>
+            </li>
+            <li>
+              <strong>東京―横浜：10円差</strong>
+              。東海道線経由で、通し530円に対し蒲田で分けた2枚の合計520円。
+            </li>
+            <li>
+              <strong>東京―品川：分割なしが最安</strong>
+              。通し210円に対し、新橋で分けた2枚は360円。分割すると高くなる例もあります。
+            </li>
+          </ul>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <a
+              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
+              href="/articles/split-ticket-case-study"
+            >
+              安くなる場合・ならない場合の計算例
+            </a>
+            <a
+              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
+              href="/articles/calculation-scope"
+            >
+              計算結果で分かること・確認が必要なこと
+            </a>
+          </div>
+          <p class="text-sm">
+            特急料金・割引商品は含まない比較です。条件や確認資料は各記事で説明しています。
+          </p>
+        </div>
+      </section>
+
+      <section class="content-panel">
+        <div class="section-heading flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <h2>{"お知らせ・更新情報（最新3件）"}</h2>
           <a
             href="/changelog"
             class="text-sm text-blue-600 hover:underline font-bold"
@@ -325,7 +323,7 @@ const recentChangelogs = await getChangelogs(3);
             </li>
           )}
         </ul>
-      </div>
+      </section>
     </div>
   </div>
 </Layout>

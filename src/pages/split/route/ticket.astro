@@ -63,7 +63,7 @@ import Calculator from "@/app/fare/components/form-with-search-params";
         </div>
 
         {/* フォーム領域（カードスタイル） */}
-        <div class="calculator-card p-6 sm:p-10">
+        <div class="content-panel">
           <Calculator
             pathname="/split/route/ticket"
             client:load
@@ -71,13 +71,10 @@ import Calculator from "@/app/fare/components/form-with-search-params";
           />
         </div>
         <section
-          class="calculator-card mt-8 p-6 text-sm leading-relaxed text-slate-600 sm:p-10"
+          class="content-panel mt-8 leading-relaxed text-slate-600"
           aria-labelledby="calculation-mode-description-title"
         >
-          <h2
-            id="calculation-mode-description-title"
-            class="mb-3 text-base font-semibold text-slate-600"
-          >
+          <h2 id="calculation-mode-description-title" class="section-heading">
             計算モードの違い
           </h2>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
