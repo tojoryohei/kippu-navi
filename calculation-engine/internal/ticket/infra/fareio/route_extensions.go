@@ -10,7 +10,7 @@ import (
 	ticketdomain "calculation-engine/internal/ticket/domain"
 )
 
-//go:embed data/routeMappings.json
+//go:embed data/route-mappings.json
 var routeMappingsJSON []byte
 
 // RouteExtensionRegistry は入力経路と延長経路の対応表を保持します。

@@ -13,37 +13,37 @@ import (
 	"calculation-engine/internal/pass/graph"
 )
 
-//go:embed data/eastTrunkFares.json
+//go:embed data/east-trunk-fares.json
 var eastTrunkFaresJSON []byte
 
-//go:embed data/eastLocalFares.json
+//go:embed data/east-local-fares.json
 var eastLocalFaresJSON []byte
 
-//go:embed data/hokkaidoTrunkFares.json
+//go:embed data/hokkaido-trunk-fares.json
 var hokkaidoTrunkFaresJSON []byte
 
-//go:embed data/hokkaidoLocalFares.json
+//go:embed data/hokkaido-local-fares.json
 var hokkaidoLocalFaresJSON []byte
 
-//go:embed data/kyushuFares.json
+//go:embed data/kyushu-fares.json
 var kyushuFaresJSON []byte
 
-//go:embed data/shikokuFares.json
+//go:embed data/shikoku-fares.json
 var shikokuFaresJSON []byte
 
-//go:embed data/standardTrunkFares.json
+//go:embed data/standard-trunk-fares.json
 var standardTrunkFaresJSON []byte
 
-//go:embed data/standardLocalFares.json
+//go:embed data/standard-local-fares.json
 var standardLocalFaresJSON []byte
 
-//go:embed data/trainSpecificSectionFares.json
+//go:embed data/train-specific-section-fares.json
 var trainSpecificSectionFaresJSON []byte
 
-//go:embed data/specificFares.json
+//go:embed data/specific-fares.json
 var specificFaresJSON []byte
 
-//go:embed data/adjustedFares.json
+//go:embed data/adjusted-fares.json
 var adjustedFaresJSON []byte
 
 func loadFareTable(data []byte) ([101]passdomain.PassPrice, error) {

@@ -111,7 +111,7 @@ test('乗換先は同じ駅のある公開JR路線の駅で、自路線・重複
 
 test('券種別の特定・調整運賃の全経路・有効な金額・件数が原典と一致し、未設定の定期運賃はnullになる', () => {
   let count = 0;
-  for (const [kind, label] of [['ticket', '乗車券'], ['pass', '定期券']]) for (const [name, category] of [['specificFares', '特定運賃'], ['adjustedFares', '調整運賃']]) {
+  for (const [kind, label] of [['ticket', '乗車券'], ['pass', '定期券']]) for (const [name, category] of [['specific-fares', '特定運賃'], ['adjusted-fares', '調整運賃']]) {
     const original = read(`${kind}/infra/fareio/data/${name}.json`);
     const rows = fareRecords.filter(r => r.ticketType === label && r.category === category);
     assert.equal(rows.length, original.length); count += original.length;

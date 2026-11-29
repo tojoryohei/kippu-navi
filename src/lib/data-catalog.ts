@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import lineData from '../data/catalog/lines.json' with { type: 'json' };
-import ticketSpecific from '../../calculation-engine/internal/ticket/infra/fareio/data/specificFares.json' with { type: 'json' };
-import ticketAdjusted from '../../calculation-engine/internal/ticket/infra/fareio/data/adjustedFares.json' with { type: 'json' };
-import passSpecific from '../../calculation-engine/internal/pass/infra/fareio/data/specificFares.json' with { type: 'json' };
-import passAdjusted from '../../calculation-engine/internal/pass/infra/fareio/data/adjustedFares.json' with { type: 'json' };
+import ticketSpecific from '../../calculation-engine/internal/ticket/infra/fareio/data/specific-fares.json' with { type: 'json' };
+import ticketAdjusted from '../../calculation-engine/internal/ticket/infra/fareio/data/adjusted-fares.json' with { type: 'json' };
+import passSpecific from '../../calculation-engine/internal/pass/infra/fareio/data/specific-fares.json' with { type: 'json' };
+import passAdjusted from '../../calculation-engine/internal/pass/infra/fareio/data/adjusted-fares.json' with { type: 'json' };
 
 export const kinds = { conventional: '在来線', shinkansen: '新幹線' };
 type Transfer = { name: string; href: string };
@@ -20,7 +20,7 @@ for (const line of catalogLines) line.rows.forEach((row, index) => {
 for (const line of catalogLines) for (const row of line.rows) {
   row.transfers = (stationLines.get(row.station) ?? []).filter(target => target.name !== line.name);
 }
-const fareSourceFiles = ['ticket', 'pass'].flatMap(k => ['specificFares', 'adjustedFares'].map(n => `calculation-engine/internal/${k}/infra/fareio/data/${n}.json`));
+const fareSourceFiles = ['ticket', 'pass'].flatMap(k => ['specific-fares', 'adjusted-fares'].map(n => `calculation-engine/internal/${k}/infra/fareio/data/${n}.json`));
 export const publicationSources = ['ＪＲ時刻表 2025年10月号'];
 export const specificFareSource = { title: 'JR東日本 旅客営業規則 別表第2号', url: 'https://www.jreast.co.jp/ryokaku/beppyou/pdf/beppyou02.pdf', scope: '乗車券の特定運賃' };
 export const sourceFiles = ['src/data/catalog/lines.json', ...fareSourceFiles];

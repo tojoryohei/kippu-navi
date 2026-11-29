@@ -6,10 +6,10 @@ import (
 	"fmt"
 )
 
-//go:embed data/specificFares.json
+//go:embed data/specific-fares.json
 var specificFaresJSON []byte
 
-//go:embed data/adjustedFares.json
+//go:embed data/adjusted-fares.json
 var adjustedFaresJSON []byte
 
 // Registry holds the embedded JSON data for ticket specific/adjusted fares.
