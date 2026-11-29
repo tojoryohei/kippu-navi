@@ -14,6 +14,8 @@ test('データ一覧は絞り込みなしで全件表示し、駅別距離と�
   const lines = page.getByRole('region', { name: '路線一覧', exact: true }).locator('tbody tr');
   await expect(lines.locator('th a')).toHaveText(catalogLines.map(line => line.name));
   await page.getByRole('link', { name: '吾妻線', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('吾妻線（渋川〜大前）の営業キロ・換算キロ');
+  await expect(page.getByRole('navigation', { name: 'パンくず' })).toHaveText('ホーム / データ一覧 / 営業キロ・換算キロ / 吾妻線（渋川〜大前）');
   const row = page.getByRole('row').filter({ hasText: '祖母島' });
   await expect(page.getByRole('columnheader')).toHaveText(['駅名', '営業キロ', '換算キロ', '乗換路線']);
   await expect(page.getByRole('rowheader', { name: '渋川', exact: true })).toBeVisible();
@@ -22,7 +24,7 @@ test('データ一覧は絞り込みなしで全件表示し、駅別距離と�
   const shibukawa = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '渋川', exact: true }) });
   await expect(shibukawa).toContainText('しぶかわ');
   await shibukawa.getByRole('link', { name: '上越線', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('上越線の営業キロ・換算キロ');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('上越線（高崎〜宮内）の営業キロ・換算キロ');
   await expect(page).toHaveURL(/#station-\d+$/);
   await page.goto('/data/fares');
   const fares = page.getByRole('region', { name: /^(特定運賃|調整運賃)一覧$/ }).locator('tbody tr');
@@ -68,7 +70,7 @@ test('JavaScriptなしのモバイルでも全件・出典・配布ファイル�
   expect(sitemap).toContain('<loc>https://kippu-navi.com/data/lines</loc>');
   expect(sitemap).toContain(`/data/lines/${encodeURIComponent('吾妻線')}`);
   await page.goto('/data/lines/品鶴線');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('品鶴線の営業キロ・換算キロ');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('品鶴線（品川〜鶴見）の営業キロ・換算キロ');
   const shinagawa = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '品川', exact: true }) });
   await expect(shinagawa).toContainText('しながわ');
   await expect(shinagawa.getByRole('cell').filter({ hasText: /^0\.0$/ })).toHaveCount(1);
