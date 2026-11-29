@@ -46,6 +46,7 @@ Goに集約しても、実WASMを通した代表ケースはE2Eに残す。
   登録は診断上の分類であり、成功判定や既存アサーションを変更しない。未分類は想定外と断定せず調査対象として扱う。
 - fixture外で作るBrowserContextは `diagnostics.observe(context)` を呼ぶ。
   PWAの通信制御は専用実装を維持し、Service Worker経由の通信すべてをこのログだけで捕捉できるとはみなさない。
+- 全券種のオフライン計算が失敗した場合は、`offline-worker-diagnostics` に共有・検索専用Workerの起動順、初期化段階、終了呼び出し元と、失敗時点のService Worker・対象モジュールのキャッシュ状態を記録する。
 - 成果物は `test-results/browser` と `test-results/dev`、HTML/JSONレポートは
   `playwright-report/browser` と `playwright-report/dev` に分離する。CIは成否を問わず7日保存する。
   browserが失敗してもdevは実行し、両方の結果を残す（キャンセル時は除く）。

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '../support/fixtures';
 import { existsSync, readFileSync } from 'node:fs';
+import { offlineTest } from '../support/offline-worker-diagnostics';
 
 test('旧URLは配信側で301転送し、生成物とPWA保存対象には含めない', async ({ request }) => {
   expect(existsSync('dist/split/ticket.html')).toBe(false);
@@ -41,7 +42,7 @@ test('通常ブラウザは一括保存せず、追加時の検索条件をmanif
   expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(items => items.length))).toBe(0);
 });
 
-test('PWAは全資材を保存し、未使用のページ・全券種の計算・進捗をオフラインで利用できる', async ({ page, context }) => {
+offlineTest('PWAは全資材を保存し、未使用のページ・全券種の計算・進捗をオフラインで利用できる', async ({ page, context }) => {
   test.setTimeout(240_000);
   await blockExternal(page);
   // iOSのホーム画面コンテキストを再現。実際の追加UIは実機で別途確認する。

@@ -176,7 +176,7 @@ function createEnginePool(isolated = false) {
     }
     try {
       // Viteが生成したURLを起動と診断の両方に使う。
-      worker = new Worker(engineWorkerUrl, { type: "module" });
+      worker = new Worker(engineWorkerUrl, { type: "module", name: isolated ? "split-isolated" : "split-shared" });
     } catch (error) {
       const original = exceptionDiagnostics(error);
       settleFailure({ message: original.message || "計算エンジンを起動できませんでした。", code: "worker_creation_failed", source: "client", stage: "worker_create", exceptionName: original.name, retryable: true, retryCount: 0, workerRestartCount, diagnostics: { exception: original } });
