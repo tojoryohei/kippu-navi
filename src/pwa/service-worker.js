@@ -31,6 +31,7 @@ async function checkedFetch(asset) {
   });
   return response;
 }
+let verifiedAssets = 0;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try {
@@ -42,7 +43,10 @@ self.addEventListener('install', event => {
         while (next < RELEASE.assets.length) {
           const asset = RELEASE.assets[next++];
           const prior = await operation('保存済み資材の確認', asset.url, () => cache.match(asset.url));
-          if (prior && await digest(await prior.clone().arrayBuffer()) === asset.sha256) continue;
+          if (prior && await digest(await prior.clone().arrayBuffer()) === asset.sha256) {
+            verifiedAssets++;
+            continue;
+          }
           let response;
           for (const key of candidates) {
             try {
@@ -57,6 +61,7 @@ self.addEventListener('install', event => {
           response ??= await checkedFetch(asset);
           // 保存失敗は旧版の読み出し失敗と分離し、インストールを失敗させる。
           await operation('端末への保存', asset.url, () => cache.put(asset.url, response));
+          verifiedAssets++;
         }
       }));
       const failure = results.find(result => result.status === 'rejected');
@@ -109,7 +114,7 @@ self.addEventListener('fetch', event => {
   })());
 });
 
-// 更新履歴に表示する保存状態を返す。
+// 端末に保存された版の状態を返す。
 async function releaseStatus() {
   const cache = await caches.open(CACHE);
   const present = await Promise.all(RELEASE.assets.map(asset => cache.match(asset.url)));
@@ -124,6 +129,8 @@ self.addEventListener('message', event => {
     try {
       if (event.data?.type === 'PWA_STATUS') {
         port.postMessage(await releaseStatus());
+      } else if (event.data?.type === 'PWA_PROGRESS') {
+        port.postMessage(RELEASE.assets.length ? Math.floor(100 * verifiedAssets / RELEASE.assets.length) : null);
       }
     } catch (error) {
       port.postMessage({ ok: false, reason: 'failed', detail: errorDetail(error, '状態取得') });
