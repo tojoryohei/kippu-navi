@@ -17,9 +17,9 @@ const metadata = {
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <header class="text-center mb-8">
-      <h1 class="text-3xl font-bold text-slate-900 sm:text-4xl space-y-2">
-        <p>はじめての方へ</p>
-        <p>（使い方ガイド）</p>
+      <h1 class="page-title space-y-2">
+        <span class="block">はじめての方へ</span>
+        <span class="block">（使い方ガイド）</span>
       </h1>
       <p class="mt-8 text-slate-500">
         <a
@@ -92,10 +92,10 @@ const metadata = {
     </nav>
 
     {/* コンテンツコンテナ */}
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 space-y-12">
+    <div class="content-panel space-y-12">
       {/* 1. 分割きっぷの調べ方 */}
       <section id="how-to-search" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"1. 分割きっぷの調べ方"}
         </h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
@@ -166,7 +166,7 @@ const metadata = {
 
       {/* 2. 分割きっぷの買い方 */}
       <section id="how-to-buy" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"2. 分割きっぷの買い方"}
         </h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
@@ -334,7 +334,7 @@ const metadata = {
 
       {/* 3. 分割きっぷの使い方 */}
       <section id="how-to-use" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"3. 分割きっぷの使い方"}
         </h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
@@ -425,7 +425,7 @@ const metadata = {
 
       {/* 4. よくある質問 */}
       <section id="faq" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"4. よくある質問（FAQ）"}
         </h2>
         <div class="space-y-4">
@@ -637,9 +637,7 @@ const metadata = {
 
       {/* 5. 仕組みについて */}
       <section id="about-logic" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b pb-2 flex items-center">
-          {"5. 仕組みについて"}
-        </h2>
+        <h2 class="section-heading flex items-center">{"5. 仕組みについて"}</h2>
         <div class="space-y-4 text-slate-800 leading-relaxed">
           <p>
             {
@@ -662,7 +660,7 @@ const metadata = {
         </div>
       </section>
       <section id="route-split" class="mt-10 space-y-3">
-        <h2 class="text-2xl font-bold">
+        <h2 class="section-heading">
           経路入力検索で分割乗車券・定期券を計算する
         </h2>
         <p>

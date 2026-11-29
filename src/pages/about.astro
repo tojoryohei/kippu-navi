@@ -10,18 +10,13 @@ const metadata = {
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <div class="text-center mb-4">
-      <h1 class="text-3xl font-bold text-slate-900 sm:text-4xl">
-        {"このサイトについて"}
-      </h1>
+      <h1 class="page-title">{"このサイトについて"}</h1>
     </div>
 
     {/* コンテンツコンテナ（白背景のカード風） */}
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 space-y-10">
+    <div class="content-panel space-y-10">
       <section data-pwa-status aria-labelledby="app-status-title">
-        <h2
-          id="app-status-title"
-          class="mb-4 border-b pb-2 text-2xl font-bold text-slate-800"
-        >
+        <h2 id="app-status-title" class="section-heading">
           アプリの状態
         </h2>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm sm:gap-x-6">
@@ -58,9 +53,7 @@ const metadata = {
         </p>
       </section>
       <section>
-        <h2 class="mb-4 border-b pb-2 text-2xl font-bold text-slate-800">
-          記事の作成・確認方針
-        </h2>
+        <h2 class="section-heading">記事の作成・確認方針</h2>
         <div class="space-y-4 leading-relaxed text-slate-700">
           <p>
             解説記事は、きっぷナビ運営者が公開ソースの実装とJR各社の一次資料を確認して作成しています。著者名はサイト内で共通にし、各記事に内容の確認日と参照資料を表示します。JR各社の公式サービスではありません。
@@ -86,9 +79,7 @@ const metadata = {
       </section>
       {/* セクション：サイトの目的 */}
       <section>
-        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">
-          {"サイトの目的"}
-        </h2>
+        <h2 class="section-heading">{"サイトの目的"}</h2>
         <div class="text-slate-700 leading-relaxed space-y-4">
           <p>
             {
@@ -128,9 +119,7 @@ const metadata = {
 
       {/* セクション：用語の表記について */}
       <section>
-        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">
-          {"用語の表記について"}
-        </h2>
+        <h2 class="section-heading">{"用語の表記について"}</h2>
         <p class="text-slate-700 text-sm mb-4 leading-relaxed">
           {
             "当サイトでは、分かりやすさを重視するため、旅客営業規則での正式名称と異なる表記を使用しております。"
@@ -186,9 +175,7 @@ const metadata = {
 
       {/* セクション：免責事項 */}
       <section>
-        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">
-          {"免責事項"}
-        </h2>
+        <h2 class="section-heading">{"免責事項"}</h2>
         <div class="text-slate-800 leading-relaxed">
           <ul class="list-disc list-outside pl-5 space-y-4">
             <li class="font-medium">
@@ -218,9 +205,7 @@ const metadata = {
 
       {/* セクション：運営者情報 */}
       <section>
-        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">
-          {"運営者情報"}
-        </h2>
+        <h2 class="section-heading">{"運営者情報"}</h2>
         <ul class="text-slate-600 leading-relaxed space-y-3">
           <li class="flex items-start">
             <span class="w-28 font-medium text-slate-500 shrink-0">運営者</span>

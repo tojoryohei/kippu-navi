@@ -29,13 +29,13 @@ const visibleLinks = [
 ---
 
 <section
-  class="calculator-card mt-6 p-5 sm:p-6"
+  class="content-panel mt-6"
   aria-labelledby="calculator-resources-title"
 >
-  <h2 id="calculator-resources-title" class="text-lg font-bold text-slate-800">
+  <h2 id="calculator-resources-title" class="section-heading">
     関連情報
   </h2>
-  <div class="mt-4 grid gap-3 sm:grid-cols-2">
+  <div class="grid gap-3 sm:grid-cols-2">
     {visibleLinks.map((link) => (
       <a
         href={link.href}

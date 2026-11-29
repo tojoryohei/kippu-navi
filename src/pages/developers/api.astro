@@ -10,21 +10,21 @@ import { Content } from "@/docs/api-reference.md";
       "認証不要の乗車券・定期券・IC定期券分割検索API。正式駅名一覧、OpenAPI仕様、チャットAI向けの利用手順を公開しています。",
   }}
 >
-  <article class="api-docs max-w-4xl mx-auto px-4 py-12 text-slate-800">
-    <Content />
-  </article>
+  <div class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+    <article class="api-docs content-panel text-slate-800">
+      <Content />
+    </article>
+  </div>
 </Layout>
 
 <style>
+  @reference "../../app/globals.css";
+
   .api-docs :global(h1) {
-    font-size: 2rem;
-    font-weight: 700;
-    margin-bottom: 1.5rem;
+    @apply page-title mb-6;
   }
   .api-docs :global(h2) {
-    font-size: 1.4rem;
-    font-weight: 700;
-    margin: 2.5rem 0 1rem;
+    @apply section-heading mt-8;
   }
   .api-docs :global(p),
   .api-docs :global(ul),

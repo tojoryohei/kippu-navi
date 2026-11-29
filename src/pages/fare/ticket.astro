@@ -50,9 +50,7 @@ import Calculator from "@/app/fare/components/form-with-search-params";
           <div class="inline-flex items-center justify-center p-4 bg-slate-100 rounded-full mb-4 shadow-sm">
             <RiGuideLine className="w-8 h-8 text-slate-700" />
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3">
-            {"JR乗車券運賃計算機"}
-          </h1>
+          <h1 class="page-title mb-3">{"JR乗車券運賃計算機"}</h1>
 
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
             <p>{"乗車駅・降車駅および経由路線を入力してください。"}</p>
@@ -61,7 +59,7 @@ import Calculator from "@/app/fare/components/form-with-search-params";
         </div>
 
         {/* フォーム領域（カードスタイル） */}
-        <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-200">
+        <div class="content-panel">
           <Calculator
             pathname="/fare/ticket"
             client:load

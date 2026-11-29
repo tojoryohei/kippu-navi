@@ -50,10 +50,9 @@ import Calculator from "@/app/split/components/form-with-search-params";
           <div class="inline-flex items-center justify-center p-4 bg-blue-100 rounded-full mb-4 shadow-sm">
             <RiShuffleFill className="w-8 h-8 text-blue-600" />
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3">
-            {"分割乗車券計算"}
-            <br class="sm:hidden" />
-            {"（経路自動検索）"}
+          <h1 class="page-title mb-3 space-y-2 sm:space-y-0">
+            <span class="block sm:inline">分割乗車券計算</span>
+            <span class="block sm:inline">（経路自動検索）</span>
           </h1>
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
             <p>{"計算したい区間の乗車駅・降車駅を入力してください。"}</p>
@@ -63,7 +62,7 @@ import Calculator from "@/app/split/components/form-with-search-params";
           </div>
         </div>
 
-        <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-200">
+        <div class="content-panel">
           <Calculator
             pathname="/split/auto/ticket"
             client:load

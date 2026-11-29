@@ -18,9 +18,7 @@ const metadata = {
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <header class="text-center mb-8">
-      <h1 class="text-3xl font-bold text-slate-900 sm:text-4xl">
-        {"計算の仕組み・技術情報"}
-      </h1>
+      <h1 class="page-title">{"計算の仕組み・技術情報"}</h1>
       <p class="mt-8 text-slate-500">
         {
           "当サイトは、JR線の利用において移動コストを最小化する「最安分割きっぷ」と、それを実現する経路を自動的に導出するシステムです。"
@@ -76,10 +74,10 @@ const metadata = {
     </nav>
 
     {/* コンテンツコンテナ */}
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-10 space-y-12">
+    <div class="content-panel space-y-12">
       {/* 1. なぜきっぷを分割すると安くなるのか？ */}
       <section id="why-split" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"1. なぜきっぷを分割すると安くなるのか？"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1123,7 +1121,7 @@ const metadata = {
 
       {/* 2. 当サイトの探索アルゴリズムと技術的優位性 */}
       <section id="algorithm" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"2. 当サイトの探索アルゴリズムと技術的優位性"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1192,7 +1190,7 @@ const metadata = {
 
       {/* 3. 運賃の「逆転現象」への対応 */}
       <section id="reversal-phenomenon" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
+        <h2 class="section-heading flex items-center">
           {"3. 運賃の「逆転現象」への対応"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
@@ -1219,9 +1217,7 @@ const metadata = {
 
       {/* 4. 技術情報 */}
       <section id="technical-info" class="scroll-mt-20">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 flex items-center">
-          {"4. 技術情報"}
-        </h2>
+        <h2 class="section-heading flex items-center">{"4. 技術情報"}</h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
             {
