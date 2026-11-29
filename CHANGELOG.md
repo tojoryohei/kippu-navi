@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.0.19...kippu-navi-v6.1.0) (2026-11-29)
+
+
+### Features
+
+* アプリの状態をサイト情報に移し保存進捗を表示 ([#1209](https://github.com/tojoryohei/kippu-navi/issues/1209)) ([e409ef7](https://github.com/tojoryohei/kippu-navi/commit/e409ef743866f8e051dd29b4d7010910ad4032b2))
+
 ## [6.0.19](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.0.18...kippu-navi-v6.0.19) (2026-11-29)
 
 
