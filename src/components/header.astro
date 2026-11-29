@@ -20,12 +20,8 @@ const splitMethods = [
 ];
 ---
 
-<header
-  class="sticky top-0 z-50 h-16 border-b border-slate-200 bg-white/90 backdrop-blur-md"
->
-  <site-navigation
-    class="flex h-full items-center justify-between px-4 sm:px-6"
-  >
+<header class="sticky top-0 z-50 h-16 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+  <site-navigation class="flex h-full items-center justify-between px-4 sm:px-6">
     <a
       href="/"
       class="font-logo text-2xl font-bold tracking-tight text-blue-600 transition-opacity hover:opacity-80"
@@ -50,96 +46,93 @@ const splitMethods = [
       hidden
       class="fixed inset-x-0 top-16 h-screen bg-slate-900/50 md:hidden"
       aria-label="メニューを閉じる"
-    >
-    </button>
+    ></button>
 
     <nav
       id="site-menu"
       class="fixed right-0 top-16 h-[calc(100dvh-4rem)] w-72 overflow-y-auto bg-white shadow-2xl max-md:hidden md:relative md:top-auto md:h-auto md:w-auto md:overflow-visible md:bg-transparent md:shadow-none"
     >
       <ul class="flex flex-col gap-2 p-4 md:flex-row md:p-0">
-        {
-          items.map(({ href, icon: Icon, label }) =>
-            href === "/split/auto/ticket" ? (
-              <li class="relative" data-split-group>
-                {/* PC用メニュー */}
-                <button
-                  type="button"
-                  data-split-trigger
-                  aria-controls="split-methods"
-                  aria-expanded="false"
-                  aria-label="分割きっぷの検索方法を選択"
-                  class="group hidden w-full items-center rounded-lg border border-transparent px-3 py-2 transition-colors hover:bg-blue-50 md:flex"
-                >
-                  <Icon
-                    className="mr-2 text-xl text-slate-500 transition-colors group-hover:text-blue-600"
-                    aria-hidden="true"
-                  />
+        {items.map(({ href, icon: Icon, label }) =>
+          href === "/split/auto/ticket" ? (
+            <li class="relative" data-split-group>
+              {/* PC用メニュー */}
+              <button
+                type="button"
+                data-split-trigger
+                aria-controls="split-methods"
+                aria-expanded="false"
+                aria-label="分割きっぷの検索方法を選択"
+                class="group hidden w-full items-center rounded-lg border border-transparent px-3 py-2 transition-colors hover:bg-blue-50 md:flex"
+              >
+                <Icon
+                  className="mr-2 text-xl text-slate-500 transition-colors group-hover:text-blue-600"
+                  aria-hidden="true"
+                />
 
-                  <span class="text-base font-medium text-slate-700 transition-colors group-hover:text-blue-600">
-                    {label}
-                  </span>
+                <span class="text-base font-medium text-slate-700 transition-colors group-hover:text-blue-600">
+                  {label}
+                </span>
 
-                  <RiArrowDownSLine
-                    className="split-icon-down ml-1 size-5 shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-blue-600"
-                    aria-hidden="true"
-                  />
-                </button>
+                <RiArrowDownSLine
+                  className="split-icon-down ml-1 size-5 shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-blue-600"
+                  aria-hidden="true"
+                />
+              </button>
 
-                {/* スマホ用メニュー */}
-                <div class="flex items-center rounded-lg px-4 py-3 md:hidden">
-                  <Icon
-                    className="mr-3 text-xl text-slate-500"
-                    aria-hidden="true"
-                  />
+              {/* スマホ用メニュー */}
+              <div class="flex items-center rounded-lg px-4 py-3 md:hidden">
+                <Icon
+                  className="mr-3 text-xl text-slate-500"
+                  aria-hidden="true"
+                />
 
-                  <span class="text-base font-medium text-slate-700">
-                    {label}
-                  </span>
-                </div>
+                <span class="text-base font-medium text-slate-700">
+                  {label}
+                </span>
+              </div>
 
-                {/* 子メニュー */}
-                <div
-                  id="split-methods"
-                  class="split-methods md:absolute md:right-0 md:top-full md:z-50 md:w-full md:overflow-hidden md:rounded-b-lg md:border md:border-t-0 md:border-slate-200 md:bg-white md:p-1 md:shadow-sm"
-                >
-                  <ul class="ml-9 border-l border-slate-200 pl-3 md:ml-0 md:border-0 md:pl-0">
-                    {splitMethods.map(({ href, icon: MethodIcon, label }) => (
-                      <li>
-                        <a
-                          href={href}
-                          class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-m font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-blue-600"
-                        >
-                          <MethodIcon
-                            className="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{label}</span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </li>
-            ) : (
-              <li>
-                <a
-                  href={href}
-                  class="group flex items-center rounded-lg px-4 py-3 transition-colors hover:bg-blue-50 md:px-3 md:py-2"
-                >
-                  <Icon
-                    className="mr-3 text-xl text-slate-500 transition-colors group-hover:text-blue-600 md:mr-2"
-                    aria-hidden="true"
-                  />
+              {/* 子メニュー */}
+              <div
+                id="split-methods"
+                class="split-methods md:absolute md:right-0 md:top-full md:z-50 md:w-full md:overflow-hidden md:rounded-b-lg md:border md:border-t-0 md:border-slate-200 md:bg-white md:p-1 md:shadow-sm"
+              >
+                <ul class="ml-9 border-l border-slate-200 pl-3 md:ml-0 md:border-0 md:pl-0">
+                  {splitMethods.map(({ href, icon: MethodIcon, label }) => (
+                    <li>
+                      <a
+                        href={href}
+                        class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-m font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-blue-600"
+                      >
+                        <MethodIcon
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ) : (
+            <li>
+              <a
+                href={href}
+                class="group flex items-center rounded-lg px-4 py-3 transition-colors hover:bg-blue-50 md:px-3 md:py-2"
+              >
+                <Icon
+                  className="mr-3 text-xl text-slate-500 transition-colors group-hover:text-blue-600 md:mr-2"
+                  aria-hidden="true"
+                />
 
-                  <span class="text-base font-medium text-slate-700 transition-colors group-hover:text-blue-600">
-                    {label}
-                  </span>
-                </a>
-              </li>
-            ),
-          )
-        }
+                <span class="text-base font-medium text-slate-700 transition-colors group-hover:text-blue-600">
+                  {label}
+                </span>
+              </a>
+            </li>
+          ),
+        )}
       </ul>
     </nav>
   </site-navigation>
@@ -207,12 +200,24 @@ const splitMethods = [
       const controller = new AbortController();
       const { signal } = controller;
 
-      const routePaths = ["/fare/ticket", "/fare/pass", "/split/route/ticket", "/split/route/pass"];
-      const routeLinks = Array.from(this.querySelectorAll<HTMLAnchorElement>("a"))
-        .map(link => ({ link, pathname: link.pathname }))
-        .filter(({ pathname }) => pathname === "/fare/ticket" || pathname === "/split/route/ticket");
+      const routePaths = [
+        "/fare/ticket",
+        "/fare/pass",
+        "/split/route/ticket",
+        "/split/route/pass",
+      ];
+      const routeLinks = Array.from(
+        this.querySelectorAll<HTMLAnchorElement>("a"),
+      )
+        .map((link) => ({ link, pathname: link.pathname }))
+        .filter(
+          ({ pathname }) =>
+            pathname === "/fare/ticket" || pathname === "/split/route/ticket",
+        );
       const updateRouteLinks = () => {
-        const search = routePaths.includes(window.location.pathname) ? window.location.search : "";
+        const search = routePaths.includes(window.location.pathname)
+          ? window.location.search
+          : "";
         routeLinks.forEach(({ link, pathname }) => {
           const href = pathname + search;
           if (link.getAttribute("href") !== href) link.href = href;
@@ -221,9 +226,13 @@ const splitMethods = [
 
       // 計算済みのURLを引き継ぐ。未計算のフォーム入力は対象にしない。
       updateRouteLinks();
-      document.addEventListener("astro:page-load", updateRouteLinks, { signal });
+      document.addEventListener("astro:page-load", updateRouteLinks, {
+        signal,
+      });
       window.addEventListener("popstate", updateRouteLinks, { signal });
-      window.addEventListener("calculator:url-change", updateRouteLinks, { signal });
+      window.addEventListener("calculator:url-change", updateRouteLinks, {
+        signal,
+      });
 
       const desktop = window.matchMedia("(min-width: 48rem)");
 

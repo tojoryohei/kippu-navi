@@ -47,29 +47,23 @@ import Calculator from "@/app/split/components/form-with-search-params";
     <div class="py-12 px-4 sm:px-6 lg:px-8">
       <main class="max-w-xl mx-auto">
         <div class="text-center mb-4">
-          <div
-            class="inline-flex items-center justify-center p-4 bg-blue-100 rounded-full mb-4 shadow-sm"
-          >
+          <div class="inline-flex items-center justify-center p-4 bg-blue-100 rounded-full mb-4 shadow-sm">
             <RiShuffleFill className="w-8 h-8 text-blue-600" />
           </div>
-          <h1
-            class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3"
-          >
-            {"分割乗車券計算"}<br class="sm:hidden" />{"（経路自動検索）"}
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-3">
+            {"分割乗車券計算"}
+            <br class="sm:hidden" />
+            {"（経路自動検索）"}
           </h1>
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
-            <p>
-              {"計算したい区間の乗車駅・降車駅を入力してください。"}
-            </p>
+            <p>{"計算したい区間の乗車駅・降車駅を入力してください。"}</p>
             <p>
               {"JR在来線の候補経路から、条件内で安い分割パターンを比較します。"}
             </p>
           </div>
         </div>
 
-        <div
-          class="bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-200"
-        >
+        <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-200">
           <Calculator
             pathname="/split/auto/ticket"
             client:load

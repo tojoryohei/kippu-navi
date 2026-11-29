@@ -37,7 +37,11 @@ export interface SearchCompletedInput {
   result?: SearchResultAnalytics;
 }
 
-export function buildSearchUrl(location: { origin: string; pathname: string; search: string }) {
+export function buildSearchUrl(location: {
+  origin: string;
+  pathname: string;
+  search: string;
+}) {
   return `${location.origin}${location.pathname}${location.search}`;
 }
 
@@ -64,18 +68,40 @@ export function buildSearchCompletedProperties(input: SearchCompletedInput) {
     origin_station: input.search.originStation,
     destination_station: input.search.destinationStation,
     route_stations: input.search.routeStations,
-    ...(input.search.routeLines ? { route_lines: input.search.routeLines } : {}),
-    ...(input.search.months !== undefined ? { months: input.search.months } : {}),
-    ...(input.search.maxSplits !== undefined ? { max_splits: input.search.maxSplits } : {}),
-    ...(input.search.noSplitStations ? { no_split_stations: input.search.noSplitStations } : {}),
+    ...(input.search.routeLines
+      ? { route_lines: input.search.routeLines }
+      : {}),
+    ...(input.search.months !== undefined
+      ? { months: input.search.months }
+      : {}),
+    ...(input.search.maxSplits !== undefined
+      ? { max_splits: input.search.maxSplits }
+      : {}),
+    ...(input.search.noSplitStations
+      ? { no_split_stations: input.search.noSplitStations }
+      : {}),
     ...(input.search.isIc !== undefined ? { is_ic: input.search.isIc } : {}),
     ...(input.errorCode ? { error_code: input.errorCode } : {}),
-    ...(input.result?.totalFareYen !== undefined ? { total_fare_yen: input.result.totalFareYen } : {}),
-    ...(input.result?.distanceKm !== undefined ? { distance_km: input.result.distanceKm } : {}),
-    ...(input.result?.normalFareYen !== undefined ? { normal_fare_yen: input.result.normalFareYen } : {}),
-    ...(input.result?.bestFareYen !== undefined ? { best_fare_yen: input.result.bestFareYen } : {}),
-    ...(input.result?.savingsYen !== undefined ? { savings_yen: input.result.savingsYen } : {}),
-    ...(input.result?.bestSplitCount !== undefined ? { best_split_count: input.result.bestSplitCount } : {}),
-    ...(input.result?.candidateCount !== undefined ? { candidate_count: input.result.candidateCount } : {}),
+    ...(input.result?.totalFareYen !== undefined
+      ? { total_fare_yen: input.result.totalFareYen }
+      : {}),
+    ...(input.result?.distanceKm !== undefined
+      ? { distance_km: input.result.distanceKm }
+      : {}),
+    ...(input.result?.normalFareYen !== undefined
+      ? { normal_fare_yen: input.result.normalFareYen }
+      : {}),
+    ...(input.result?.bestFareYen !== undefined
+      ? { best_fare_yen: input.result.bestFareYen }
+      : {}),
+    ...(input.result?.savingsYen !== undefined
+      ? { savings_yen: input.result.savingsYen }
+      : {}),
+    ...(input.result?.bestSplitCount !== undefined
+      ? { best_split_count: input.result.bestSplitCount }
+      : {}),
+    ...(input.result?.candidateCount !== undefined
+      ? { candidate_count: input.result.candidateCount }
+      : {}),
   };
 }

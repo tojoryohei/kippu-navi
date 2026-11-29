@@ -25,19 +25,26 @@ const DUPLICATE_ROUTE_ERROR = "経路が重複しています。";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
 const PATH_NOT_FOUND_ERROR = "経路が見つかりませんでした";
-const DISCONNECTED_ROUTE_ERROR = "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。";
-const COMMUNICATION_RETRY_MESSAGE = "通信環境を確認して、もう一度計算してください。";
+const DISCONNECTED_ROUTE_ERROR =
+  "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。";
+const COMMUNICATION_RETRY_MESSAGE =
+  "通信環境を確認して、もう一度計算してください。";
 
 export function normalizeCalculationError(message: string): string {
   return message === PATH_NOT_FOUND_ERROR ? DISCONNECTED_ROUTE_ERROR : message;
 }
 
-export function classifyCalculationError(message: string, httpStatus?: number): SearchErrorCode {
+export function classifyCalculationError(
+  message: string,
+  httpStatus?: number,
+): SearchErrorCode {
   if (httpStatus === 422) return "path_invalid";
-  if (message === COMMUNICATION_RETRY_MESSAGE) return "communication_retry_required";
+  if (message === COMMUNICATION_RETRY_MESSAGE)
+    return "communication_retry_required";
   if (message === DUPLICATE_ROUTE_ERROR) return "duplicate_route";
   if (message === INVALID_REQUEST_INTERVAL_ERROR) return "path_invalid";
-  if (message === PATH_NOT_FOUND_ERROR || message === DISCONNECTED_ROUTE_ERROR) return "path_invalid";
+  if (message === PATH_NOT_FOUND_ERROR || message === DISCONNECTED_ROUTE_ERROR)
+    return "path_invalid";
   if (message.includes(UNREGISTERED_FARE_ERROR)) return "fare_unregistered";
   return "calculation_failed";
 }
@@ -96,9 +103,27 @@ export interface ResourceAttempt {
 export interface SearchDiagnostics {
   recoveryFailureId?: string;
   goRuntime?: { exitCode?: number; stderr: string };
-  workerBootstrapStage?: "environment_import" | "environment_check" | "module_import" | "sentry_initialize" | "engine_initialize" | "module_ready";
-  moduleResources?: Array<{ url: string; initiatorType: string; durationMs: number; transferSize: number; encodedBodySize: number; status?: number }>;
-  serviceWorker?: { controller: string; version?: string; appVersion?: string; exception?: ExceptionDiagnostics };
+  workerBootstrapStage?:
+    | "environment_import"
+    | "environment_check"
+    | "module_import"
+    | "sentry_initialize"
+    | "engine_initialize"
+    | "module_ready";
+  moduleResources?: Array<{
+    url: string;
+    initiatorType: string;
+    durationMs: number;
+    transferSize: number;
+    encodedBodySize: number;
+    status?: number;
+  }>;
+  serviceWorker?: {
+    controller: string;
+    version?: string;
+    appVersion?: string;
+    exception?: ExceptionDiagnostics;
+  };
   workerScriptProbe?: {
     status?: number;
     contentType?: string;
@@ -116,9 +141,16 @@ export interface SearchDiagnostics {
   workerUrl?: string;
   workerLocation?: string;
   generation?: number;
-  phases?: Record<string, { phase: string; state: "started" | "completed"; elapsedMs: number }>;
+  phases?: Record<
+    string,
+    { phase: string; state: "started" | "completed"; elapsedMs: number }
+  >;
   resources?: ResourceAttempt[];
-  attempts?: Array<{ code: SearchErrorCode; stage: SearchErrorStage; diagnostics?: SearchDiagnostics }>;
+  attempts?: Array<{
+    code: SearchErrorCode;
+    stage: SearchErrorStage;
+    diagnostics?: SearchDiagnostics;
+  }>;
   recoverySuppressed?: "active_requests";
   abortReason?: "timeout" | "superseded" | "disposed" | "aborted";
 }
@@ -143,17 +175,25 @@ export interface SearchErrorDetails {
   diagnostics?: SearchDiagnostics;
 }
 
-const BUSINESS_ERROR_CODES = new Set<SearchErrorCode>(["unsupported_environment", "duplicate_route", "path_invalid", "fare_unregistered", "communication_retry_required"]);
+const BUSINESS_ERROR_CODES = new Set<SearchErrorCode>([
+  "unsupported_environment",
+  "duplicate_route",
+  "path_invalid",
+  "fare_unregistered",
+  "communication_retry_required",
+]);
 
 export function isBusinessSearchError(details: SearchErrorDetails): boolean {
-  return BUSINESS_ERROR_CODES.has(details.code)
-    || (details.code === "api_http_failed" && details.httpStatus === 429);
+  return (
+    BUSINESS_ERROR_CODES.has(details.code) ||
+    (details.code === "api_http_failed" && details.httpStatus === 429)
+  );
 }
 
 export class SearchOperationError extends Error {
   readonly details: SearchErrorDetails;
 
-  constructor (details: SearchErrorDetails) {
+  constructor(details: SearchErrorDetails) {
     super(details.message);
     this.name = details.exceptionName || "SearchOperationError";
     this.details = details;
@@ -172,22 +212,34 @@ const ENGINE_RECOVERY_STAGES = new Set<SearchErrorStage>([
   "ticket_graph_initialize",
 ]);
 
-export function isRetryableEngineError(error: unknown): error is SearchOperationError {
-  return error instanceof SearchOperationError
-    && error.details.retryable
-    && ENGINE_RECOVERY_STAGES.has(error.details.stage);
+export function isRetryableEngineError(
+  error: unknown,
+): error is SearchOperationError {
+  return (
+    error instanceof SearchOperationError &&
+    error.details.retryable &&
+    ENGINE_RECOVERY_STAGES.has(error.details.stage)
+  );
 }
 
 /** 通信関連の読み込み失敗には、利用者が取れる操作を案内する。 */
 export function formatEngineError(error: unknown): string {
-  if (!(error instanceof SearchOperationError)) return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof SearchOperationError))
+    return error instanceof Error ? error.message : String(error);
   const details = error.details;
   if (details.code === "wasm_runtime_failed") return details.message;
-  if (details.recoveryAction === "reload") return "計算に必要なファイルが見つかりません。ページを再読み込みしてからご利用ください。";
-  if (details.code === "engine_asset_fetch_failed" || details.code === "worker_runtime_failed"
-    || details.diagnostics?.resources?.some(resource => resource.abortReason === "network_idle")) {
+  if (details.recoveryAction === "reload")
+    return "計算に必要なファイルが見つかりません。ページを再読み込みしてからご利用ください。";
+  if (
+    details.code === "engine_asset_fetch_failed" ||
+    details.code === "worker_runtime_failed" ||
+    details.diagnostics?.resources?.some(
+      (resource) => resource.abortReason === "network_idle",
+    )
+  ) {
     return COMMUNICATION_RETRY_MESSAGE;
   }
-  if (isRetryableEngineError(error)) return "計算エンジンを準備できませんでした。もう一度計算してください。";
+  if (isRetryableEngineError(error))
+    return "計算エンジンを準備できませんでした。もう一度計算してください。";
   return details.message;
 }

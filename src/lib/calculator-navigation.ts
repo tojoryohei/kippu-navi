@@ -5,7 +5,10 @@ document.addEventListener("astro:before-preparation", (event) => {
 
   const navigation = event as TransitionBeforePreparationEvent;
   navigation.preventDefault();
-  if (navigation.navigationType === "replace" || navigation.navigationType === "traverse") {
+  if (
+    navigation.navigationType === "replace" ||
+    navigation.navigationType === "traverse"
+  ) {
     window.location.replace(navigation.to.href);
   } else {
     window.location.assign(navigation.to.href);

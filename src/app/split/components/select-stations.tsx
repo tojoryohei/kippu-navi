@@ -25,10 +25,15 @@ export default function SelectStations({
       className="split-options-search"
       mode="add"
       value={null}
-      options={options.filter(option => !value.some(station => station.name === option.name))}
+      options={options.filter(
+        (option) => !value.some((station) => station.name === option.name),
+      )}
       isDisabled={isDisabled}
-      onChange={station => {
-        if (station && !value.some(selected => selected.name === station.name)) {
+      onChange={(station) => {
+        if (
+          station &&
+          !value.some((selected) => selected.name === station.name)
+        ) {
           onChange([...value, station]);
         }
       }}

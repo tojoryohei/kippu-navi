@@ -7,9 +7,11 @@ const query = new URLSearchParams({ from: "新茂原", to: "茂原" }).toString(
 async function isolateServices(page: Page) {
   // 本物のWASM/BINを使い、計測送信とAPIの探索結果だけを固定する。
   await blockExternalServices(page);
-  await page.route("**/api/**", route => route.fulfill({
-    json: { normal: ["新茂原", "茂原"], results: [["新茂原", "茂原"]] },
-  }));
+  await page.route("**/api/**", (route) =>
+    route.fulfill({
+      json: { normal: ["新茂原", "茂原"], results: [["新茂原", "茂原"]] },
+    }),
+  );
 }
 
 async function expectTicket(page: Page) {
@@ -83,13 +85,13 @@ test("乗車券運賃は専用Workerを使い、定期券・分割ではWorker�
   await page.addInitScript(() => {
     const violations: string[] = [];
     Object.assign(window, { cspViolations: violations });
-    document.addEventListener("securitypolicyviolation", event => {
+    document.addEventListener("securitypolicyviolation", (event) => {
       violations.push(`${event.effectiveDirective}: ${event.blockedURI}`);
     });
   });
   let workers = 0;
   let closedWorkers = 0;
-  page.on("worker", worker => {
+  page.on("worker", (worker) => {
     workers++;
     worker.on("close", () => closedWorkers++);
   });
@@ -102,10 +104,17 @@ test("乗車券運賃は専用Workerを使い、定期券・分割ではWorker�
   expect(workers).toBe(1);
   expect(closedWorkers).toBe(0);
   // 説明欄の高さに依存せず、種別ボタンが固定ヘッダーに隠れない位置に置く。
-  await page.getByRole("button", { name: "定期券", exact: true }).evaluate(button => {
-    window.scrollTo({ top: button.getBoundingClientRect().top + window.scrollY - 200, behavior: "instant" });
-  });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: "定期券", exact: true })
+    .evaluate((button) => {
+      window.scrollTo({
+        top: button.getBoundingClientRect().top + window.scrollY - 200,
+        behavior: "instant",
+      });
+    });
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
   await page.getByRole("button", { name: "定期券", exact: true }).click();
   await expect(page).toHaveURL(/\/fare\/pass\?/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("定期券");
@@ -117,9 +126,14 @@ test("乗車券運賃は専用Workerを使い、定期券・分割ではWorker�
     "外房",
   );
   await expect(page.getByText("計算結果", { exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
   await page.locator("header [data-split-trigger]").click();
-  await page.locator("header").getByRole("link", { name: "経路自動検索", exact: true }).click();
+  await page
+    .locator("header")
+    .getByRole("link", { name: "経路自動検索", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "乗車券を計算" }),
   ).toBeVisible();
@@ -129,12 +143,14 @@ test("乗車券運賃は専用Workerを使い、定期券・分割ではWorker�
   expect(workers).toBe(2);
   await expect.poll(() => closedWorkers).toBe(1);
   expect(errors).toEqual([]);
-  expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { cspViolations: string[] }).cspViolations,
+    ),
+  ).toEqual([]);
 });
 
-test("臨時駅を含む経路を定期券として計算できる", async ({
-  page,
-}) => {
+test("臨時駅を含む経路を定期券として計算できる", async ({ page }) => {
   await isolateServices(page);
   const route = "鹿島サッカースタジアム[鹿島]鹿島神宮";
   await page.goto(`/fare/ticket?route=${encodeURIComponent(route)}`);
@@ -198,9 +214,7 @@ test("空の運賃フォームで種別・期間を切り替えてもバリデ�
   }
 });
 
-test("臨時駅を含む分割計算の期間変更でエラーにならない", async ({
-  page,
-}) => {
+test("臨時駅を含む分割計算の期間変更でエラーにならない", async ({ page }) => {
   await isolateServices(page);
   await page.goto(
     `/split/auto/ticket?${new URLSearchParams({
@@ -218,60 +232,106 @@ test("臨時駅を含む分割計算の期間変更でエラーにならない",
 });
 
 test("WASMのロード失敗を表示する", async ({ page, diagnostics }) => {
-  diagnostics.expectFailure({ kind: 'http-error', url: /\/main\.wasm$/, status: 404, reason: 'WASM取得失敗を注入' });
+  diagnostics.expectFailure({
+    kind: "http-error",
+    url: /\/main\.wasm$/,
+    status: 404,
+    reason: "WASM取得失敗を注入",
+  });
   await isolateServices(page);
   await page.route("**/main.wasm", (route) =>
     route.fulfill({ status: 404, body: "missing" }),
   );
   await page.goto(`/split/auto/ticket?${query}`);
-  await expect(page.getByText("通信環境を確認して、もう一度計算してください。", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("通信環境を確認して、もう一度計算してください。", {
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
-test("エンジン初期化失敗後もメインの計算ボタンから再試行できる", async ({ page, diagnostics }) => {
-  diagnostics.expectFailure({ kind: 'http-error', url: /\/main\.wasm$/, status: 503, reason: 'WASM取得失敗を注入' });
+test("エンジン初期化失敗後もメインの計算ボタンから再試行できる", async ({
+  page,
+  diagnostics,
+}) => {
+  diagnostics.expectFailure({
+    kind: "http-error",
+    url: /\/main\.wasm$/,
+    status: 503,
+    reason: "WASM取得失敗を注入",
+  });
   await isolateServices(page);
   let allowWasm = false;
-  await page.route("**/main.wasm", route =>
+  await page.route("**/main.wasm", (route) =>
     allowWasm
       ? route.continue()
       : route.fulfill({ status: 503, body: "temporary" }),
   );
 
   await page.goto(`/split/auto/ticket?${query}`);
-  const retryCalculationButton = page.getByRole("button", { name: "乗車券を計算", exact: true });
+  const retryCalculationButton = page.getByRole("button", {
+    name: "乗車券を計算",
+    exact: true,
+  });
   await expect(retryCalculationButton).toBeVisible();
-  await expect(page.getByRole("button", { name: "再試行", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "再試行", exact: true }),
+  ).toHaveCount(0);
 
   allowWasm = true;
   await retryCalculationButton.click();
   await expectTicket(page);
 });
 
-test("運賃計算もメインの計算ボタンからエンジンを再試行できる", async ({ page, diagnostics }) => {
-  diagnostics.expectFailure({ kind: 'http-error', url: /\/main\.wasm$/, status: 503, reason: 'WASM取得失敗を注入' });
+test("運賃計算もメインの計算ボタンからエンジンを再試行できる", async ({
+  page,
+  diagnostics,
+}) => {
+  diagnostics.expectFailure({
+    kind: "http-error",
+    url: /\/main\.wasm$/,
+    status: 503,
+    reason: "WASM取得失敗を注入",
+  });
   await isolateServices(page);
   let allowWasm = false;
-  await page.route("**/main.wasm", route =>
+  await page.route("**/main.wasm", (route) =>
     allowWasm
       ? route.continue()
       : route.fulfill({ status: 503, body: "temporary" }),
   );
 
-  await page.goto(`/fare/ticket?route=${encodeURIComponent("新茂原[外房]茂原")}`);
-  const retryCalculationButton = page.getByRole("button", { name: "運賃計算をする", exact: true });
+  await page.goto(
+    `/fare/ticket?route=${encodeURIComponent("新茂原[外房]茂原")}`,
+  );
+  const retryCalculationButton = page.getByRole("button", {
+    name: "運賃計算をする",
+    exact: true,
+  });
   await expect(retryCalculationButton).toBeVisible();
-  await expect(page.getByRole("button", { name: "再試行", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "再試行", exact: true }),
+  ).toHaveCount(0);
 
   allowWasm = true;
   await retryCalculationButton.click();
-  await expect(page.getByRole("heading", { name: "計算結果", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
 });
 
-test("経路APIの一時的なネットワーク失敗を再試行して検索を継続する", async ({ page, diagnostics }) => {
-  diagnostics.expectFailure({ kind: 'requestfailed', url: /\/api\/split\/auto\/ticket/, reason: '最初のAPI要求を失敗させる' });
+test("経路APIの一時的なネットワーク失敗を再試行して検索を継続する", async ({
+  page,
+  diagnostics,
+}) => {
+  diagnostics.expectFailure({
+    kind: "requestfailed",
+    url: /\/api\/split\/auto\/ticket/,
+    reason: "最初のAPI要求を失敗させる",
+  });
   await isolateServices(page);
   let attempts = 0;
-  await page.route("**/api/split/auto/ticket**", async route => {
+  await page.route("**/api/split/auto/ticket**", async (route) => {
     attempts++;
     if (attempts === 1) return route.abort("failed");
     return route.fulfill({
@@ -291,43 +351,64 @@ test("APIのタイムアウトで端末内計算へ切り替える", async ({ pa
   await isolateServices(page);
   await page.clock.install();
   let requested = false;
-  await page.route("**/api/split/auto/ticket**", async () => { requested = true; return new Promise(() => { }); });
+  await page.route("**/api/split/auto/ticket**", async () => {
+    requested = true;
+    return new Promise(() => {});
+  });
   await page.goto(`/split/auto/ticket?${query}`);
   await expect.poll(() => requested).toBe(true);
   await page.clock.runFor(15_100);
-  await expect(page.getByRole("heading", { name: "計算結果", exact: true })).toBeVisible({ timeout: 25_000 });
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible({ timeout: 25_000 });
   await expectTicket(page);
-  await expect(page.getByRole("button", { name: "計算中...", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "計算中...", exact: true }),
+  ).toHaveCount(0);
 });
-
 
 test("定期券グラフの障害中も乗車券検索を継続する", async ({ page }) => {
   await isolateServices(page);
-  await page.route("**/pass_graph_data.bin", route => route.fulfill({ status: 503, body: "temporary" }));
+  await page.route("**/pass_graph_data.bin", (route) =>
+    route.fulfill({ status: 503, body: "temporary" }),
+  );
   await page.goto(`/split/auto/ticket?${query}`);
   await expectTicket(page);
 });
 
 test("2駅未満のAPI経路をWorkerへ渡さず拒否する", async ({ page }) => {
   await isolateServices(page);
-  await page.route("**/api/split/auto/ticket**", route => route.fulfill({ json: { normal: ["新茂原"], results: [] } }));
+  await page.route("**/api/split/auto/ticket**", (route) =>
+    route.fulfill({ json: { normal: ["新茂原"], results: [] } }),
+  );
   await page.goto(`/split/auto/ticket?${query}`);
-  await expect(page.getByText("経路データの取得に失敗しました。", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "計算結果", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("経路データの取得に失敗しました。", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toHaveCount(0);
 });
 
 for (const kind of ["ticket", "pass"] as const) {
-  test(`${kind === "ticket" ? "乗車券" : "定期券"}で在来線でつながっていない区間の業務エラーを表示する`, async ({ page }) => {
+  test(`${kind === "ticket" ? "乗車券" : "定期券"}で在来線でつながっていない区間の業務エラーを表示する`, async ({
+    page,
+  }) => {
     await isolateServices(page);
-    const message = "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。";
-    await page.route(`**/api/split/auto/${kind}**`, route => route.fulfill({
-      status: 422,
-      json: { normal: null, results: [], error: message },
-    }));
+    const message =
+      "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。";
+    await page.route(`**/api/split/auto/${kind}**`, (route) =>
+      route.fulfill({
+        status: 422,
+        json: { normal: null, results: [], error: message },
+      }),
+    );
     const month = kind === "pass" ? "&months=6" : "";
     await page.goto(`/split/auto/${kind}?from=函館&to=新青森${month}`);
     await expect(page.getByText(message, { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "計算結果", exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "計算結果", exact: true }),
+    ).toHaveCount(0);
   });
 }
 
@@ -343,7 +424,9 @@ test("環境確認中も入力画面が表示され、完了後に計算でき�
   });
   await page.goto(`/split/auto/ticket?${query}`);
   await expect(page.getByRole("combobox").first()).toHaveValue("新茂原");
-  await expect(page.getByRole("button", { name: "計算エンジンを準備中", exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "計算エンジンを準備中", exact: true }),
+  ).toBeDisabled();
   release();
   await expectTicket(page);
 });
@@ -371,9 +454,7 @@ test("駅入力欄が横幅いっぱいになり候補メニューを表示す�
   ).toBeVisible();
 
   // A value restored from the URL must remain visible after a full reload too.
-  await page.goto(
-    `/fare/ticket?route=${encodeURIComponent("茂原[外房]千葉")}`,
-  );
+  await page.goto(`/fare/ticket?route=${encodeURIComponent("茂原[外房]千葉")}`);
   const restored = page.getByRole("combobox").first();
   await expect(restored).toHaveValue("茂原");
   const restoredDimensions = await restored.evaluate((element) => ({
@@ -384,7 +465,6 @@ test("駅入力欄が横幅いっぱいになり候補メニューを表示す�
   expect(restoredDimensions.clientWidth).toBeGreaterThanOrEqual(
     restoredDimensions.scrollWidth,
   );
-
 });
 
 test("駅候補のアクセシビリティ通知を画面に露出させない", async ({ page }) => {
@@ -457,9 +537,7 @@ const calculatorRoutes = [
   "/split/route/pass",
 ];
 
-test("計算ページ下部を関連リンクに整理する", async ({
-  request,
-}) => {
+test("計算ページ下部を関連リンクに整理する", async ({ request }) => {
   for (const route of calculatorRoutes) {
     const html = await (await request.get(route)).text();
     expect(html, route).toContain("関連情報");
@@ -476,15 +554,17 @@ test("計算ページ下部を関連リンクに整理する", async ({
   expect(guideHtml).toContain('id="how-to-buy"');
 });
 
-test("関連情報がモバイルで横にはみ出さない", async ({
-  page,
-}) => {
+test("関連情報がモバイルで横にはみ出さない", async ({ page }) => {
   await isolateServices(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/split/auto/ticket");
 
   await expect(page.getByRole("heading", { name: "関連情報" })).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="calculator-resources-title"] a').first()).toBeVisible();
+  await expect(
+    page
+      .locator('section[aria-labelledby="calculator-resources-title"] a')
+      .first(),
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () =>
@@ -512,9 +592,7 @@ test("全ページのHTML・canonical・sitemap・404を確認する", async ({
   }
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const route of routes)
-    expect(sitemap).toContain(
-      `<loc>https://kippu-navi.com${route}</loc>`,
-    );
+    expect(sitemap).toContain(`<loc>https://kippu-navi.com${route}</loc>`);
   expect((await request.get("/robots.txt")).status()).toBe(200);
   expect((await request.get("/favicon.ico")).status()).toBe(200);
   expect((await request.get("/does-not-exist-astro-migration")).status()).toBe(

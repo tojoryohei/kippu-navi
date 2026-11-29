@@ -1,6 +1,12 @@
 /** 差分だけを通知する。初回は即時、以降はまとめて送信する。 */
 export function createSplitResultStream(
-  send: (data: { type: string; requestId: unknown; capability: string; mode: string; result: { normal?: unknown; replacements?: unknown; results: unknown[] } }) => void,
+  send: (data: {
+    type: string;
+    requestId: unknown;
+    capability: string;
+    mode: string;
+    result: { normal?: unknown; replacements?: unknown; results: unknown[] };
+  }) => void,
   requestId: unknown,
   capability: string,
   mode: string,
@@ -14,21 +20,39 @@ export function createSplitResultStream(
   let last = now();
   function flush() {
     if (!pending.length) return;
-    send({ type: 'partial_result', requestId, capability, mode, result: { ...(!sent ? { normal, replacements } : {}), results: pending } });
+    send({
+      type: "partial_result",
+      requestId,
+      capability,
+      mode,
+      result: { ...(!sent ? { normal, replacements } : {}), results: pending },
+    });
     pending = [];
     sent = true;
     last = now();
   }
   return {
     accept(json: string) {
-      const result = JSON.parse(json) as { normal: unknown; replacements?: unknown; results: unknown[] };
+      const result = JSON.parse(json) as {
+        normal: unknown;
+        replacements?: unknown;
+        results: unknown[];
+      };
       normal ??= result.normal;
       replacements ??= result.replacements;
       for (const plan of result.results) {
-        const raw = plan as { segments?: { start?: string; end?: string; path?: string[] }[] };
-        const key = JSON.stringify(raw.segments?.[0]?.path
-          ? raw.segments.map(segment => [segment.start, segment.end, segment.path])
-          : plan);
+        const raw = plan as {
+          segments?: { start?: string; end?: string; path?: string[] }[];
+        };
+        const key = JSON.stringify(
+          raw.segments?.[0]?.path
+            ? raw.segments.map((segment) => [
+                segment.start,
+                segment.end,
+                segment.path,
+              ])
+            : plan,
+        );
         if (seen.has(key)) continue;
         seen.add(key);
         pending.push(plan);

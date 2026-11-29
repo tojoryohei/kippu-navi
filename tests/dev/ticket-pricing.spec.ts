@@ -1,200 +1,333 @@
-import { test, expect } from '../support/fixtures';
-import { blockExternalServices } from '../support/browser-helpers';
+import { test, expect } from "../support/fixtures";
+import { blockExternalServices } from "../support/browser-helpers";
 
 test.beforeEach(async ({ page }) => {
-    await blockExternalServices(page);
+  await blockExternalServices(page);
 });
 
-test('小児と割引の選択・無効化・URL復元を実WASMで確認する', async ({ page }) => {
-    await page.goto(`/fare/ticket?${new URLSearchParams({ route: '東京[東海道]品川', mode: 'normal' })}`);
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeHidden();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    const result = page.getByRole('heading', { name: '計算結果', exact: true });
-    await expect(result).toBeVisible();
-    const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
-    // 東京→品川（東海道在来線）6.8km。fare/east.goの7〜10km=210円、
-    // fare/east_test.goの幹線10kmケースと同じ運賃帯。新幹線の特定運賃170円とは別。
-    await expect(amount).toHaveText('¥210');
-    const adult = Number((await amount.textContent())!.replace(/[^\d]/g, ''));
-    expect(adult).toBeGreaterThan(0);
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await page.getByRole('option', { name: '学割', exact: true }).click();
-    await expect(result).toHaveCount(0);
-    await page.getByRole('radio', { name: '小児', exact: true }).click();
-    await expect(page.getByLabel('割引', { exact: true })).toHaveValue('割引なし');
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await expect(page.getByRole('option', { name: '学割', exact: true })).toHaveAttribute('aria-disabled', 'true');
-    await page.getByLabel('割引', { exact: true }).press('Escape');
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(result).toBeVisible();
-    await expect(amount).toHaveText(`¥${(Math.floor(adult / 20) * 10).toLocaleString()}`);
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await page.getByRole('option', { name: '東優4割', exact: true }).click();
-    await expect(result).toHaveCount(0);
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(result).toBeVisible();
-    const expected = Math.floor(Math.floor(adult / 20) * 10 * 0.6 / 10) * 10;
-    await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
-    await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
-    const url = new URL(page.url());
-    expect(url.searchParams.get('passengerType')).toBe('child');
-    expect(url.searchParams.get('discountId')).toBe('east40');
-    await page.reload();
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeHidden();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeChecked();
-    await expect(page.getByLabel('割引', { exact: true })).toHaveValue('東優4割');
-    await expect(result).toBeVisible();
-    await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
-    await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
+test("小児と割引の選択・無効化・URL復元を実WASMで確認する", async ({
+  page,
+}) => {
+  await page.goto(
+    `/fare/ticket?${new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" })}`,
+  );
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeHidden();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  const result = page.getByRole("heading", { name: "計算結果", exact: true });
+  await expect(result).toBeVisible();
+  const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
+  // 東京→品川（東海道在来線）6.8km。fare/east.goの7〜10km=210円、
+  // fare/east_test.goの幹線10kmケースと同じ運賃帯。新幹線の特定運賃170円とは別。
+  await expect(amount).toHaveText("¥210");
+  const adult = Number((await amount.textContent())!.replace(/[^\d]/g, ""));
+  expect(adult).toBeGreaterThan(0);
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await page.getByRole("option", { name: "学割", exact: true }).click();
+  await expect(result).toHaveCount(0);
+  await page.getByRole("radio", { name: "小児", exact: true }).click();
+  await expect(page.getByLabel("割引", { exact: true })).toHaveValue(
+    "割引なし",
+  );
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await expect(
+    page.getByRole("option", { name: "学割", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await page.getByLabel("割引", { exact: true }).press("Escape");
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(result).toBeVisible();
+  await expect(amount).toHaveText(
+    `¥${(Math.floor(adult / 20) * 10).toLocaleString()}`,
+  );
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await page.getByRole("option", { name: "東優4割", exact: true }).click();
+  await expect(result).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(result).toBeVisible();
+  const expected = Math.floor((Math.floor(adult / 20) * 10 * 0.6) / 10) * 10;
+  await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
+  await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.searchParams.get("passengerType")).toBe("child");
+  expect(url.searchParams.get("discountId")).toBe("east40");
+  await page.reload();
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeHidden();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel("割引", { exact: true })).toHaveValue("東優4割");
+  await expect(result).toBeVisible();
+  await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
+  await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
 });
 
-test('不適用の学割は通常運賃、駅間分割・定期券には選択欄を出さない', async ({ page }) => {
-    await page.goto(`/fare/ticket?${new URLSearchParams({ route: '東京[東海道]品川', discountId: 'student' })}`);
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeHidden();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(page.getByRole('heading', { name: '計算結果', exact: true })).toBeVisible();
-    const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
-    await expect(amount).toBeVisible();
-    await expect(page.getByText("[学割]", { exact: true })).toHaveCount(0);
-    const normal = await amount.textContent();
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await page.getByRole('option', { name: '割引なし', exact: true }).click();
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '計算結果', exact: true })).toBeVisible();
-    await expect(amount).toHaveText(normal!);
-    for (const path of ['/split/route/pass', '/fare/pass', '/split/auto/ticket']) {
-        await page.goto(`${path}?passengerType=child&discountId=east40`);
-        await expect(page.getByLabel('割引', { exact: true })).toHaveCount(0);
-    }
+test("不適用の学割は通常運賃、駅間分割・定期券には選択欄を出さない", async ({
+  page,
+}) => {
+  await page.goto(
+    `/fare/ticket?${new URLSearchParams({ route: "東京[東海道]品川", discountId: "student" })}`,
+  );
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeHidden();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
+  const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
+  await expect(amount).toBeVisible();
+  await expect(page.getByText("[学割]", { exact: true })).toHaveCount(0);
+  const normal = await amount.textContent();
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await page.getByRole("option", { name: "割引なし", exact: true }).click();
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
+  await expect(amount).toHaveText(normal!);
+  for (const path of [
+    "/split/route/pass",
+    "/fare/pass",
+    "/split/auto/ticket",
+  ]) {
+    await page.goto(`${path}?passengerType=child&discountId=east40`);
+    await expect(page.getByLabel("割引", { exact: true })).toHaveCount(0);
+  }
 });
 
-test('URLの未知値・小児不可割引は既定値へ正規化する', async ({ page }) => {
-    await page.goto('/fare/ticket?passengerType=unknown&discountId=unknown');
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeHidden();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(page.getByRole('radio', { name: '大人', exact: true })).toBeChecked();
-    await expect(page.getByLabel('割引', { exact: true })).toHaveValue('割引なし');
-    await page.goto('/fare/ticket?passengerType=child&discountId=student');
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeHidden();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeChecked();
-    await expect(page.getByLabel('割引', { exact: true })).toHaveValue('割引なし');
+test("URLの未知値・小児不可割引は既定値へ正規化する", async ({ page }) => {
+  await page.goto("/fare/ticket?passengerType=unknown&discountId=unknown");
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeHidden();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "大人", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel("割引", { exact: true })).toHaveValue(
+    "割引なし",
+  );
+  await page.goto("/fare/ticket?passengerType=child&discountId=student");
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeHidden();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel("割引", { exact: true })).toHaveValue(
+    "割引なし",
+  );
 });
 
-test('名古屋から新大阪の新幹線は通常モードで海優を適用する', async ({ page }) => {
-    await page.goto(`/fare/ticket?${new URLSearchParams({ route: '名古屋[新幹線]新大阪', mode: 'normal', discountId: 'central20' })}`);
-    await expect(page.getByRole('heading', { name: '計算結果', exact: true })).toBeVisible();
-    await expect(page.getByText('[海優2割76]', { exact: true })).toBeVisible();
-    const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
-    const discounted = Number((await amount.textContent())!.replace(/[^\d]/g, ''));
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await page.getByRole('option', { name: '割引なし', exact: true }).click();
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '計算結果', exact: true })).toBeVisible();
-    const adult = Number((await amount.textContent())!.replace(/[^\d]/g, ''));
-    expect(discounted).toBe(Math.floor(adult * 80 / 1000) * 10);
+test("名古屋から新大阪の新幹線は通常モードで海優を適用する", async ({
+  page,
+}) => {
+  await page.goto(
+    `/fare/ticket?${new URLSearchParams({ route: "名古屋[新幹線]新大阪", mode: "normal", discountId: "central20" })}`,
+  );
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("[海優2割76]", { exact: true })).toBeVisible();
+  const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
+  const discounted = Number(
+    (await amount.textContent())!.replace(/[^\d]/g, ""),
+  );
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await page.getByRole("option", { name: "割引なし", exact: true }).click();
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
+  const adult = Number((await amount.textContent())!.replace(/[^\d]/g, ""));
+  expect(discounted).toBe(Math.floor((adult * 80) / 1000) * 10);
 });
 
-test('最安で100キロを超える学割乗車券を採用し、金額と距離表を更新する', async ({ page }) => {
-    await page.goto(`/fare/ticket?${new URLSearchParams({ route: '新横浜[新幹線]熱海[東海道]沼津', mode: 'normal', discountId: 'student' })}`);
-    const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
-    await expect(amount).toHaveText('¥1,690');
-    await expect(page.getByText('[学割]', { exact: true })).toHaveCount(0);
-    await page.getByRole('radio', { name: /^最安 / }).check();
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(amount).toHaveText('¥1,580');
-    await expect(page.getByText('[学割]', { exact: true })).toBeVisible();
-    await expect(page.getByText('片浜', { exact: true })).toBeVisible();
-    const input = page.getByRole('table', { name: '入力経路の営業キロ・換算キロ（km）' });
-    const corrected = page.getByRole('table', { name: '計算結果の営業キロ・換算キロ（km）' });
-    await expect(input.getByRole('row').filter({ hasText: '営業キロ' }).getByRole('cell').last()).toHaveText('97.4');
-    await expect(corrected.getByRole('row').filter({ hasText: '営業キロ' }).getByRole('cell').last()).toHaveText('101.5');
+test("最安で100キロを超える学割乗車券を採用し、金額と距離表を更新する", async ({
+  page,
+}) => {
+  await page.goto(
+    `/fare/ticket?${new URLSearchParams({ route: "新横浜[新幹線]熱海[東海道]沼津", mode: "normal", discountId: "student" })}`,
+  );
+  const amount = page.getByText(/^¥[\d,]+$/, { exact: true });
+  await expect(amount).toHaveText("¥1,690");
+  await expect(page.getByText("[学割]", { exact: true })).toHaveCount(0);
+  await page.getByRole("radio", { name: /^最安 / }).check();
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(amount).toHaveText("¥1,580");
+  await expect(page.getByText("[学割]", { exact: true })).toBeVisible();
+  await expect(page.getByText("片浜", { exact: true })).toBeVisible();
+  const input = page.getByRole("table", {
+    name: "入力経路の営業キロ・換算キロ（km）",
+  });
+  const corrected = page.getByRole("table", {
+    name: "計算結果の営業キロ・換算キロ（km）",
+  });
+  await expect(
+    input
+      .getByRole("row")
+      .filter({ hasText: "営業キロ" })
+      .getByRole("cell")
+      .last(),
+  ).toHaveText("97.4");
+  await expect(
+    corrected
+      .getByRole("row")
+      .filter({ hasText: "営業キロ" })
+      .getByRole("cell")
+      .last(),
+  ).toHaveText("101.5");
 });
 
-test('単駅指定は発着別に計算・URL復元でき、解除時にパラメータを削除する', async ({ page }) => {
-    await page.goto(`/fare/ticket?${new URLSearchParams({ route: '東京[新幹線]名古屋', departureSingleStation: 'true', arrivalSingleStation: 'true' })}`);
-    const result = page.getByRole('heading', { name: '計算結果', exact: true });
-    await expect(result).toBeVisible();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    const departure = page.getByRole('checkbox', { name: '乗車駅単駅指定', exact: true });
-    const arrival = page.getByRole('checkbox', { name: '降車駅単駅指定', exact: true });
-    await expect(departure).toBeChecked();
-    await expect(arrival).toBeChecked();
-    await departure.uncheck();
-    await expect(result).toHaveCount(0);
-    expect(new URL(page.url()).searchParams.has('departureSingleStation')).toBe(false);
-    expect(new URL(page.url()).searchParams.get('arrivalSingleStation')).toBe('true');
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(result).toBeVisible();
-    await expect(page.getByText('東京都区内', { exact: true })).toBeVisible();
-    await expect(page.getByText('名古屋市内', { exact: true })).toHaveCount(0);
-    await page.reload();
-    await expect(result).toBeVisible();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(departure).not.toBeChecked();
-    await expect(arrival).toBeChecked();
-    await arrival.uncheck();
-    expect(new URL(page.url()).searchParams.has('arrivalSingleStation')).toBe(false);
-    await page.getByRole('button', { name: '運賃計算をする', exact: true }).click();
-    await expect(result).toBeVisible();
-    await expect(page.getByText('名古屋市内', { exact: true })).toBeVisible();
-    const restoredUrl = page.url();
-    await page.goto(`${restoredUrl}&departureSingleStation=true&arrivalSingleStation=true`);
-    await expect(result).toBeVisible();
-    await page.goBack();
-    await expect(result).toBeVisible();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(departure).not.toBeChecked();
-    await expect(arrival).not.toBeChecked();
-    for (const path of ['/fare/pass', '/split/route/ticket']) {
-        await page.goto(`${path}?departureSingleStation=true&arrivalSingleStation=true`);
-        await expect(departure).toHaveCount(0);
-        await expect(arrival).toHaveCount(0);
-    }
+test("単駅指定は発着別に計算・URL復元でき、解除時にパラメータを削除する", async ({
+  page,
+}) => {
+  await page.goto(
+    `/fare/ticket?${new URLSearchParams({ route: "東京[新幹線]名古屋", departureSingleStation: "true", arrivalSingleStation: "true" })}`,
+  );
+  const result = page.getByRole("heading", { name: "計算結果", exact: true });
+  await expect(result).toBeVisible();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  const departure = page.getByRole("checkbox", {
+    name: "乗車駅単駅指定",
+    exact: true,
+  });
+  const arrival = page.getByRole("checkbox", {
+    name: "降車駅単駅指定",
+    exact: true,
+  });
+  await expect(departure).toBeChecked();
+  await expect(arrival).toBeChecked();
+  await departure.uncheck();
+  await expect(result).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("departureSingleStation")).toBe(
+    false,
+  );
+  expect(new URL(page.url()).searchParams.get("arrivalSingleStation")).toBe(
+    "true",
+  );
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(result).toBeVisible();
+  await expect(page.getByText("東京都区内", { exact: true })).toBeVisible();
+  await expect(page.getByText("名古屋市内", { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(result).toBeVisible();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(departure).not.toBeChecked();
+  await expect(arrival).toBeChecked();
+  await arrival.uncheck();
+  expect(new URL(page.url()).searchParams.has("arrivalSingleStation")).toBe(
+    false,
+  );
+  await page
+    .getByRole("button", { name: "運賃計算をする", exact: true })
+    .click();
+  await expect(result).toBeVisible();
+  await expect(page.getByText("名古屋市内", { exact: true })).toBeVisible();
+  const restoredUrl = page.url();
+  await page.goto(
+    `${restoredUrl}&departureSingleStation=true&arrivalSingleStation=true`,
+  );
+  await expect(result).toBeVisible();
+  await page.goBack();
+  await expect(result).toBeVisible();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(departure).not.toBeChecked();
+  await expect(arrival).not.toBeChecked();
+  for (const path of ["/fare/pass", "/split/route/ticket"]) {
+    await page.goto(
+      `${path}?departureSingleStation=true&arrivalSingleStation=true`,
+    );
+    await expect(departure).toHaveCount(0);
+    await expect(arrival).toHaveCount(0);
+  }
 });
 
-test('経路分割の小児・割引をWASMへ渡し、変更時に結果を消してURLから復元する', async ({ page }) => {
-    await page.addInitScript(() => {
-        const OriginalWorker = window.Worker;
-        const replies: unknown[] = [];
-        Object.assign(window, { pricingReplies: replies });
-        window.Worker = class extends OriginalWorker {
-            constructor(url: string | URL, options?: WorkerOptions) {
-                super(url, options);
-                this.addEventListener('message', event => {
-                    if (event.data.type === 'success_route_split_ticket') replies.push(event.data.result.data);
-                });
-            }
-        };
-    });
-    await page.goto(`/split/route/ticket?${new URLSearchParams({ route: '東京[東海道]品川', mode: 'normal' })}`);
-    const result = page.getByRole('heading', { name: '計算結果', exact: true });
-    await expect(result).toBeVisible();
-    const latest = () => page.evaluate(() => (window as unknown as { pricingReplies: { normal: { fare: number; discountApplied: boolean }; results: { totalFare: number; segments: { fare: { discountApplied: boolean } }[] }[] }[] }).pricingReplies.at(-1)!);
-    const adult = (await latest()).normal.fare;
-    await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(0);
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await page.getByRole('radio', { name: '小児', exact: true }).check();
-    await expect(result).toHaveCount(0);
-    await page.getByLabel('割引', { exact: true }).press('Enter');
-    await expect(page.getByRole('option', { name: '学割', exact: true })).toHaveAttribute('aria-disabled', 'true');
-    await page.getByRole('option', { name: '東優4割', exact: true }).click();
-    await page.getByRole('button', { name: '乗車券を計算', exact: true }).click();
-    await expect(result).toBeVisible();
-    const expected = Math.floor(Math.floor(adult / 20) * 10 * 60 / 1000) * 10;
-    const discounted = await latest();
-    expect(discounted.normal.fare).toBe(expected);
-    expect(discounted.normal.discountApplied).toBe(true);
-    await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(1 + discounted.results[0].segments.filter(segment => segment.fare.discountApplied).length);
-    expect(discounted.results[0].totalFare).toBeLessThanOrEqual(expected);
-    expect(new URL(page.url()).searchParams.get('passengerType')).toBe('child');
-    expect(new URL(page.url()).searchParams.get('discountId')).toBe('east40');
-    await page.reload();
-    await expect(result).toBeVisible();
-    await page.getByText('詳細オプション', { exact: true }).click();
-    await expect(page.getByRole('radio', { name: '小児', exact: true })).toBeChecked();
-    await expect(page.getByLabel('割引', { exact: true })).toHaveValue('東優4割');
-    expect((await latest()).normal.fare).toBe(expected);
+test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消してURLから復元する", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const OriginalWorker = window.Worker;
+    const replies: unknown[] = [];
+    Object.assign(window, { pricingReplies: replies });
+    window.Worker = class extends OriginalWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener("message", (event) => {
+          if (event.data.type === "success_route_split_ticket")
+            replies.push(event.data.result.data);
+        });
+      }
+    };
+  });
+  await page.goto(
+    `/split/route/ticket?${new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" })}`,
+  );
+  const result = page.getByRole("heading", { name: "計算結果", exact: true });
+  await expect(result).toBeVisible();
+  const latest = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          pricingReplies: {
+            normal: { fare: number; discountApplied: boolean };
+            results: {
+              totalFare: number;
+              segments: { fare: { discountApplied: boolean } }[];
+            }[];
+          }[];
+        }
+      ).pricingReplies.at(-1)!,
+    );
+  const adult = (await latest()).normal.fare;
+  await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(0);
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await page.getByRole("radio", { name: "小児", exact: true }).check();
+  await expect(result).toHaveCount(0);
+  await page.getByLabel("割引", { exact: true }).press("Enter");
+  await expect(
+    page.getByRole("option", { name: "学割", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("option", { name: "東優4割", exact: true }).click();
+  await page.getByRole("button", { name: "乗車券を計算", exact: true }).click();
+  await expect(result).toBeVisible();
+  const expected = Math.floor((Math.floor(adult / 20) * 10 * 60) / 1000) * 10;
+  const discounted = await latest();
+  expect(discounted.normal.fare).toBe(expected);
+  expect(discounted.normal.discountApplied).toBe(true);
+  await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(
+    1 +
+      discounted.results[0].segments.filter(
+        (segment) => segment.fare.discountApplied,
+      ).length,
+  );
+  expect(discounted.results[0].totalFare).toBeLessThanOrEqual(expected);
+  expect(new URL(page.url()).searchParams.get("passengerType")).toBe("child");
+  expect(new URL(page.url()).searchParams.get("discountId")).toBe("east40");
+  await page.reload();
+  await expect(result).toBeVisible();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: "小児", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByLabel("割引", { exact: true })).toHaveValue("東優4割");
+  expect((await latest()).normal.fare).toBe(expected);
 });

@@ -1,7 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 /** 実際のフォームを初期HTMLに含め、URLからの入力復元が反映されるまで操作を禁止する。 */
-export default function CalculatorHydration({ hydrated, children }: { hydrated: boolean; children: ReactNode }) {
+export default function CalculatorHydration({
+  hydrated,
+  children,
+}: {
+  hydrated: boolean;
+  children: ReactNode;
+}) {
   const [ready, setReady] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
 
@@ -25,7 +37,13 @@ export default function CalculatorHydration({ hydrated, children }: { hydrated: 
   }, [hydrated]);
 
   return (
-    <div ref={shell} className="relative" aria-busy={!ready} data-calculator-ready={ready} data-calculator-hydrated="false">
+    <div
+      ref={shell}
+      className="relative"
+      aria-busy={!ready}
+      data-calculator-ready={ready}
+      data-calculator-hydrated="false"
+    >
       <div inert={!ready} aria-hidden={!ready}>
         {children}
       </div>
