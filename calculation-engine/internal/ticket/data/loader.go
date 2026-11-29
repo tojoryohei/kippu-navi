@@ -11,7 +11,8 @@ var (
 	mmapFileObj *os.File
 )
 
-// LoadPrecomputedTicketFares は事前計算した乗車券運賃と物理グラフの距離をmmapで読み込みます。
+// LoadPrecomputedTicketFares は事前計算した乗車券運賃と物理グラフの距離を、
+// Linuxではmmap、それ以外ではファイルの一括読み込みで取得します。
 func LoadPrecomputedTicketFares(filepath string) ([]int32, []uint16, int32, error) {
 	data, file, err := mmapFile(filepath)
 	if err != nil {

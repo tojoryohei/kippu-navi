@@ -18,7 +18,8 @@ var (
 	mmapFileObj *os.File
 )
 
-// LoadPrecomputedFares は事前計算されたバイナリデータを mmap を用いてロードし、Zero-copy で復元します。
+// LoadPrecomputedFares は事前計算データをLinuxではmmap、それ以外ではファイルの一括読み込みで取得し、
+// 取得したバイト列をコピーせずに運賃と距離のスライスとして参照します。
 func LoadPrecomputedFares(path string) (
 	baseFares []int32,
 	icFares []int32,
@@ -64,7 +65,7 @@ func LoadPrecomputedFares(path string) (
 		return nil, nil, nil, nil, 0, fmt.Errorf("data: ファイルサイズが不足しています (期待: %d, 実際: %d)", requiredSize, len(mmapData))
 	}
 
-	// 3. Zero-copy casting using unsafe.Slice with alignment verification
+	// 3. バイナリ形式で定めたオフセットから、コピーせずにスライスを作成する。
 	baseFares = unsafe.Slice((*int32)(unsafe.Pointer(&mmapData[offsetBaseFares])), size)
 	icFares = unsafe.Slice((*int32)(unsafe.Pointer(&mmapData[offsetIcFares])), size)
 	baseDistGisei = unsafe.Slice((*uint16)(unsafe.Pointer(&mmapData[offsetBaseDist])), flatSize)
