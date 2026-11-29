@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.0.19](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.0.18...kippu-navi-v6.0.19) (2026-11-29)
+
+
+### Bug Fixes
+
+* Workerの型参照をファイル先頭に移動 ([#1200](https://github.com/tojoryohei/kippu-navi/issues/1200)) ([a79917a](https://github.com/tojoryohei/kippu-navi/commit/a79917adc075d276beac169a74f6e9f570711ec5))
+
 ## [6.0.18](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.0.17...kippu-navi-v6.0.18) (2026-11-28)
 
 
