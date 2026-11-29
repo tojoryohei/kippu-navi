@@ -56,7 +56,7 @@ test("通常ブラウザは一括保存せず、追加時の検索条件をmanif
     .poll(() => page.locator('link[rel="manifest"]').getAttribute("href"))
     .toContain("launch=%2F");
   await expect(page.locator("[data-pwa-status]")).toHaveCount(0);
-  await page.goto("/changelog");
+  await page.goto("/about");
   await expect(page.locator("[data-pwa-mode]")).toHaveText("通常ブラウザ");
   await expect(page.locator("[data-pwa-state]")).toHaveText(
     "PWAから開くと更新を確認できます",

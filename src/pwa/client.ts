@@ -5,7 +5,6 @@ import {
   type ErrorDetail,
   type ReleaseStatus,
 } from "./status";
-// 更新状態の表示は更新履歴ページに限定する。
 function updateManifest() {
   const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (link)
@@ -93,17 +92,27 @@ async function renderStatus() {
   const waiting = current?.waiting;
   const installing = current?.installing;
   const active = navigator.serviceWorker.controller || current?.active;
+  if (installing) {
+    const storage = panel.querySelector("[data-pwa-storage]");
+    if (!storage?.textContent?.startsWith("保存中")) set("storage", "保存中");
+    set("state", active ? "新版を保存中" : "初回の保存中");
+    set("next", "なし");
+    const percent = await workerRequest<number | null>(
+      installing,
+      "PWA_PROGRESS",
+      1500,
+    ).catch(() => null);
+    if (sequence !== renderSequence || !panel.isConnected) return;
+    set(
+      "storage",
+      typeof percent === "number" ? `保存中（${percent}%）` : "保存中",
+    );
+    return;
+  }
   let saved: ReleaseStatus | undefined;
   let next: ReleaseStatus | undefined;
   let statusError = "";
   await Promise.all([
-    installing
-      ? workerRequest<ReleaseStatus>(installing, "PWA_STATUS").catch(
-          (error) => {
-            statusError = failureText(error, "保存処理の状態取得");
-          },
-        )
-      : undefined,
     active
       ? workerRequest<ReleaseStatus>(active, "PWA_STATUS")
           .then((value) => {
@@ -127,17 +136,15 @@ async function renderStatus() {
   set("error", preparationError || statusError);
   set(
     "storage",
-    current?.installing
-      ? "保存中"
-      : installFailed
-        ? "保存失敗（次回オンライン時に再試行）"
-        : saved?.complete || next?.complete
-          ? "保存済み"
-          : saved?.complete === false
-            ? "保存データが不足しています"
-            : active
-              ? "保存状態を確認できません"
-              : "未準備",
+    installFailed
+      ? "保存失敗（次回オンライン時に再試行）"
+      : saved?.complete || next?.complete
+        ? "保存済み"
+        : saved?.complete === false
+          ? "保存データが不足しています"
+          : active
+            ? "保存状態を確認できません"
+            : "未準備",
   );
   set(
     "next",
@@ -154,25 +161,21 @@ async function renderStatus() {
       ? "次回起動で反映予定"
       : waiting
         ? "新版の保存状態を確認できません"
-        : current?.installing
-          ? statusError
+        : installFailed
+          ? "新版の保存に失敗しました"
+          : statusError
             ? "更新処理の状態を確認できませんでした"
-            : "新版を保存中"
-          : installFailed
-            ? "新版の保存に失敗しました"
-            : statusError
-              ? "更新処理の状態を確認できませんでした"
-              : checkState === "checking"
-                ? "確認中"
-                : checkState === "failed"
-                  ? "更新確認に失敗しました"
-                  : !navigator.onLine
-                    ? "オフラインのため確認できません"
-                    : checkState === "checked"
-                      ? "更新なし"
-                      : standalone()
-                        ? "未確認"
-                        : "PWAから開くと更新を確認できます",
+            : checkState === "checking"
+              ? "確認中"
+              : checkState === "failed"
+                ? "更新確認に失敗しました"
+                : !navigator.onLine
+                  ? "オフラインのため確認できません"
+                  : checkState === "checked"
+                    ? "更新なし"
+                    : standalone()
+                      ? "未確認"
+                      : "PWAから開くと更新を確認できます",
   );
 }
 async function updateOfflineAssets() {
@@ -227,7 +230,7 @@ window.addEventListener("offline", () => {
 document.addEventListener("visibilitychange", () => {
   if (
     document.visibilityState === "visible" &&
-    location.pathname === "/changelog"
+    document.querySelector("[data-pwa-status]")
   ) {
     void renderStatus();
     void updateOfflineAssets();
@@ -256,12 +259,12 @@ if ("serviceWorker" in navigator)
     void renderStatus();
   });
 
-// 状態取得だけを再試行する。インストールや経路計算に制限時間は設けない。
+// 表示中のページだけで保存進捗を取得する。
 setInterval(() => {
   if (
-    location.pathname === "/changelog" &&
+    document.querySelector("[data-pwa-status]") &&
     document.visibilityState === "visible" &&
     registration?.installing
   )
     void renderStatus();
-}, 15000);
+}, 2000);

@@ -12,7 +12,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
   test.setTimeout(180000);
   const script = readFileSync("dist/sw.js", "utf8");
   const release = JSON.parse(readFileSync("dist/pwa-assets.json", "utf8"));
-  const originalHtml = readFileSync("dist/changelog.html", "utf8");
+  const originalHtml = readFileSync("dist/about.html", "utf8");
   // テスト用サーバーはビルド済みの資材だけを配信し、リクエストから外部通信しない。
   const staticAssets = new Map<string, { body: Buffer; contentType: string }>();
   const mime: Record<string, string> = {
@@ -43,7 +43,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     ...release,
     version: `${release.version}-test-update`,
     assets: release.assets.map((asset: { url: string }) =>
-      asset.url === "/changelog"
+      asset.url === "/about"
         ? {
             ...asset,
             size: Buffer.byteLength(newHtml),
@@ -53,12 +53,12 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     ),
   };
   // 失敗版の取得先は、正常な新版の公開後も旧HTMLを返す。
-  const brokenAssetUrl = "/changelog?test-broken-update";
+  const brokenAssetUrl = "/about?test-broken-update";
   const brokenRelease = {
     ...nextRelease,
     version: `${nextRelease.version}-broken`,
     assets: nextRelease.assets.map((asset: { url: string }) =>
-      asset.url === "/changelog" ? { ...asset, url: brokenAssetUrl } : asset,
+      asset.url === "/about" ? { ...asset, url: brokenAssetUrl } : asset,
     ),
   };
   // 最終配信データと両版の一覧で、フォント・WASMのURLと内容が同一であることを確認する。
@@ -84,9 +84,13 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     ).toBe(asset.sha256);
   }
   const assetRequests: string[] = [];
+  let releaseDownload!: () => void;
+  const downloadReady = new Promise<void>((resolve) => {
+    releaseDownload = resolve;
+  });
   let publish = false;
   let broken = false;
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       if (
         !req.url?.startsWith("/") ||
@@ -121,7 +125,8 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
       }
       if (publish && req.headers["x-kippu-exact-asset"] === "1")
         assetRequests.push(path);
-      if (path === "/changelog" && publish) {
+      if (path === "/about" && publish) {
+        await downloadReady;
         res.writeHead(200, {
           "Content-Type": "text/html",
           "Cache-Control": "no-store",
@@ -153,7 +158,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     await context.addInitScript(() =>
       Object.defineProperty(navigator, "standalone", { value: true }),
     );
-    await page.goto(`${origin}/changelog`);
+    await page.goto(`${origin}/about`);
     await expect
       .poll(
         () =>
@@ -189,7 +194,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
       { timeout: 60000 },
     );
     await expect(page.locator("[data-pwa-error]")).toContainText("整合性検証");
-    await expect(page.locator("[data-pwa-error]")).toContainText("/changelog");
+    await expect(page.locator("[data-pwa-error]")).toContainText("/about");
     await expect(page.locator("[data-pwa-error]")).toContainText(
       "SHA-256が一致しません",
     );
@@ -215,6 +220,10 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     await page.evaluate(async () => {
       await (await navigator.serviceWorker.getRegistration())!.update();
     });
+    await expect(page.locator("[data-pwa-storage]")).toHaveText(
+      /保存中（[1-9]\d?%）/,
+    );
+    releaseDownload();
     await expect(page.locator("[data-pwa-state]")).toHaveText(
       "次回起動で反映予定",
       { timeout: 60000 },
@@ -250,7 +259,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
       });
     });
     expect(waitingVersion).toBe(nextRelease.version);
-    expect(assetRequests).toEqual(["/changelog"]);
+    expect(assetRequests).toEqual(["/about"]);
     const workers = context.serviceWorkers();
     const versions = await Promise.all(
       workers.map((worker) => worker.evaluate<string>("RELEASE.version")),
@@ -273,7 +282,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
         ),
       )
       .toBe(true);
-    await page.goto(`${origin}/changelog`);
+    await page.goto(`${origin}/about`);
     await expect(page.locator("html")).toHaveAttribute(
       "data-test-release",
       "new",
@@ -307,6 +316,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     await expect(page.locator("[data-pwa-storage]")).toHaveText("保存済み");
     await expect(page.locator("[data-pwa-error]")).toBeEmpty();
   } finally {
+    releaseDownload();
     await context.setOffline(false);
     await page.close();
     server.closeAllConnections();
@@ -323,7 +333,7 @@ test("Workerの登録失敗を詳細付きで表示する", async ({ page }) => 
       throw new TypeError("Service Worker script unavailable");
     };
   });
-  await page.goto("/changelog");
+  await page.goto("/about");
   await expect(page.locator("[data-pwa-state]")).toHaveText(
     "更新確認に失敗しました",
   );
