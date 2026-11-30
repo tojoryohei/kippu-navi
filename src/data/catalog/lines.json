@@ -1793,26 +1793,6 @@
     ]
   },
   {
-    "name": "根岸線",
-    "kind": "conventional",
-    "note": "",
-    "classification": "幹線",
-    "rows": [
-      { "station": "横浜", "eigyoDeciKm": 0, "giseiDeciKm": null, "administrativeCode": "440114", "kana": "よこはま", "kanaCode": "トミハマ" },
-      { "station": "桜木町", "eigyoDeciKm": 20, "giseiDeciKm": null, "administrativeCode": "442401", "kana": "さくらぎちょう", "kanaCode": "トミサチ" },
-      { "station": "関内", "eigyoDeciKm": 30, "giseiDeciKm": null, "administrativeCode": "442402", "kana": "かんない", "kanaCode": "トミナイ" },
-      { "station": "石川町", "eigyoDeciKm": 38, "giseiDeciKm": null, "administrativeCode": "442403", "kana": "いしかわちょう", "kanaCode": "トミイシ" },
-      { "station": "山手", "eigyoDeciKm": 50, "giseiDeciKm": null, "administrativeCode": "442404", "kana": "やまて", "kanaCode": "トミマテ" },
-      { "station": "（岸）根岸", "eigyoDeciKm": 71, "giseiDeciKm": null, "administrativeCode": "442405", "kana": "ねぎし", "kanaCode": "トミネキ" },
-      { "station": "磯子", "eigyoDeciKm": 95, "giseiDeciKm": null, "administrativeCode": "442406", "kana": "いそご", "kanaCode": "トミソコ" },
-      { "station": "新杉田", "eigyoDeciKm": 111, "giseiDeciKm": null, "administrativeCode": "442407", "kana": "しんすぎた", "kanaCode": "トミシス" },
-      { "station": "洋光台", "eigyoDeciKm": 141, "giseiDeciKm": null, "administrativeCode": "442408", "kana": "ようこうだい", "kanaCode": "トミヨタ" },
-      { "station": "港南台", "eigyoDeciKm": 160, "giseiDeciKm": null, "administrativeCode": "442409", "kana": "こうなんだい", "kanaCode": "トミコナ" },
-      { "station": "本郷台", "eigyoDeciKm": 185, "giseiDeciKm": null, "administrativeCode": "442410", "kana": "ほんごうだい", "kanaCode": "トミホコ" },
-      { "station": "大船", "eigyoDeciKm": 221, "giseiDeciKm": null, "administrativeCode": "440117", "kana": "おおふな", "kanaCode": "トミフナ" }
-    ]
-  },
-  {
     "name": "芸備線",
     "kind": "conventional",
     "note": "",
@@ -4780,6 +4760,26 @@
       { "station": "竜ケ水", "eigyoDeciKm": 4557, "giseiDeciKm": null, "administrativeCode": "940525", "kana": "りゅうがみず", "kanaCode": "カコリウ" },
       { "station": "仙巌園", "eigyoDeciKm": 4605, "giseiDeciKm": null, "administrativeCode": "940535", "kana": "せんがんえん", "kanaCode": "カコセン" },
       { "station": "鹿児島", "eigyoDeciKm": 4626, "giseiDeciKm": null, "administrativeCode": "940126", "kana": "かごしま", "kanaCode": "カコカコ" }
+    ]
+  },
+  {
+    "name": "根岸線",
+    "kind": "conventional",
+    "note": "",
+    "classification": "幹線",
+    "rows": [
+      { "station": "横浜", "eigyoDeciKm": 0, "giseiDeciKm": null, "administrativeCode": "440114", "kana": "よこはま", "kanaCode": "トミハマ" },
+      { "station": "桜木町", "eigyoDeciKm": 20, "giseiDeciKm": null, "administrativeCode": "442401", "kana": "さくらぎちょう", "kanaCode": "トミサチ" },
+      { "station": "関内", "eigyoDeciKm": 30, "giseiDeciKm": null, "administrativeCode": "442402", "kana": "かんない", "kanaCode": "トミナイ" },
+      { "station": "石川町", "eigyoDeciKm": 38, "giseiDeciKm": null, "administrativeCode": "442403", "kana": "いしかわちょう", "kanaCode": "トミイシ" },
+      { "station": "山手", "eigyoDeciKm": 50, "giseiDeciKm": null, "administrativeCode": "442404", "kana": "やまて", "kanaCode": "トミマテ" },
+      { "station": "（岸）根岸", "eigyoDeciKm": 71, "giseiDeciKm": null, "administrativeCode": "442405", "kana": "ねぎし", "kanaCode": "トミネキ" },
+      { "station": "磯子", "eigyoDeciKm": 95, "giseiDeciKm": null, "administrativeCode": "442406", "kana": "いそご", "kanaCode": "トミソコ" },
+      { "station": "新杉田", "eigyoDeciKm": 111, "giseiDeciKm": null, "administrativeCode": "442407", "kana": "しんすぎた", "kanaCode": "トミシス" },
+      { "station": "洋光台", "eigyoDeciKm": 141, "giseiDeciKm": null, "administrativeCode": "442408", "kana": "ようこうだい", "kanaCode": "トミヨタ" },
+      { "station": "港南台", "eigyoDeciKm": 160, "giseiDeciKm": null, "administrativeCode": "442409", "kana": "こうなんだい", "kanaCode": "トミコナ" },
+      { "station": "本郷台", "eigyoDeciKm": 185, "giseiDeciKm": null, "administrativeCode": "442410", "kana": "ほんごうだい", "kanaCode": "トミホコ" },
+      { "station": "大船", "eigyoDeciKm": 221, "giseiDeciKm": null, "administrativeCode": "440117", "kana": "おおふな", "kanaCode": "トミフナ" }
     ]
   },
   {
