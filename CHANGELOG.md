@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.0...kippu-navi-v6.1.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* 計算URLの経路検証と路線訂正後のエラー表示を修正 ([#1220](https://github.com/tojoryohei/kippu-navi/issues/1220)) ([2ecbb0f](https://github.com/tojoryohei/kippu-navi/commit/2ecbb0fdc0e8b59825549c681e0b9a42d0f95cdb))
+
 ## [6.1.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.0.19...kippu-navi-v6.1.0) (2026-11-29)
 
 
