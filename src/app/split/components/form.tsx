@@ -37,7 +37,7 @@ import {
   createAbortTimeout,
   fetchWithNetworkRetry,
   getApiUrl,
-} from "@/app/lib/api";
+} from "@/lib/api-client";
 import type {
   SearchOption,
   SearchType,
