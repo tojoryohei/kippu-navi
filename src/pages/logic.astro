@@ -9,7 +9,7 @@ const metadata = {
 
 <Layout metadata={metadata}>
   <aside class="mx-auto mt-6 max-w-4xl px-4 text-sm text-slate-600">
-    技術上の最適化と、実際の発売可否は別です。
+    検索結果に出たきっぷでも、区間や経路によっては購入できない場合があります。
     <a class="text-blue-700 underline" href="/articles/calculation-scope">
       対応券種・探索範囲・購入前の確認事項
     </a>
@@ -20,13 +20,7 @@ const metadata = {
     <header class="text-center mb-8">
       <h1 class="page-title">{"計算の仕組み・技術情報"}</h1>
       <p class="mt-8 text-slate-500">
-        {
-          "当サイトは、JR線の利用において移動コストを最小化する「最安分割きっぷ」と、それを実現する経路を自動的に導出するシステムです。"
-        }
-        {
-          "ここでは、なぜきっぷを分割すると安くなるのかという仕組みと、当サイトを支える情報工学に基づいた計算アルゴリズムについて解説します。"
-        }
-        {"また、どのように運営されているかの技術情報も説明します。"}
+        同じ経路でも、途中の駅できっぷを分けると安くなることがあります。東海道線などの例をもとに、運賃の決まり方と、きっぷナビが経路や分割駅を探す仕組みを説明します。
       </p>
     </header>
 
@@ -49,7 +43,7 @@ const metadata = {
             href="#algorithm"
             class="text-blue-600 hover:underline font-medium"
           >
-            {"当サイトの探索アルゴリズムと技術的優位性"}
+            {"経路と分割駅の探し方"}
           </a>
         </li>
         <li class="flex items-start">
@@ -83,7 +77,7 @@ const metadata = {
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
             {
-              "JRの運賃は原則として乗車する営業キロの合計に基づいて算出されますが、以下の5つの要因により、途中の駅で乗車券を分割して購入した方が合計運賃が安価になるケースが存在します。"
+              "JRの運賃は、原則として乗る区間の営業キロをもとに決まります。途中の駅で乗車券を分けると安くなる理由は、主に次の5つです。"
             }
           </p>
 
@@ -1119,24 +1113,14 @@ const metadata = {
         </div>
       </section>
 
-      {/* 2. 当サイトの探索アルゴリズムと技術的優位性 */}
+      {/* 2. 経路と分割駅の探し方 */}
       <section id="algorithm" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">
-          {"2. 当サイトの探索アルゴリズムと技術的優位性"}
+          {"2. 経路と分割駅の探し方"}
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
-            {
-              "既存の分割乗車券プログラムの多くは、利用者が事前に「乗車する経路」を指定する必要がありました。"
-            }
-            {
-              "また、計算速度を優先した単純な動的計画法（DP）では、最適化の過程で同額となる別の分割パターンが枝刈りされてしまい、出力される解が一つに限定されるという課題がありました。"
-            }
-          </p>
-          <p>
-            {
-              "当システムでは、情報工学におけるグラフ理論と最新のWeb技術を応用し、以下の独自アプローチを採用しています。"
-            }
+            自動検索では、まず乗車駅から降車駅までの経路を探し、それぞれの経路で乗車券の分け方を比べます。
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1147,18 +1131,18 @@ const metadata = {
               <p class="text-sm text-slate-700">
                 K-最短経路アルゴリズム（{"Yen's Algorithm"}
                 {
-                  "）を応用することで、利用者が自ら経路を入力することなく、分割乗車券によって安価となる「迂回経路」も含めた候補ルートの列挙を自動で行います。"
+                  "）を使って、乗車駅から降車駅までの経路を探します。少し遠回りでも、乗車券を分けると安くなる経路が候補に入ります。"
                 }
               </p>
             </div>
 
             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
-                ヒューリスティック探索の不採用
+                実際の距離から運賃を推定しない理由
               </h3>
               <p class="text-sm text-slate-700">
                 {
-                  "A* アルゴリズムなどは高速ですが、JRには「営業キロが物理的な距離よりも短く設定されている区間」が存在します。物理的距離を推定値に用いるとコストを過大評価し最安解を見逃すリスクがあるため、収録データと探索条件の範囲で運賃を比較する手法を採用しています。"
+                  "JRには、運賃計算に使う営業キロが実際の距離より短い区間があります。実際の距離から運賃を見積もると、安い経路を候補から外してしまうことがあるため、探索条件に合う経路の運賃を計算して比べます。"
                 }
               </p>
             </div>
@@ -1169,14 +1153,14 @@ const metadata = {
               </h3>
               <p class="text-sm text-slate-700">
                 {
-                  "現実の鉄道利用では、分割位置による途中下車の可否など利便性を左右する要因があります。当システムは1次元DPの最適化過程で枝刈りを行わず、探索対象内で同額となる複数の分割パターンを提示します。すべての発売条件や経路を保証するものではありません。"
+                  "合計額が同じでも、きっぷを分ける駅によって途中下車できる区間は変わります。そこで、1次元の動的計画法（DP）で運賃を計算するときに、同額の分け方を候補に残しています。購入できる区間や経路は、発売箇所でご確認ください。"
                 }
               </p>
             </div>
 
             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
-                多層キャッシュによる高速化
+                事前計算とキャッシュ
               </h3>
               <p class="text-sm text-slate-700">
                 {
@@ -1195,16 +1179,14 @@ const metadata = {
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
+            {"目的地より先の駅まで買うほうが、乗車券が安くなることがあります。"}
             {
-              "特定の条件下では、乗車経路を外方へ延伸することで運賃が安くなる「逆転現象」が発生します。"
-            }
-            {
-              "例えば、特定都区市内制度において、あえて目的地の先の駅まで乗車券を買うことで、乗車駅が都区市内中心駅からの計算に切り替わり、結果的に運賃が安くなる現象などです。"
+              "たとえば、区間を延ばすと特定都区市内の制度が適用され、運賃を中心駅から計算する場合です。"
             }
           </p>
           <p>
             {
-              "当システムでは、こうした複雑な運賃規則（経路特定区間や特定都区市内など）をアルゴリズムの内部に組み込み、限界距離を算出した上での枝刈りを行うことで、延伸による逆転現象も考慮した探索対象内の安い運賃を比較する処理を行っています。"
+              "きっぷナビでは経路特定区間や特定都区市内の規則を反映し、元の経路と、探索範囲内で区間を延ばした場合の運賃を比べます。"
             }
           </p>
           <p>
@@ -1219,14 +1201,8 @@ const metadata = {
       <section id="technical-info" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">{"4. 技術情報"}</h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
-          <p>
-            {
-              "当サイトは、高度なアルゴリズムの実行とレスポンスの高速化を両立するため、現代的なWeb技術スタックとクラウドインフラを組み合わせて構築されています。"
-            }
-          </p>
-
           <h3 class="text-xl font-bold mb-4 text-slate-900 border-b pb-2">
-            技術スタック
+            使用している技術
           </h3>
           <div class="overflow-x-auto mb-8">
             <table class="w-full text-left border-collapse text-sm border-slate-200">
@@ -1234,9 +1210,7 @@ const metadata = {
                 <tr class="bg-slate-50 border-b border-slate-200">
                   <th class="p-3 font-semibold text-slate-700">領域</th>
                   <th class="p-3 font-semibold text-slate-700">技術・ツール</th>
-                  <th class="p-3 font-semibold text-slate-700">
-                    採用の目的・意図
-                  </th>
+                  <th class="p-3 font-semibold text-slate-700">用途</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 text-slate-700">
@@ -1251,7 +1225,7 @@ const metadata = {
                   <td class="p-3 font-medium text-slate-900">Styling</td>
                   <td class="p-3">Tailwind CSS</td>
                   <td class="p-3 text-slate-600">
-                    一貫性のあるモダンなUIデザインの迅速な実装と、クリーンなスタイル管理。
+                    文字の大きさや余白、画面幅に応じたレイアウトを指定します。
                   </td>
                 </tr>
                 <tr>
@@ -1276,11 +1250,14 @@ const metadata = {
                   <td class="p-3 font-medium text-slate-900">Infrastructure</td>
                   <td class="p-3">Cloudflare / Google Cloud Run</td>
                   <td class="p-3 text-slate-600">
-                    ステートレスなコンテナによる安定稼働と、アクセス状況に応じた柔軟なオートスケーリング。
+                    Cloudflareでサイトを配信し、Cloud
+                    Runで計算用のAPIを動かします。
                   </td>
                 </tr>
                 <tr>
-                  <td class="p-3 font-medium text-slate-900">Object Storage</td>
+                  <td class="p-3 font-medium text-slate-900">
+                    静的ファイルの配信
+                  </td>
                   <td class="p-3">Cloudflare Workers Static Assets</td>
                   <td class="p-3 text-slate-600">
                     WASMとグラフBINを内容ハッシュ付きURLで配信し、UIだけの更新ではブラウザのエンジンキャッシュを再利用します。
@@ -1288,12 +1265,12 @@ const metadata = {
                 </tr>
                 <tr>
                   <td class="p-3 font-medium text-slate-900">
-                    CI/CD / DevSecOps
+                    テストとデプロイ
                   </td>
                   <td class="p-3">GitHub Actions, Takumi Guard</td>
                   <td class="p-3 text-slate-600">
-                    自動テスト・Strict
-                    Lintの実施、npmパッケージのサプライチェーン攻撃対策、およびブランチごとのプレビュー環境自動生成。
+                    テストと
+                    Lintを実行し、npmパッケージを検査します。変更は共通のステージング環境で確認します。
                   </td>
                 </tr>
               </tbody>
@@ -1301,44 +1278,42 @@ const metadata = {
           </div>
 
           <h3 class="text-xl font-bold mb-4 text-slate-900 border-b pb-2">
-            システムの工夫と最適化
+            運賃計算とサイトの配信
           </h3>
           <div class="space-y-6">
             <div>
               <h4 class="text-lg font-semibold text-slate-900 mb-2">
-                ① 浮動小数点数演算エラーの完全排除
+                ① 営業キロを整数として扱う理由
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
                 {
-                  "JavaScriptで小数の計算を行うと、IEEE 754規格に起因する丸め誤差が発生します。"
+                  "運賃の計算では、営業キロを0.1km単位の整数で表します。たとえば10.1kmは「101」として扱います。"
                 }
                 {
-                  "JRの営業キロは「小数第1位」まで定義されているというドメイン特性を考慮し、計算前にすべてのキロ数を10倍して「整数」として扱い、最終的な出力時のみ10で割るゼロ依存のアーキテクチャを採用しています。これにより、計算精度と処理速度を極限まで両立させています。"
+                  "区間の距離を整数のまま足すことで、小数を足し合わせるときの丸め誤差を防ぎます。"
                 }
               </p>
             </div>
 
             <div>
               <h4 class="text-lg font-semibold text-slate-900 mb-2">
-                ② 内容ハッシュ付き静的アセット配信
+                ② 計算プログラムの再ダウンロードを省く仕組み
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
+                {"ブラウザではWebAssemblyで運賃を計算します。"}
                 {
-                  "運賃計算をユーザーの端末で計算させるためにWebAssemblyを採用しています。"
-                }
-                {
-                  "WasmとグラフデータはCloudflare Workers Static Assetsから内容ハッシュ付きURLで配信します。UIだけの更新ではエンジンのimmutableキャッシュを再利用できます。"
+                  "計算プログラムと路線データのURLには、ファイルの内容から求めたハッシュ値を含めています。画面だけを更新したときはURLが変わらず、ブラウザに保存したファイルを再利用できます。"
                 }
               </p>
             </div>
 
             <div>
               <h4 class="text-lg font-semibold text-slate-900 mb-2">
-                ③ 安全かつ低コストなCI/CD運用
+                ③ テストからデプロイまでの手順
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
                 {
-                  "GitHub Rulesetによるメインブランチ保護と自動テスト、サプライチェーン攻撃を防ぐセキュリティスキャン（Takumi Guard）を統合しています。"
+                  "GitHub Rulesetによるメインブランチ保護と自動テスト、npmパッケージの検査（Takumi Guard）を使っています。"
                 }
                 {
                   "テストデータをGitHub Actionsでキャッシュし、開発ブランチは共通のステージング環境で確認します。フロントエンドの配信とGo APIのデプロイは別々のWorkflowで管理します。"
