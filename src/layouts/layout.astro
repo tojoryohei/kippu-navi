@@ -80,8 +80,14 @@ const jsonLd = {
     <ClientRouter />
   </head>
   <body class="flex flex-col min-h-screen bg-slate-50 text-slate-900 overflow-x-hidden font-sans antialiased">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-blue-700"
+    >
+      本文へスキップ
+    </a>
     <Header />
-    <main class="grow">
+    <main id="main-content" tabindex="-1" class="grow scroll-mt-16">
       <slot />
     </main>
     <Footer />

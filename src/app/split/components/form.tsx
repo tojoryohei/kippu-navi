@@ -1162,7 +1162,7 @@ export default function SplitForm({
   );
 
   return (
-    <main className="max-w-2xl mx-auto w-full">
+    <div className="max-w-2xl mx-auto w-full">
       {/* 第1階層: 目的選択タブ */}
       <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
         <button
@@ -1442,6 +1442,6 @@ export default function SplitForm({
           </li>
         </ol>
       </div>
-    </main>
+    </div>
   );
 }
