@@ -43,6 +43,7 @@ const splitMethods = [
     <button
       type="button"
       data-overlay
+      tabindex="-1"
       hidden
       class="fixed inset-x-0 top-16 h-screen bg-slate-900/50 md:hidden"
       aria-label="メニューを閉じる"
@@ -278,6 +279,7 @@ const splitMethods = [
       const overlay = this.querySelector<HTMLButtonElement>("[data-overlay]")!;
       const menu = this.querySelector("nav")!;
 
+      let background: HTMLElement[] = [];
       let isOpen = false;
       const setOpen = (open: boolean) => {
         setSplitOpen(false);
@@ -294,6 +296,18 @@ const splitMethods = [
         overlay.hidden = !open;
         menu.classList.toggle("max-md:hidden", !open);
 
+        if (open) {
+          background = Array.from(
+            document.querySelectorAll<HTMLElement>(
+              'a[href="#main-content"], header site-navigation > a, main, footer, scroll-to-top',
+            ),
+          ).filter((element) => !element.inert);
+          for (const element of background) element.inert = true;
+          toggle.focus();
+        } else {
+          for (const element of background) element.inert = false;
+          background = [];
+        }
         document.body.style.overflow = open ? "hidden" : "";
       };
 
@@ -301,16 +315,30 @@ const splitMethods = [
         setOpen(!isOpen);
       };
 
-      overlay.onclick = () => setOpen(false);
+      overlay.onclick = () => {
+        setOpen(false);
+        toggle.focus();
+      };
 
       this.querySelectorAll("a").forEach((link) => {
         link.onclick = () => setOpen(false);
       });
 
       this.onkeydown = (event) => {
+        if (isOpen && event.key === "Tab") {
+          const links = menu.querySelectorAll<HTMLAnchorElement>("a[href]");
+          const last = links[links.length - 1];
+          if (event.shiftKey && document.activeElement === toggle) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            toggle.focus();
+          }
+        }
         if (event.key !== "Escape") return;
 
-        if (!desktop.matches) {
+        if (isOpen) {
           setOpen(false);
           toggle.focus();
           return;

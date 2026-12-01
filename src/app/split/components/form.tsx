@@ -1162,7 +1162,7 @@ export default function SplitForm({
   );
 
   return (
-    <main className="max-w-2xl mx-auto w-full">
+    <div className="max-w-2xl mx-auto w-full">
       {/* 第1階層: 目的選択タブ */}
       <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
         <button
@@ -1388,15 +1388,15 @@ export default function SplitForm({
             計算中です...
           </p>
         )}
-        {!isCalculating && (error || engineError) && (
-          <div className="py-5 border-t text-center text-red-500">
-            <p>
-              {error ||
-                (engineError &&
-                  formatEngineError(new SearchOperationError(engineError)))}
-            </p>
-          </div>
-        )}
+        <div
+          role="alert"
+          className="not-empty:py-5 not-empty:border-t text-center text-red-500"
+        >
+          {!isCalculating &&
+            (error ||
+              (engineError &&
+                formatEngineError(new SearchOperationError(engineError))))}
+        </div>
 
         {result && (
           <SplitResults
@@ -1442,6 +1442,6 @@ export default function SplitForm({
           </li>
         </ol>
       </div>
-    </main>
+    </div>
   );
 }

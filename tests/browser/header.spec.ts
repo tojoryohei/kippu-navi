@@ -7,6 +7,14 @@ test.beforeEach(async ({ page }) => {
 
 test("PCの順番・分割メニュー・リンク・キーボード操作", async ({ page }) => {
   await page.goto("/guide");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "本文へスキップ" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("main a").first()).toBeFocused();
   const trigger = page.locator("[data-split-trigger]");
   const children = page.locator("#split-methods");
   await expect(page.locator("#site-menu > ul > li > a:visible")).toHaveText([
@@ -74,6 +82,18 @@ test("スマホは子項目を常時表示し、遷移とサイズ変更でス�
   await expect(page.locator("#split-methods a")).toHaveCount(2);
   await expect(page.locator("#split-methods")).toBeVisible();
   await expect(page.locator("[data-split-trigger]")).toBeHidden();
+  const toggle = page.locator("[data-toggle]");
+  const last = page.locator("#site-menu a").last();
+  await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  await page.keyboard.press("Shift+Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#site-menu a").first()).toBeFocused();
+  await page.locator("[data-overlay]").click({ position: { x: 4, y: 8 } });
+  await expect(toggle).toBeFocused();
+  await open();
   const parentBox = await page.locator("[data-split-group]").boundingBox();
   const childBox = await page.locator("#split-methods a").first().boundingBox();
   expect(childBox!.x).toBeGreaterThan(parentBox!.x);
@@ -94,9 +114,11 @@ test("スマホは子項目を常時表示し、遷移とサイズ変更でス�
     ),
   ).toBe(true);
   await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
   await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
   await open();
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator("main")).toHaveJSProperty("inert", false);
   await page.locator('header a[href="/fare/ticket"]').hover();
   await expect.poll(() => farePrefetched).toBe(true);
   await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
