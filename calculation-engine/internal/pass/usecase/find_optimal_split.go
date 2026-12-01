@@ -18,14 +18,6 @@ type EvaluatedSegment[T EvaluationResult] struct {
 	Result     T
 }
 
-// NewEvaluatedSegment は、経路と結果を指定して EvaluatedSegment を生成します。
-func NewEvaluatedSegment[T EvaluationResult](path []int, res T) EvaluatedSegment[T] {
-	return EvaluatedSegment[T]{
-		StationIDs: path,
-		Result:     res,
-	}
-}
-
 // OptimizedPath は、オプティマイザが算出した1つの経路分割パターンを保持します。
 type OptimizedPath[T EvaluationResult] struct {
 	TotalAmount int

@@ -89,19 +89,19 @@ type WasmGraph struct {
 	nameMap     map[string]int32
 }
 
-func (g *WasmGraph) GetEdges(id int) []passdomain.PassEdge {
-	if id < 0 || id >= int(g.numStations) {
+func (g *WasmGraph) GetEdges(stationID int) []passdomain.PassEdge {
+	if stationID < 0 || stationID >= int(g.numStations) {
 		return nil
 	}
-	start := g.indptr[id]
-	end := g.indptr[id+1]
+	start := g.indptr[stationID]
+	end := g.indptr[stationID+1]
 	ebs := g.edgeData[start:end]
 
 	edges := make([]passdomain.PassEdge, len(ebs))
 	for i, eb := range ebs {
 		edges[i] = passdomain.PassEdge{
 			Edge: domain.Edge{
-				FromID:                 id,
+				FromID:                 stationID,
 				ToID:                   int(eb.ToID),
 				EigyoKilo:              domain.DeciKilo(eb.EigyoKilo),
 				GiseiKilo:              domain.DeciKilo(eb.GiseiKilo),
@@ -111,7 +111,7 @@ func (g *WasmGraph) GetEdges(id int) []passdomain.PassEdge {
 				IsBarrierFreeSection:   eb.IsBarrierFreeSection,
 				SuburbanArea:           domain.SuburbanAreaID(eb.SuburbanArea),
 			},
-			Line:           g.lineByPair[[2]int{id, int(eb.ToID)}],
+			Line:           g.lineByPair[[2]int{stationID, int(eb.ToID)}],
 			IsIcPassArea:   eb.IsIcPassArea,
 			IsBoldLineArea: eb.IsBoldLineArea,
 		}
@@ -137,7 +137,7 @@ func (g *WasmGraph) NumStations() int {
 	return int(g.numStations)
 }
 
-func (g *WasmGraph) GetGroupID(id int) int {
+func (g *WasmGraph) GetGroupID(stationID int) int {
 	return 1
 }
 

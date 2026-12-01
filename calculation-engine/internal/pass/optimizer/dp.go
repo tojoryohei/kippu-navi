@@ -148,7 +148,10 @@ func (o *DPOptimizer[T]) Optimize(path []int, months int, locked []bool, maxSect
 					segPath := make([]int, endIdx-startIdx+1)
 					copy(segPath, path[startIdx:endIdx+1])
 
-					segs[idx] = usecase.NewEvaluatedSegment(segPath, cache[startIdx*n+endIdx])
+					segs[idx] = usecase.EvaluatedSegment[T]{
+						StationIDs: segPath,
+						Result:     cache[startIdx*n+endIdx],
+					}
 				}
 
 				paths = append(paths, usecase.OptimizedPath[T]{

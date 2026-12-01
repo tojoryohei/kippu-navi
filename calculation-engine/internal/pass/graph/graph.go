@@ -21,7 +21,7 @@ type StationProvider interface {
 	GetID(name string) (int, bool)
 	GetName(id int) string
 	NumStations() int
-	GetGroupID(id int) int
+	GetGroupID(stationID int) int
 }
 
 // TopologyProvider は駅間の接続情報を取得するためのインターフェースです。
@@ -63,14 +63,14 @@ func NewGraph(numStations int) *RailwayGraph {
 
 // GetGroupID は指定された駅IDのグループIDを返します。
 // 設定されていない場合や範囲外の場合はデフォルト値として 1 を返します。
-func (g *RailwayGraph) GetGroupID(id int) int {
-	if g.GroupIDs == nil || id < 0 || id >= len(g.GroupIDs) {
+func (g *RailwayGraph) GetGroupID(stationID int) int {
+	if g.GroupIDs == nil || stationID < 0 || stationID >= len(g.GroupIDs) {
 		return 1 // ベースグラフなどのデフォルト挙動
 	}
-	return g.GroupIDs[id]
+	return g.GroupIDs[stationID]
 }
 
-// NewFastGraph は指定された駅数の容量を持つ新しい FastGraph インスタンスを作成します。
+// NewFastGraph は指定された駅数分の隣接リストを用意します。
 func NewFastGraph(numStations int) *FastGraph {
 	return &FastGraph{
 		Edges: make([][]passdomain.PassEdge, numStations),
@@ -78,11 +78,11 @@ func NewFastGraph(numStations int) *FastGraph {
 }
 
 // GetEdges は指定された駅IDに隣接するエッジのリストを返します。
-func (g *FastGraph) GetEdges(id int) []passdomain.PassEdge {
-	if id < 0 || id >= len(g.Edges) {
+func (g *FastGraph) GetEdges(stationID int) []passdomain.PassEdge {
+	if stationID < 0 || stationID >= len(g.Edges) {
 		return nil
 	}
-	return g.Edges[id]
+	return g.Edges[stationID]
 }
 
 // AddEdge は駅間に有向エッジを追加します。

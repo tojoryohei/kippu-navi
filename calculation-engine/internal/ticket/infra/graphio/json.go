@@ -12,7 +12,7 @@ import (
 // JSONLoader は JSON ファイルから乗車券用グラフをロードします。
 type JSONLoader struct{}
 
-type rawTicketEdge struct {
+type rawEdge struct {
 	Line                   string                `json:"line"`
 	Station0               string                `json:"station0"`
 	Station1               string                `json:"station1"`
@@ -27,10 +27,10 @@ type rawTicketEdge struct {
 	SuburbanArea           domain.SuburbanAreaID `json:"suburbanArea"`
 }
 
-func decodeTicketEdges(readers []io.Reader, kind string) ([]rawTicketEdge, error) {
-	var result []rawTicketEdge
+func decodeTicketEdges(readers []io.Reader, kind string) ([]rawEdge, error) {
+	var result []rawEdge
 	for i, r := range readers {
-		var edges []rawTicketEdge
+		var edges []rawEdge
 		decoder := json.NewDecoder(r)
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&edges); err != nil {
@@ -41,7 +41,7 @@ func decodeTicketEdges(readers []io.Reader, kind string) ([]rawTicketEdge, error
 	return result, nil
 }
 
-func addEdgeToGraph(g *graph.RailwayGraph, re rawTicketEdge) {
+func addEdgeToGraph(g *graph.RailwayGraph, re rawEdge) {
 	id0 := g.GetOrAddID(re.Station0)
 	id1 := g.GetOrAddID(re.Station1)
 	edgeData := domain.Edge{
@@ -70,7 +70,7 @@ func addEdgeToGraph(g *graph.RailwayGraph, re rawTicketEdge) {
 }
 
 // Load は複数の JSON データを読み込み、新しい乗車券用 Graph を構築して返します。
-// 各リーダーは rawTicketEdge の配列を含んでいる必要があります。
+// 各リーダーは rawEdge の配列を含んでいる必要があります。
 // データが空またはエッジが0件の場合はエラーを返します。
 func (l *JSONLoader) Load(readers ...io.Reader) (*graph.RailwayGraph, error) {
 	_, full, err := l.LoadSeparatedGraphs(readers, nil)
