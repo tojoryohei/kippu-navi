@@ -6,8 +6,7 @@ import type { PathStep, Station } from "@/app/types";
 interface Props {
   pricingOptions?: ReactNode;
   path: PathStep[] | null;
-  mode: string;
-  isPass: boolean;
+  candidates: ReturnType<typeof useRouteSplitCandidates>;
   maxSplits: number;
   names: string[];
   onMaxSplitsChange: (value: number) => void;
@@ -15,16 +14,11 @@ interface Props {
 }
 const asStation = (name: string): Station => ({ name, kana: "", lines: [] });
 
-export default function RouteSplitOptions({
-  pricingOptions,
-  path,
-  mode,
-  isPass,
-  maxSplits,
-  names,
-  onMaxSplitsChange,
-  onNamesChange,
-}: Props) {
+export function useRouteSplitCandidates(
+  path: PathStep[] | null,
+  mode: string,
+  isPass: boolean,
+) {
   const key = JSON.stringify({
     fullPath: path,
     stationNames: path?.map((step) => step.stationName),
@@ -74,11 +68,21 @@ export default function RouteSplitOptions({
     };
   }, [key, isPass, hasPath]);
   const ready = candidates?.key === key && !candidates.error && Boolean(path);
-  useEffect(() => {
-    if (!ready || !candidates) return;
-    const kept = names.filter((name) => candidates.names.includes(name));
-    if (kept.length !== names.length) onNamesChange(kept);
-  }, [ready, candidates, names, onNamesChange]);
+  return {
+    names: ready ? candidates.names : null,
+    error: candidates?.key === key ? candidates.error : undefined,
+  };
+}
+
+export default function RouteSplitOptions({
+  pricingOptions,
+  path,
+  candidates,
+  maxSplits,
+  names,
+  onMaxSplitsChange,
+  onNamesChange,
+}: Props) {
   return (
     <>
       <AdvancedOptions
@@ -88,14 +92,14 @@ export default function RouteSplitOptions({
         maxSplits={maxSplits}
         onMaxSplitsChange={onMaxSplitsChange}
         stations={names.map(asStation)}
-        options={ready ? candidates!.names.map(asStation) : []}
-        stationsDisabled={!ready}
+        options={candidates.names?.map(asStation) ?? []}
+        stationsDisabled={!candidates.names}
         stationStatus={
           !path
             ? "経路を入力すると途中駅を選択できます。"
-            : candidates?.key === key && candidates.error
+            : candidates.error
               ? `駅一覧を取得できませんでした：${candidates.error}`
-              : !ready
+              : !candidates.names
                 ? "経路上の駅を確認しています…"
                 : undefined
         }
