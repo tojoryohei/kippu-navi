@@ -99,8 +99,8 @@
 
 | ID / 対象 | 処置・根拠 | 削除で失う検知・残す最小保証 |
 | --- | --- | --- |
-| **D01** [tests/worker/api.test.mjs](../tests/worker/api.test.mjs)<br>API_REQUEST_TIMEOUT_MSの15000固定値比較 | **削除**。定数を変更すると落ちるだけ。タイムアウト時のフォールバックは別ケースが検証。 | 15秒という数値そのものの変更は検知しなくなる。動作保証とは分離する。 |
-| **D02** [tests/worker/pwa.test.mjs](../tests/worker/pwa.test.mjs)<br>99行目からの保存失敗3ケース | **削除**。149行目以降の失敗段階・資材通知テストも同じ失敗、旧キャッシュ維持、新キャッシュ破棄を確認。 | 後段3ケースを残せば同じ保存失敗の検知を失わない。 |
+| **D01** [tests/frontend/api.test.mjs](../tests/frontend/api.test.mjs)<br>API_REQUEST_TIMEOUT_MSの15000固定値比較 | **削除**。定数を変更すると落ちるだけ。タイムアウト時のフォールバックは別ケースが検証。 | 15秒という数値そのものの変更は検知しなくなる。動作保証とは分離する。 |
+| **D02** [tests/frontend/pwa.test.mjs](../tests/frontend/pwa.test.mjs)<br>99行目からの保存失敗3ケース | **削除**。149行目以降の失敗段階・資材通知テストも同じ失敗、旧キャッシュ維持、新キャッシュ破棄を確認。 | 後段3ケースを残せば同じ保存失敗の検知を失わない。 |
 | **D03** [tests/browser/pwa-update.spec.ts](../tests/browser/pwa-update.spec.ts)<br>テスト用HTTPサーバーへ不正パスを送るループ | **部分削除**。テスト自身が定義した400応答の自己検証。製品の更新処理を通らない。 | テストサーバーの拒否実装の変更は検知しなくなる。サーバー側の拒否コード自体は残す。 |
 | **D04** `calculation-engine/cmd/scan-article114/debug_aizu_test.go`（削除済み）<br>TestDebugAizu | **削除**。結果をログ出力するだけで期待運賃・経路を比較しない。scanner_test.goに具体的な回帰経路がある。 | 当該デバッグ入力がエラーになることの単独検知のみ失う。計算結果の正しさは現状でも保証していない。 |
 | **D05** `calculation-engine/cmd/scan-article114/debug_hoshimi_test.go`（削除済み）<br>TestDebugCheapestHoshimi | **削除**。scanner_test.goのTestArticle114RegressionRoutesでもほしみ→東旭川の4840円を検証。 | 同じ入力と期待金額の検証が残る。 |
@@ -146,7 +146,7 @@
 | **R01** [calculation-engine/internal/pass/usecase/search_optimal_split_test.go](../calculation-engine/internal/pass/usecase/search_optimal_split_test.go)<br>precomputeFaresForTest / newParitySearch | **コピーした事前計算を固定行列へ**。双方向化・経路探索・遠回り判定をテストでも再実装。同じバグを正解にできる。 | 小グラフは手計算した行列に置換。生成器互換性は実生成器の専用1組へ。OneMonthしか設定しないfixtureの3/6月反復は削除。 |
 | **R02** [calculation-engine/tests/integration/pass/cheapest_split_amount_test.go](../calculation-engine/tests/integration/pass/cheapest_split_amount_test.go)<br>setupSearchの暗黙mock fallback / generateMockPrecomputedBin | **統合と単体を分離しfallback削除**。../../data/precomputed/pass.binはパッケージ作業dirからtests/dataを指す。不在時にmockへ切替。 | 実データ必須の統合テストか明示的な小fixtureテストを選ぶ。ファイル不在を成功で隠さない。既存の小グラフ検索と重なるmockケースを削る。 |
 | **R03** [tests/automation/deployment-verification.test.mjs](../tests/automation/deployment-verification.test.mjs)<br>workflow文字列split・正規表現 | **構造・有効権限検証へ置換**。YAML書式やジョブ配置に依存し、継承権限を文字列だけで評価できない。 | 資格情報なしbuild・承認環境・OIDC制限の境界は必要。継承を含めて判定してから文字列検査を削る。 |
-| **R04** [tests/worker/engine-client.test.mjs](../tests/worker/engine-client.test.mjs)<br>TypeScriptソースの文字列置換import | **ローダーまたは依存注入へ集約**。import行・引用符・Worker生成式を変えるだけで通信契約が同じでも壊れる。 | リクエストID分離・進捗後の待機・完了後の抑止は必要。削るのはソース書換えの仕組み。 |
+| **R04** [tests/frontend/engine-client.test.mjs](../tests/frontend/engine-client.test.mjs)<br>TypeScriptソースの文字列置換import | **ローダーまたは依存注入へ集約**。import行・引用符・Worker生成式を変えるだけで通信契約が同じでも壊れる。 | リクエストID分離・進捗後の待機・完了後の抑止は必要。削るのはソース書換えの仕組み。 |
 | **R05** [calculation-engine/internal/split/progress_test.go](../calculation-engine/internal/split/progress_test.go)<br>[calculation-engine/internal/split/fixed_route_split_test.go](../calculation-engine/internal/split/fixed_route_split_test.go)<br>実sleepと評価回数の厳密固定 | **時計注入・性能との分離**。実待機は揺らぎ、総評価回数の固定は枝刈り改善を妨げる。 | 途中進捗・エラー時の未完了・最安結果は残す。探索回数・確保量はbenchmarkへ。 |
 
 ### ブラウザ・実行費用の削減
@@ -319,9 +319,9 @@
 | [tests/dev/startup.spec.ts](../tests/dev/startup.spec.ts) | E19 |
 | [tests/verification/http.test.mjs](../tests/verification/http.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
 | [tests/verification/policy.test.mjs](../tests/verification/policy.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
-| [tests/worker/api.test.mjs](../tests/worker/api.test.mjs) | D01 |
-| [tests/worker/deferred-third-party.test.mjs](../tests/worker/deferred-third-party.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
-| [tests/worker/engine-client.test.mjs](../tests/worker/engine-client.test.mjs) | R04 |
-| [tests/worker/frontend.test.mjs](../tests/worker/frontend.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
-| [tests/worker/pwa-headers.test.mjs](../tests/worker/pwa-headers.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
-| [tests/worker/pwa.test.mjs](../tests/worker/pwa.test.mjs) | D02 |
+| [tests/frontend/api.test.mjs](../tests/frontend/api.test.mjs) | D01 |
+| [tests/frontend/deferred-third-party.test.mjs](../tests/frontend/deferred-third-party.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
+| [tests/frontend/engine-client.test.mjs](../tests/frontend/engine-client.test.mjs) | R04 |
+| [tests/frontend/frontend.test.mjs](../tests/frontend/frontend.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
+| [tests/frontend/pwa-headers.test.mjs](../tests/frontend/pwa-headers.test.mjs) | 維持：固有の計算・入力・配信・保護境界の検証 |
+| [tests/frontend/pwa.test.mjs](../tests/frontend/pwa.test.mjs) | D02 |

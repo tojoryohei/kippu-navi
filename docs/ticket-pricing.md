@@ -42,4 +42,4 @@ URLにも同名のキーを用いる。未知のURL値は既定値、不明なWA
 - `cd calculation-engine && go test ./...`
 - `npm run dev:engine && node --test tests/wasm/ticket-pricing.test.mjs`
 - `npx playwright test --config playwright.dev.config.ts tests/dev/ticket-pricing.spec.ts`
-- `npm run typecheck && npm run lint && npm run test:worker && npm run build`
+- `npm run typecheck && npm run lint && npm run test:frontend && npm run build`

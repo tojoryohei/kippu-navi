@@ -20,7 +20,7 @@ URLが変わった資材は新規取得する。初回・保存領域削除後�
 npm run build
 npm run typecheck
 npm run lint
-npm run test:worker
+npm run test:frontend
 npx playwright test
 ```
 
