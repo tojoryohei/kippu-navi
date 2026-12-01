@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import {
   createAbortTimeout,
   fetchWithNetworkRetry,
-} from '../../src/app/lib/api.ts';
+} from '../../src/lib/api-client.ts';
 
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));

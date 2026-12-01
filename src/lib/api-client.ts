@@ -80,7 +80,7 @@ export async function fetchWithNetworkRetry(
   input: RequestInfo | URL,
   init?: RequestInit,
   diagnostics?: ReturnType<
-    typeof import("../../lib/resource-diagnostics").createResourceDiagnostics
+    typeof import("./resource-diagnostics").createResourceDiagnostics
   >,
 ): Promise<Response> {
   for (let attempt = 0; attempt <= NETWORK_RETRY_DELAYS_MS.length; attempt++) {
