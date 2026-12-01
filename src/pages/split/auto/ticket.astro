@@ -7,7 +7,7 @@ import CalculatorResources from "@/components/calculator-resources.astro";
 const metadata = {
   title: "分割乗車券計算（経路自動検索）",
   description:
-    "JR在来線の分割乗車券を自動計算。乗車駅と降車駅を入力するだけで、最も安くなる分割パターンと節約額を表示します。独自の経路探索アルゴリズムにより、収録データと探索条件の範囲で比較します。",
+    "JR在来線の分割乗車券を自動計算。乗車駅と降車駅を入力するだけで、最も安くなる分割パターンと節約額を表示します。比較の対象は、収録データと指定した条件の範囲内です。",
   alternates: {
     canonical: "/split/auto/ticket",
   },
@@ -93,7 +93,7 @@ import Calculator from "@/app/split/components/form-with-search-params";
             {
               href: "/articles/what-is-split-ticket",
               title: "分割きっぷの仕組み",
-              description: "なぜ分割すると安くなるのかを解説します。",
+              description: "同じ経路でも、きっぷを分けると安くなる理由。",
             },
           ]}
         />

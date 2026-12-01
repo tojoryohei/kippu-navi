@@ -1767,7 +1767,7 @@ export default function Form({
         <h2 className="font-bold text-gray-600 mb-2">💡 当システムについて</h2>
         <p className="mb-4 leading-relaxed">
           {
-            "乗車駅と降車駅、および経由する路線を入力するだけで、JRの運賃を計算するプログラムです。一筆書ききっぷの計算に最適です。"
+            "乗車駅、降車駅、途中で乗る路線を指定すると、JRの運賃が分かります。一筆書ききっぷの運賃も計算できます。"
           }
         </p>
 
