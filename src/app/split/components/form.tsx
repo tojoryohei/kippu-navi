@@ -358,6 +358,14 @@ export default function SplitForm({
   const onSubmit: SubmitHandler<ExtendedSplitFormInput> = useCallback(
     async (data) => {
       if (!mountedRef.current) return;
+      data = {
+        ...data,
+        forbiddenStations: data.forbiddenStations.filter(
+          (station) =>
+            station.name !== data.startStation?.name &&
+            station.name !== data.endStation?.name,
+        ),
+      };
       const state = workerRef.current?.getState(
         data.searchType === "ticket" ? "ticket" : "pass",
       );
@@ -788,8 +796,9 @@ export default function SplitForm({
 
   const initialAutoExecutedRef = useRef(false);
   const autoSearchCancelledRef = useRef(false);
-  const initialForbiddenStationsKey =
-    initialForbiddenStations?.join("\u0000") ?? "";
+  const initialForbiddenStationsKey = JSON.stringify(
+    initialForbiddenStations ?? [],
+  );
 
   useEffect(() => {
     const fromVal = initialFrom ?? null;
@@ -813,10 +822,9 @@ export default function SplitForm({
 
     setValue("startStation", startStation);
     setValue("endStation", endStation);
-    const forbiddenNames = initialForbiddenStationsKey
-      ? initialForbiddenStationsKey.split("\u0000")
-      : [];
+    const forbiddenNames: string[] = JSON.parse(initialForbiddenStationsKey);
     const forbiddenStations = forbiddenNames
+      .filter((name) => name !== fromVal && name !== toVal)
       .map((name) => getStationMap().get(name))
       .filter((station) => station !== undefined);
     const selectedMaxSplits = initialMaxSplits ?? (isIcPass ? 1 : 0);

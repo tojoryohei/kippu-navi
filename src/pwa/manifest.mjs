@@ -3,7 +3,18 @@ const pages = new Set(['/', '/guide', '/logic', '/articles', '/about', '/contact
   '/fare/ticket', '/fare/pass', '/split/auto/ticket', '/split/auto/pass', '/split/auto/ic-pass',
   '/split/route/ticket', '/split/route/pass', '/articles/popular-routes', '/articles/how-to-buy-split-ticket',
   '/articles/how-to-buy-split-pass', '/articles/merit-demerit', '/articles/what-is-split-ticket', '/articles/jr-fare-system']);
-const parameters = ['from', 'to', 'route', 'months', 'mode', 'maxSplits', 'noSplitStation'];
+function parametersFor(page) {
+  const keys = ['from', 'to'];
+  if (!page.startsWith('/split/auto/')) keys.push('route', 'mode');
+  if (!page.endsWith('/ticket')) keys.push('months');
+  if (page.startsWith('/split/')) {
+    if (!page.endsWith('/ic-pass')) keys.push('maxSplits');
+    keys.push('noSplitStation');
+  }
+  if (page === '/fare/ticket' || page === '/split/route/ticket') keys.push('passengerType', 'discountId');
+  if (page === '/fare/ticket') keys.push('departureSingleStation', 'arrivalSingleStation');
+  return keys;
+}
 export function normalizeLaunch(raw, origin) {
   if (!raw || raw.length > 12000 || !raw.startsWith('/') || raw.startsWith('//')) return '/';
   const url = new URL(raw, origin);
@@ -14,11 +25,11 @@ export function normalizeLaunch(raw, origin) {
   }
   const params = new URLSearchParams();
   if (url.pathname.startsWith('/fare/') || url.pathname.startsWith('/split/')) {
-    for (const name of parameters) {
-      let values = url.searchParams.getAll(name).filter(value => value.length > 0 && value.length <= 4000);
+    for (const name of parametersFor(url.pathname)) {
+      let values = url.searchParams.getAll(name);
       if (name === 'noSplitStation') values = [...new Set(values)].sort();
       else values = values.slice(0, 1);
-      for (const value of values) params.append(name, value);
+      for (const value of values.filter(value => value.length > 0 && value.length <= 4000)) params.append(name, value);
     }
   }
   return url.pathname + (params.size ? `?${params}` : '');

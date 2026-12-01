@@ -235,3 +235,10 @@ test('再利用資材の保存失敗はインストールを失敗させ旧版�
   assert.equal(sw.stores.get('kippu-pwa-old'), old);
   assert.equal(await old.get('/_astro/font.woff2').text(), 'font-v1');
 });
+
+test('起動先の画面に対応する運賃オプションを保持する', () => {
+  const query = 'passengerType=child&discountId=disability&departureSingleStation=true&arrivalSingleStation=true';
+  assert.equal(normalizeLaunch('/fare/ticket?' + query, origin), '/fare/ticket?' + query);
+  assert.equal(normalizeLaunch('/split/route/ticket?' + query, origin), '/split/route/ticket?passengerType=child&discountId=disability');
+  assert.equal(normalizeLaunch('/split/auto/ticket?' + query, origin), '/split/auto/ticket');
+});

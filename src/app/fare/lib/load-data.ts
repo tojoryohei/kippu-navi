@@ -1,7 +1,6 @@
 import kanaData from "@/app/fare/data/kanas.json";
-import linesData from "@/app/fare/data/lines.json";
 import privateViaData from "../../../../calculation-engine/internal/graphdata/private_via.json";
-import type { Kana, Line } from "@/app/types";
+import type { Kana } from "@/app/types";
 
 function createRouteKey(
   line: string,
@@ -12,7 +11,6 @@ function createRouteKey(
 }
 
 let kanas: Map<string, string> | undefined;
-let lines: Map<string, Line> | undefined;
 const privateLineNames = new Set(Object.keys(privateViaData.lines));
 
 function getKanas(): Map<string, string> {
@@ -29,38 +27,12 @@ function getKanas(): Map<string, string> {
   return kanas;
 }
 
-function getLines(): Map<string, Line> {
-  if (lines) return lines;
-  lines = new Map();
-  try {
-    for (const line of linesData as Line[]) {
-      lines.set(line.name, line);
-    }
-  } catch (error) {
-    console.error("lines.jsonの読み込みエラー：", error);
-  }
-  return lines;
-}
-
 export function getKana(
   line: string,
   stationName0: string,
   stationName1: string,
-): string {
-  const key = createRouteKey(line, stationName0, stationName1);
-  const kana = getKanas().get(key);
-  if (kana === undefined) {
-    throw new Error(` ${key} が見つかりません.`);
-  }
-  return kana;
-}
-
-export function getLineByName(name: string): Line {
-  const line = getLines().get(name);
-  if (line === undefined) {
-    throw new Error(` ${name} が見つかりません.`);
-  }
-  return line;
+): string | undefined {
+  return getKanas().get(createRouteKey(line, stationName0, stationName1));
 }
 
 export function isPrivateRailwayLine(lineName: string): boolean {

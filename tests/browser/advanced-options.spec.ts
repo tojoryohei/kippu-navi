@@ -210,11 +210,14 @@ test("乗車駅・降車駅を一覧と検索候補から除外", async ({ page 
       .locator(".split-options-search .station-select-option")
       .filter({ hasText: /^とうきょう東京$/ }),
   ).toHaveCount(0);
+  await expect
+    .poll(() => new URL(page.url()).searchParams.getAll("noSplitStation"))
+    .toEqual(["東京"]);
   await page.getByRole("combobox").first().fill("新宿");
-  await expect(page.locator("#selected-no-split-stations li")).toHaveCount(2);
+  await expect(page.locator("#selected-no-split-stations li")).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "新茂原を分割しない駅から削除" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });
 
 for (const [kind, query] of [

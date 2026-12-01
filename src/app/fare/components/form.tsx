@@ -10,7 +10,9 @@ import {
 import CalculationProgress, {
   type RouteCalculationProgress,
 } from "@/app/split/components/calculation-progress";
-import RouteSplitOptions from "@/app/split/components/route-split-options";
+import RouteSplitOptions, {
+  useRouteSplitCandidates,
+} from "@/app/split/components/route-split-options";
 import SplitResults from "@/app/split/components/split-results";
 import type { SplitFareResult } from "@/app/types";
 import {
@@ -20,7 +22,7 @@ import {
   useFieldArray,
   useWatch,
 } from "react-hook-form";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { RiArrowDownSLine, RiArrowUpDownLine } from "react-icons/ri";
 import { ImArrowRight } from "react-icons/im";
 import {
@@ -40,7 +42,6 @@ import {
 import stationData from "@/app/fare/data/stations.json";
 import lineData from "@/app/fare/data/lines.json";
 import {
-  getLineByName,
   getKana,
   isPrivateRailwayLine,
   isShinkansen,
@@ -51,7 +52,11 @@ import SelectLine from "@/app/fare/components/select-line";
 import { replaceCalculatorUrl } from "@/lib/calculator-location";
 import { navigatePreservingScroll } from "@/lib/navigation";
 import { createEngineClient, type EngineClient } from "@/lib/engine-client";
-import { stringifyRoute, parseRoute } from "@/app/fare/lib/route-parser";
+import {
+  stringifyRoute,
+  parseRoute,
+  MAX_ROUTE_SEGMENTS,
+} from "@/app/fare/lib/route-parser";
 
 import type {
   Station,
@@ -100,76 +105,89 @@ interface FormProps {
   initialCalculationMode?: CalculationMode;
 }
 
+function previousStation(data: FormValues, index: number) {
+  return index === 0
+    ? data.startStation
+    : data.segments[index - 1]?.destinationStation;
+}
+
+function validateLine(data: FormValues, index: number) {
+  const line = data.segments[index]?.viaLine;
+  if (!line?.name) return "経由路線を選択してください";
+  if (data.searchType !== "ticket") {
+    if (isShinkansen(line.name)) return "定期券の計算で新幹線は選択できません";
+    if (isPrivateRailwayLine(line.name))
+      return "定期券の計算で会社線は選択できません";
+  }
+  const previous = previousStation(data, index);
+  if (
+    previous &&
+    (!previous.lines?.includes(line.name) ||
+      data.segments[index - 1]?.viaLine?.name === line.name)
+  )
+    return "この路線は選択できません";
+  return true;
+}
+
+function validateDestination(data: FormValues, index: number, label: string) {
+  const { viaLine, destinationStation } = data.segments[index];
+  if (!destinationStation?.name) return label + "を入力してください";
+  if (!getStationMap().has(destinationStation.name))
+    return "該当する駅が存在しません";
+  if (previousStation(data, index)?.name === destinationStation.name)
+    return "路線の前後で同じ駅は選択できません";
+  if (
+    viaLine?.stations.length &&
+    !viaLine.stations.includes(destinationStation.name)
+  )
+    return "選択された路線にこの駅は存在しません";
+  return true;
+}
+
 const createApiRequestBody = (data: FormValues) => {
   if (data.startStation == null) {
     return null;
   }
 
-  if (data.searchType !== "ticket") {
-    for (const seg of data.segments) {
-      if (seg.viaLine?.name) {
-        if (isShinkansen(seg.viaLine.name)) {
-          return null;
-        }
-        if (isPrivateRailwayLine(seg.viaLine.name)) {
-          return null;
-        }
-      }
-    }
+  if (
+    !getStationMap().has(data.startStation.name) ||
+    !data.segments?.length ||
+    data.segments.length > MAX_ROUTE_SEGMENTS
+  )
+    return null;
+  for (let i = 0; i < data.segments.length; i++) {
+    if (
+      validateLine(data, i) !== true ||
+      validateDestination(data, i, "駅") !== true
+    )
+      return null;
   }
-
-  const path: PathStep[] = [];
-
-  path.push({
-    stationName: data.startStation.name,
-    lineName: data.segments[0]?.viaLine?.name ?? null,
-  });
-
-  data.segments.forEach((segment, index) => {
-    if (segment.destinationStation) {
-      const nextLine = data.segments[index + 1]?.viaLine?.name ?? null;
-      path.push({
-        stationName: segment.destinationStation.name,
-        lineName: nextLine,
-      });
-    }
-  });
 
   const fullPath: PathStep[] = [];
-
-  for (let i = 0; i < path.length - 1; i++) {
-    const startStep = path[i];
-    const endStep = path[i + 1];
-    const lineName = startStep.lineName;
-    if (!lineName) return null;
-    const line = getLineByName(lineName);
-    if (!line || !line.stations) return null;
-    const stationsOnLine = line.stations;
-    const startIdx = stationsOnLine.indexOf(startStep.stationName);
-    const endIdx = stationsOnLine.indexOf(endStep.stationName);
-    if (startIdx === -1 || endIdx === -1) return null;
-    let segmentStations: string[];
-    if (startIdx < endIdx) {
-      segmentStations = stationsOnLine.slice(startIdx, endIdx);
-    } else {
-      segmentStations = stationsOnLine
-        .slice(endIdx + 1, startIdx + 1)
-        .reverse();
+  let start = data.startStation.name;
+  for (const { viaLine, destinationStation } of data.segments) {
+    if (!viaLine || !destinationStation) return null;
+    const stations = viaLine.stations;
+    const end = destinationStation.name;
+    const first = stations.indexOf(start);
+    const last = stations.indexOf(end);
+    if (first < 0 || last < 0)
+      return {
+        error: `経路データが見つかりません（${viaLine.name}：${start}〜${end}）。`,
+      };
+    const direction = first < last ? 1 : -1;
+    for (let i = first; i !== last; i += direction) {
+      const next = stations[i + direction];
+      const kana = getKana(viaLine.name, stations[i], next);
+      if (kana === undefined)
+        return {
+          error: `経路データが見つかりません（${viaLine.name}：${stations[i]}〜${next}）。`,
+        };
+      fullPath.push({ stationName: stations[i], lineName: kana });
     }
-    for (const stationName of segmentStations) {
-      fullPath.push({ stationName: stationName, lineName: lineName });
-    }
+    start = end;
   }
-
-  fullPath.push(path[path.length - 1]);
-
-  for (let i = 0; i < fullPath.length - 1; i++) {
-    fullPath[i].lineName = getKana(
-      fullPath[i].lineName!,
-      fullPath[i].stationName,
-      fullPath[i + 1].stationName,
-    );
-  }
+  fullPath.push({ stationName: start, lineName: null });
 
   return {
     fullPath,
@@ -195,6 +213,12 @@ export default function Form({
 }: FormProps) {
   const isRouteSplit =
     pathname === "/split/route/ticket" || pathname === "/split/route/pass";
+  const parsedRoute = useMemo(
+    () =>
+      initialRoute ? parseRoute(initialRoute, stationData, lineData) : null,
+    [initialRoute],
+  );
+  const [routeInputError, setRouteInputError] = useState(parsedRoute?.error);
   const [splitResult, setSplitResult] = useState<SplitFareResult | null>(null);
   const lastTrackedSearch = useRef<string | null>(null);
   const searchContextRef = useRef<SearchEventContext | null>(null);
@@ -298,6 +322,8 @@ export default function Form({
 
       if (routeStr) {
         newParams.set("route", routeStr);
+      } else if (currentSegs?.[0]?.destinationStation) {
+        newParams.set("to", currentSegs[0].destinationStation.name);
       }
 
       const calcMode =
@@ -389,9 +415,28 @@ export default function Form({
     clearTicketResult();
   };
 
+  const routeBody = isRouteSplit ? createApiRequestBody(formValues) : null;
+  const completeSplitRoute = routeBody?.fullPath ?? null;
+  const candidates = useRouteSplitCandidates(
+    completeSplitRoute,
+    formValues.calculationMode,
+    formValues.searchType !== "ticket",
+  );
+  const pendingAuto = useRef<string | null>(null);
+
   const onSubmit: SubmitHandler<FormValues> = useCallback(
     async (data) => {
       if (!mountedRef.current) return;
+      if (isRouteSplit && data.noSplitStations.length && !routeBody?.error) {
+        const allowed = candidates.names;
+        if (!allowed) return;
+        data = {
+          ...data,
+          noSplitStations: data.noSplitStations.filter((name) =>
+            allowed.includes(name),
+          ),
+        };
+      }
       const state = workerRef.current?.getState(
         data.searchType === "ticket" ? "ticket" : "pass",
       );
@@ -425,8 +470,7 @@ export default function Form({
       setServerTime(null);
 
       // 検索実行時に URL にクエリパラメータ route / months を付与・更新
-      // data.noSplitStations を明示的に渡すことで、RouteSplitOptions の useEffect が
-      // setValue した後でも getValues が古い値を返す競合状態を回避する。
+      // 候補と照合した送信値を共有URLにも使う。
       updateUrlAndState(pathname, data.searchType, data.noSplitStations ?? []);
 
       const routeStations = [
@@ -461,9 +505,9 @@ export default function Form({
 
       const apiRequestBody = createApiRequestBody(data);
 
-      if (!apiRequestBody) {
+      if (!apiRequestBody?.fullPath) {
         const operationError = new SearchOperationError({
-          message: "経路が不完全です。",
+          message: apiRequestBody?.error ?? "経路が不完全です。",
           code: "path_invalid",
           source: "client",
           stage: "api_response_validate",
@@ -473,6 +517,8 @@ export default function Form({
           retryCount: 0,
           workerRestartCount: 0,
         });
+        if (apiRequestBody?.error)
+          captureSearchError(new Error(apiRequestBody.error), searchContext);
         pendingErrorRef.current = operationError;
         setError(operationError.message);
         setIsLoading(false);
@@ -572,7 +618,13 @@ export default function Form({
         return;
       }
     },
-    [pathname, updateUrlAndState, isRouteSplit],
+    [
+      pathname,
+      updateUrlAndState,
+      isRouteSplit,
+      candidates.names,
+      routeBody?.error,
+    ],
   );
 
   useEffect(() => {
@@ -654,6 +706,7 @@ export default function Form({
 
   const initialAutoExecutedRef = useRef(false);
   const autoSearchCancelledRef = useRef(false);
+  const validateRestoredFields = useRef(false);
 
   // 初期ルート/パラメータによるフォーム状態の復元
   // エンジン起動時には再実行しない。操作開始後の入力を初期値で上書きしないため。
@@ -673,27 +726,24 @@ export default function Form({
     }[] = [{ viaLine: null, destinationStation: null }];
 
     if (routeParam) {
-      const parsed = parseRoute(
-        routeParam,
-        stationData as Station[],
-        lineData as Line[],
-      );
-      if (parsed?.startStation) {
-        startStation = parsed.startStation;
-        if (parsed.segments.length > 0) {
-          initialSegments = parsed.segments;
-        }
+      if (parsedRoute) {
+        startStation = parsedRoute.startStation;
+        if (parsedRoute.segments.length > 0)
+          initialSegments = parsedRoute.segments;
       }
     } else {
       if (fromParam) {
         const matchedFrom = getStationMap().get(fromParam);
-        if (matchedFrom) startStation = matchedFrom;
+        startStation = matchedFrom ?? { name: fromParam, kana: "" };
       }
       if (toParam) {
         const matchedTo = getStationMap().get(toParam);
-        if (matchedTo) {
-          initialSegments = [{ viaLine: null, destinationStation: matchedTo }];
-        }
+        initialSegments = [
+          {
+            viaLine: null,
+            destinationStation: matchedTo ?? { name: toParam, kana: "" },
+          },
+        ];
       }
     }
 
@@ -705,7 +755,8 @@ export default function Form({
 
     if (
       initialSegments.length > 0 &&
-      (initialSegments[0].viaLine !== null ||
+      (initialSegments.length > 1 ||
+        initialSegments[0].viaLine !== null ||
         initialSegments[0].destinationStation !== null)
     ) {
       replace(initialSegments);
@@ -739,33 +790,20 @@ export default function Form({
         (segment) => segment.viaLine || segment.destinationStation,
       )
     ) {
-      setTimeout(() => {
-        void trigger();
-      }, 100);
+      validateRestoredFields.current = true;
     }
-    if (startStation && initialSegments[0].destinationStation) {
-      if (!initialAutoExecutedRef.current) {
-        initialAutoExecutedRef.current = true;
-        const snapshot = JSON.stringify(getValues());
-        void workerRef.current
-          ?.ensureReady(currentSearchType === "ticket" ? "ticket" : "pass")
-          .then(() => {
-            if (
-              mountedRef.current &&
-              !autoSearchCancelledRef.current &&
-              JSON.stringify(getValues()) === snapshot
-            )
-              void handleSubmit(onSubmit)();
-          })
-          .catch(() => {
-            /* 準備失敗は状態購読で表示する。 */
-          });
-      }
+    if (
+      startStation &&
+      initialSegments[0].destinationStation &&
+      !initialAutoExecutedRef.current
+    ) {
+      pendingAuto.current = JSON.stringify(getValues());
     }
   }, [
     pathname,
     isPassPage,
     initialRoute,
+    parsedRoute,
     initialFrom,
     initialTo,
     initialSearchType,
@@ -773,9 +811,71 @@ export default function Form({
     replace,
     setValue,
     trigger,
+    getValues,
+  ]);
+
+  // replace で復元した各 Controller が登録されてから検証する。
+  useEffect(() => {
+    if (
+      validateRestoredFields.current &&
+      fields.length === getValues("segments").length
+    ) {
+      validateRestoredFields.current = false;
+      void trigger();
+    }
+  }, [fields, getValues, trigger]);
+
+  useEffect(() => {
+    const values = getValues();
+    const snapshot = pendingAuto.current;
+    const auto =
+      snapshot !== null &&
+      !autoSearchCancelledRef.current &&
+      snapshot === JSON.stringify(values);
+    if (isRouteSplit && values.noSplitStations.length) {
+      if (!routeBody?.error && (!candidates.names || !completeSplitRoute))
+        return;
+      const allowed = candidates.names;
+      const kept = allowed
+        ? values.noSplitStations.filter((name) => allowed.includes(name))
+        : values.noSplitStations;
+      if (kept.length !== values.noSplitStations.length) {
+        setValue("noSplitStations", kept);
+        if (auto) pendingAuto.current = JSON.stringify(getValues());
+        return;
+      }
+    }
+    if (
+      !auto ||
+      initialAutoExecutedRef.current ||
+      !createApiRequestBody(values)
+    )
+      return;
+    initialAutoExecutedRef.current = true;
+    pendingAuto.current = null;
+    void workerRef.current
+      ?.ensureReady(values.searchType === "ticket" ? "ticket" : "pass")
+      .then(() => {
+        if (
+          mountedRef.current &&
+          !autoSearchCancelledRef.current &&
+          JSON.stringify(getValues()) === snapshot
+        )
+          void handleSubmit(onSubmit)();
+      })
+      .catch(() => {
+        /* 準備失敗は状態購読で表示する。 */
+      });
+  }, [
+    formValues,
+    routeBody?.error,
+    candidates.names,
+    completeSplitRoute,
+    isRouteSplit,
+    getValues,
+    setValue,
     handleSubmit,
     onSubmit,
-    getValues,
   ]);
 
   // 検索完了の匿名集計と障害通知（計算結果またはエラーが返ってきたタイミングで実行）
@@ -930,20 +1030,11 @@ export default function Form({
     },
     [setValue],
   );
-  const completeSplitRoute =
-    isRouteSplit &&
-    formValues.startStation &&
-    formValues.segments?.length &&
-    formValues.segments.every(
-      (segment) => segment.viaLine && segment.destinationStation,
-    )
-      ? (createApiRequestBody(formValues)?.fullPath ?? null)
-      : null;
-
   const lastSegment = formValues.segments?.[formValues.segments?.length - 1];
   const lastDestination = lastSegment?.destinationStation;
 
-  const isUnderPathLimit = (formValues.segments?.length ?? 0) < 3000;
+  const isUnderPathLimit =
+    (formValues.segments?.length ?? 0) < MAX_ROUTE_SEGMENTS;
 
   const canAddTransfer =
     (lastDestination ? (lastDestination.lines?.length ?? 0) > 1 : false) &&
@@ -964,15 +1055,30 @@ export default function Form({
     fieldOnChange: (value: Station | Line | null) => void,
     resetLogic: () => void,
   ) => {
+    autoSearchCancelledRef.current = true;
+    setRouteInputError(undefined);
     fieldOnChange(value);
     resetLogic();
   };
 
   const resetOnStartStationChange = () => {
+    clearErrors("segments");
     setValue("segments", [{ viaLine: null, destinationStation: null }]);
   };
 
   const resetOnViaLineChange = (index: number) => {
+    const current = getValues("segments")[index];
+    if (
+      current.destinationStation &&
+      current.viaLine?.stations.includes(current.destinationStation.name)
+    ) {
+      // 路線を訂正して駅を保持した場合も、降車駅と次の乗換路線の選択条件が変わる。
+      void trigger(`segments.${index}.destinationStation`);
+      if (getValues("segments")[index + 1]?.viaLine)
+        void trigger(`segments.${index + 1}.viaLine`);
+      return;
+    }
+    clearErrors(`segments.${index}.destinationStation`);
     setValue(`segments.${index}.destinationStation`, null);
     const newSegments = getValues("segments").slice(0, index + 1);
     setValue("segments", newSegments);
@@ -1121,15 +1227,17 @@ export default function Form({
         onChangeCapture={() => {
           autoSearchCancelledRef.current = true;
         }}
-        onClickCapture={(event) => {
-          if ((event.target as HTMLElement).closest('button[type="button"]'))
-            autoSearchCancelledRef.current = true;
-        }}
+
         onSubmit={(event) => {
           void handleSubmit(onSubmit)(event);
         }}
         className="w-full"
       >
+        {routeInputError && (
+          <p role="alert" className="text-red-500">
+            {routeInputError}
+          </p>
+        )}
         <div className="flex flex-col w-full">
           {/* 乗車駅 */}
           <Controller
@@ -1140,9 +1248,7 @@ export default function Form({
               validate: (selected) => {
                 if (!selected || !selected.name || selected.name.trim() === "")
                   return "乗車駅を入力してください";
-                const exists = stationData.some(
-                  (s) => s.name === selected.name,
-                );
+                const exists = getStationMap().has(selected.name);
                 if (!exists) return "該当する駅が存在しません";
                 return true;
               },
@@ -1210,12 +1316,6 @@ export default function Form({
                   .filter((station) => station !== undefined) as Station[])
               : [];
 
-            const lineOptions =
-              selectedLine &&
-              !availableLines.some((l) => l.name === selectedLine.name)
-                ? [selectedLine, ...availableLines]
-                : availableLines;
-
             const isLastStation = index === fields.length - 1;
             const stationLabel = isLastStation ? "降車駅" : "経由駅";
 
@@ -1228,38 +1328,13 @@ export default function Form({
                     control={control}
                     rules={{
                       required: "経由路線を選択してください",
-                      validate: (value, values) => {
-                        if (!value || !value.name || value.name.trim() === "")
-                          return "経由路線を選択してください";
-                        const currentSearchType = getValues("searchType");
-                        const isPass = currentSearchType !== "ticket";
-                        const targetBaseName = value.name.split("_")[0];
-                        if (isPass && isShinkansen(value.name))
-                          return "定期券の計算で新幹線は選択できません";
-                        if (isPass && isPrivateRailwayLine(value.name))
-                          return "定期券の計算で会社線は選択できません";
-                        const currentPreviousStation =
-                          index === 0
-                            ? values.startStation
-                            : values.segments?.[index - 1]?.destinationStation;
-                        if (currentPreviousStation) {
-                          const prevLines = currentPreviousStation.lines || [];
-                          const hasLine = prevLines.some(
-                            (l) =>
-                              l === value.name ||
-                              l.split("_")[0] === targetBaseName ||
-                              l === targetBaseName,
-                          );
-                          if (!hasLine) return "この路線は選択できません";
-                        }
-                        return true;
-                      },
+                      validate: (_, values) => validateLine(values, index),
                     }}
                     render={({ field, fieldState }) => (
                       <div className="w-full">
                         <SelectLine
                           instanceId={`via-line-${index}`}
-                          options={lineOptions}
+                          options={availableLines}
                           isDisabled={!previousStation}
                           value={field.value}
                           onChange={(value) =>
@@ -1286,36 +1361,8 @@ export default function Form({
                   control={control}
                   rules={{
                     required: `${stationLabel}を入力してください`,
-                    validate: (selected, values) => {
-                      if (
-                        !selected ||
-                        !selected.name ||
-                        selected.name.trim() === ""
-                      )
-                        return `${stationLabel}を入力してください`;
-                      // 逆転直後は再描画前にも検証されるため、描画時の路線・駅を参照しない。
-                      const currentPreviousStation =
-                        index === 0
-                          ? values.startStation
-                          : values.segments?.[index - 1]?.destinationStation;
-                      const currentLine = values.segments?.[index]?.viaLine;
-                      if (
-                        currentPreviousStation &&
-                        currentPreviousStation.name === selected.name
-                      ) {
-                        return "路線の前後で同じ駅は選択できません";
-                      }
-                      if (currentLine && currentLine.stations.length > 0) {
-                        const exists = currentLine.stations.includes(
-                          selected.name,
-                        );
-                        if (!exists) {
-                          return "選択された路線にこの駅は存在しません";
-                        }
-                      }
-
-                      return true;
-                    },
+                    validate: (_, values) =>
+                      validateDestination(values, index, stationLabel),
                   }}
                   render={({ field, fieldState }) => (
                     <div className="flex flex-col w-full">
@@ -1513,8 +1560,7 @@ export default function Form({
                   ) : undefined
                 }
                 path={completeSplitRoute}
-                mode={formValues.calculationMode}
-                isPass={isPassPage}
+                candidates={candidates}
                 maxSplits={formValues.maxSplits ?? 0}
                 names={formValues.noSplitStations ?? []}
                 onMaxSplitsChange={(value) => {
@@ -1528,6 +1574,9 @@ export default function Form({
             type="submit"
             className="w-full px-6 py-3 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-400 disabled:text-white transition-colors mt-2 cursor-pointer disabled:cursor-not-allowed"
             disabled={
+              (isRouteSplit &&
+                !!formValues.noSplitStations?.length &&
+                !candidates.names) ||
               !isValid ||
               isLoading ||
               engineState === "preparing" ||

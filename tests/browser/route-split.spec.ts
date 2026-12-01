@@ -24,8 +24,19 @@ async function localCalculationOnly(
   await page.addInitScript(() => {
     const OriginalWorker = window.Worker;
     const replies: Record<string, unknown>[] = [];
-    Object.assign(window, { routeTestReplies: replies });
+    const requests: {
+      type: string;
+      payload?: { noSplitStations?: string[] };
+    }[] = [];
+    Object.assign(window, {
+      routeTestReplies: replies,
+      routeTestRequests: requests,
+    });
     window.Worker = class extends OriginalWorker {
+      postMessage(message: (typeof requests)[number]) {
+        requests.push(message);
+        super.postMessage(message);
+      }
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options);
         this.addEventListener("message", (event) => replies.push(event.data));
@@ -33,6 +44,23 @@ async function localCalculationOnly(
     };
   });
   return apiCalls;
+}
+
+async function routeRequests(page: Page) {
+  return page.evaluate(() =>
+    (
+      window as unknown as {
+        routeTestRequests: {
+          type: string;
+          payload?: { noSplitStations?: string[] };
+        }[];
+      }
+    ).routeTestRequests.filter(
+      (message) =>
+        message.type === "getRouteSplitCandidates" ||
+        message.type.startsWith("calculateRoute"),
+    ),
+  );
 }
 
 async function lastResult(page: Page, type: string) {
@@ -417,6 +445,7 @@ for (const kind of ["ticket", "pass"]) {
       noSplitStation: "茂原",
       months: "3",
     });
+    params.append("noSplitStation", "東京");
     await page.goto(`/split/route/${kind}?${params}`);
     await page.getByText("詳細オプション", { exact: true }).click();
     if (kind === "ticket") {
@@ -441,6 +470,13 @@ for (const kind of ["ticket", "pass"]) {
     await expect(
       page.getByRole("checkbox", { name: "茂原", exact: true }),
     ).toBeChecked();
+    await expect
+      .poll(async () =>
+        (await routeRequests(page))
+          .filter((message) => message.type.startsWith("calculateRoute"))
+          .map((message) => message.payload?.noSplitStations),
+      )
+      .toEqual([["茂原"]]);
     await expect(page.getByRole("checkbox")).toHaveCount(2);
     await expect(
       page.getByRole("checkbox", { name: "八積", exact: true }),
@@ -790,7 +826,6 @@ test("複数路線を逆転しても運賃・分割フォームに入力エラ�
   page,
 }) => {
   await blockExternalServices(page);
-  await page.clock.install();
   // 入力検証だけを確認するため、WASMの取得を保留して自動計算を開始させない。
   await page.route("**/main.wasm", () => {
     /* ページを閉じるまで保留する。 */
@@ -804,8 +839,6 @@ test("複数路線を逆転しても運賃・分割フォームに入力エラ�
     await expect(
       page.getByRole("button", { name: "経路を逆転", exact: true }),
     ).toBeEnabled();
-    // URL復元時の遅延検証を先に済ませ、逆転時のエラーが後から消されないようにする。
-    await page.clock.runFor(150);
     await page.getByRole("button", { name: "経路を逆転", exact: true }).click();
     await expect(
       page.getByRole("combobox", { name: "乗車駅", exact: true }),
@@ -815,4 +848,79 @@ test("複数路線を逆転しても運賃・分割フォームに入力エラ�
     );
     await expect(page.locator("form .text-red-500")).toHaveCount(0);
   }
+});
+
+test("京橋から選べない路線を欄に表示し、訂正後は後続区間も計算する", async ({
+  page,
+}) => {
+  await localCalculationOnly(page);
+  const route =
+    "ＪＲ俊徳道[おおさか東]鴫野[片町線]京橋[環状線１]大阪[山陽本線]姫路[姫新]美作落合";
+  await page.goto("/split/route/ticket?" + new URLSearchParams({ route }));
+  await expect(
+    page.getByText("この路線は選択できません", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox").last()).toHaveValue("美作落合");
+  expect(await routeRequests(page)).toEqual([]);
+  await expect(page.locator(".line-select-single-value").nth(2)).toHaveText(
+    "環状線１",
+  );
+  await page.locator(".line-select-control").nth(2).click();
+  await expect(
+    page.getByRole("option", { name: "環状線１", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("option", { name: "環状線　内", exact: true }).click();
+  await expect(page.getByRole("combobox").last()).toHaveValue("美作落合");
+  await page.getByRole("button", { name: "乗車券を計算", exact: true }).click();
+  await lastResult(page, "success_route_split_ticket");
+});
+
+test("分割禁止駅の候補を待つ間に経路を編集すると初回計算を取り消す", async ({
+  page,
+}) => {
+  await localCalculationOnly(page);
+  await page.addInitScript(() => {
+    const OriginalWorker = window.Worker;
+    let count = 0;
+    window.Worker = class extends OriginalWorker {
+      postMessage(message: { type: string }) {
+        if (message.type === "getRouteSplitCandidates") {
+          Object.assign(window, {
+            candidateRequestCount: ++count,
+            releaseRouteCandidates: () => super.postMessage(message),
+          });
+        } else super.postMessage(message);
+      }
+    };
+  });
+  await page.goto(
+    "/split/route/ticket?" +
+      new URLSearchParams({
+        route: "京橋[環状線　内]大阪",
+        noSplitStation: "天満",
+      }),
+  );
+  await page.waitForFunction(() => "releaseRouteCandidates" in window);
+  await page.locator(".line-select-control").click();
+  await page.getByRole("option", { name: "環状線　外", exact: true }).click();
+  await page.getByText("詳細オプション", { exact: true }).click();
+  // 新しい経路の候補が届いても、編集前の予約を再開しない。
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { candidateRequestCount: number })
+        .candidateRequestCount === 2,
+  );
+  await page.evaluate(() =>
+    (
+      window as unknown as { releaseRouteCandidates: () => void }
+    ).releaseRouteCandidates(),
+  );
+  await expect(
+    page.getByRole("checkbox", { name: "大阪城公園", exact: true }),
+  ).toBeVisible();
+  expect(
+    (await routeRequests(page)).filter((message) =>
+      message.type.startsWith("calculateRoute"),
+    ),
+  ).toEqual([]);
 });

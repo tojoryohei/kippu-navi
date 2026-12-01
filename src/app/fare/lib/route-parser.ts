@@ -5,7 +5,10 @@ export interface FormSegmentInput {
   destinationStation: Station | null;
 }
 
+export const MAX_ROUTE_SEGMENTS = 3000;
+
 export interface ParsedRouteResult {
+  error?: string;
   startStation: Station | null;
   segments: FormSegmentInput[];
 }
@@ -25,7 +28,7 @@ export function stringifyRoute(
     if (seg.viaLine?.name) {
       const displayName = seg.viaLine.name.split("_")[0];
       route += `[${displayName}]`;
-    }
+    } else if (seg.destinationStation) route += "[]";
     if (seg.destinationStation?.name) {
       route += seg.destinationStation.name;
     }
@@ -46,6 +49,39 @@ export function parseRoute(
 
   const trimmed = routeStr.trim();
   if (!trimmed) return null;
+
+  let segmentsRead = 0;
+  let insideLine = false;
+  let error: string | undefined;
+  for (const char of trimmed) {
+    if (char === "[") {
+      if (insideLine) {
+        error = `第${segmentsRead}区間の路線名の括弧が正しくありません。`;
+        break;
+      }
+      insideLine = true;
+      if (++segmentsRead > MAX_ROUTE_SEGMENTS) {
+        error = `経路は${MAX_ROUTE_SEGMENTS}区間まで指定できます。`;
+        break;
+      }
+    } else if (char === "]") {
+      if (!insideLine) {
+        error = `第${Math.max(1, segmentsRead)}区間の括弧が正しくありません。`;
+        break;
+      }
+      insideLine = false;
+    }
+  }
+  if (insideLine && !error)
+    error = `第${segmentsRead}区間の路線名の括弧が閉じていません。`;
+  if (error) {
+    const startName = trimmed.split("[", 1)[0];
+    return {
+      error,
+      startStation: stationData.find((s) => s.name === startName) ?? null,
+      segments: [],
+    };
+  }
 
   const parts = trimmed.split(/\[(.*?)\]/);
 
@@ -85,10 +121,15 @@ export function parseRoute(
       // クエリには `_` 以前の表示名しか書かれないため、
       // ① 完全一致  ② `_` 以前の部分が一致 のみを候補とする。
       // `startsWith` は「横須賀線」が「横須賀線_品鶴線」にもヒットしてしまうため使わない。
-      const candidates = lineData.filter(
+      const matches = lineData.filter(
         (l) => l.name === rawLineName || l.name.split("_")[0] === rawLineName,
       );
 
+      const stationLines = stationMap.get(currentStationName)?.lines;
+      const selectable = matches.filter((line) =>
+        stationLines?.includes(line.name),
+      );
+      const candidates = selectable.length ? selectable : matches;
       if (candidates.length === 1) {
         matchedLine = candidates[0];
       } else if (candidates.length > 1) {
@@ -139,7 +180,9 @@ export function parseRoute(
     }
 
     segments.push({
-      viaLine: matchedLine,
+      viaLine:
+        matchedLine ??
+        (rawLineName ? { name: rawLineName, stations: [] } : null),
       destinationStation: destStation,
     });
 
