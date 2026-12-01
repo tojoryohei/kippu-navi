@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.1...kippu-navi-v6.1.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* ナビゲーションのキーボード操作と計算エラーの読み上げを改善する ([#1229](https://github.com/tojoryohei/kippu-navi/issues/1229)) ([83ebde7](https://github.com/tojoryohei/kippu-navi/commit/83ebde7866872dd3e9d7ebddafca8b650c4a688d))
+
 ## [6.1.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.0...kippu-navi-v6.1.1) (2026-12-01)
 
 
