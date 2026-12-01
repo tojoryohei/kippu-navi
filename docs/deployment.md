@@ -114,3 +114,16 @@ jq -r '.private_key' "$KEY_FILE" | npx wrangler secret put GCP_SERVICE_ACCOUNT_P
 Workerは `Accept: text/markdown` がHTML以上の優先度で指定されたGET・HEADにMarkdownを返し、通常のブラウザにはHTMLを返します。両方に `Vary: Accept` を付与します。クエリに応じた計算結果は含まず、公開ページの説明文を返します。トークン数は算出していないため `x-markdown-tokens` は付与しません。
 
 対象のHTMLルートだけ `wrangler.jsonc` の `assets.run_worker_first` に追加しています。ページを追加する際はこの設定も更新してください。設定漏れはビルド時に検出します。JS・CSS・WASM等の配信経路は維持します。Cloudflare有料プランのMarkdown for Agents設定は不要です。
+
+### フロントエンドのデプロイ用トークン
+
+切り替え前に Google Cloud プロジェクト `bubbly-trail-470023-e4` で Secret Manager API を有効化し、以下を `staging` と `production` の各環境で設定します。
+
+| Secret Manager のシークレット名（ENV は環境名） | 保存する値 | GitHub Environment Variable に登録する専用サービスアカウントのメール |
+|---|---|---|
+| `kippu-navi-production-sentry-auth-token` | 本番だけで使用する Sentry のリリース・ソースマップ用トークン | `SENTRY_UPLOAD_SA` |
+| `kippu-navi-ENV-cloudflare-workers-api-token` | 対象 Worker のデプロイ用トークン | `CLOUDFLARE_DEPLOY_SA` |
+
+各シークレットに有効なバージョンを登録し、そのシークレット上で対応するサービスアカウントにだけ `roles/secretmanager.secretAccessor` を付与します。各アカウントの `roles/iam.workloadIdentityUser` は既存の WIF プロバイダー経由で対象リポジトリ・対象 Environment の保護されたデプロイだけに許可します。同じ Environment の両ジョブは同じ OIDC subject を持つため、専用アカウントへの分割はジョブ間の強制的なアクセス境界にはなりません。
+
+既存の `WIF_PROVIDER`、`SA_EMAIL`、`CLOUDFLARE_ACCOUNT_ID` の識別子を、同名の GitHub Environment Variables に登録します。ステージングで Worker の公開、本番で Sentry のリリース確定と Worker の公開を確認してから旧 GitHub Secrets を削除します。

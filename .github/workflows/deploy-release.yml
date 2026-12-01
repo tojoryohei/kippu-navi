@@ -73,8 +73,8 @@ jobs:
             core.setOutput('lease', JSON.stringify(lease));
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-          service_account: ${{ secrets.SA_EMAIL }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_EMAIL }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
         with:
           version: '565.0.0'
@@ -94,12 +94,12 @@ jobs:
     if: needs.preflight.outputs.frontend == 'true'
     permissions:
       contents: read
+      id-token: write
     uses: ./.github/workflows/deploy-frontend.yml
     with:
       staging: ${{ inputs.staging }}
       target_sha: ${{ inputs.target_sha }}
       lease: ${{ needs.preflight.outputs.lease }}
-    secrets: inherit
   api:
     needs: [preflight, frontend]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.api == 'true' && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') }}
@@ -111,7 +111,6 @@ jobs:
       staging: ${{ inputs.staging }}
       target_sha: ${{ inputs.target_sha }}
       lease: ${{ needs.preflight.outputs.lease }}
-    secrets: inherit
   direct:
     needs: [preflight, api]
     if: ${{ !cancelled() && needs.preflight.outputs.api == 'true' && needs.api.result == 'success' }}
@@ -142,7 +141,7 @@ jobs:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         id: auth
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.SMOKE_SERVICE_ACCOUNT }}
           token_format: id_token
           id_token_audience: ${{ steps.config.outputs.audience }}
@@ -157,7 +156,7 @@ jobs:
         id: wrong-audience
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.SMOKE_SERVICE_ACCOUNT }}
           token_format: id_token
           id_token_audience: https://deployment-verifier.invalid
@@ -174,7 +173,7 @@ jobs:
         continue-on-error: true
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: github-smoke-production@bubbly-trail-470023-e4.iam.gserviceaccount.com
           token_format: id_token
           id_token_audience: ${{ steps.config.outputs.audience }}

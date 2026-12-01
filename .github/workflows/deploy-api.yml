@@ -12,11 +12,6 @@ on:
       target_sha:
         type: string
         required: true
-    secrets:
-      WIF_PROVIDER:
-        required: true
-      SA_EMAIL:
-        required: true
 
 permissions: {}
 
@@ -212,8 +207,8 @@ jobs:
           docker image inspect "kippu-api:$TARGET_SHA" >/dev/null
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-          service_account: ${{ secrets.SA_EMAIL }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_EMAIL }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
         with:
           version: '565.0.0'
@@ -272,8 +267,8 @@ jobs:
           [[ "$image_digest" =~ ^[a-f0-9]{64}$ ]]
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-          service_account: ${{ secrets.SA_EMAIL }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SA_EMAIL }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
         with:
           version: '565.0.0'

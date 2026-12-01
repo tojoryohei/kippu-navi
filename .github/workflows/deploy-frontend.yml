@@ -12,13 +12,6 @@ on:
       target_sha:
         type: string
         required: true
-    secrets:
-      CLOUDFLARE_WORKERS_API_TOKEN:
-        required: true
-      CLOUDFLARE_ACCOUNT_ID:
-        required: true
-      SENTRY_AUTH_TOKEN:
-        required: true
 
 permissions: {}
 
@@ -77,7 +70,7 @@ jobs:
       DEPLOY_LEASE: ${{ inputs.lease }}
       DEPLOY_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
       DEPLOY_COMMIT: ${{ needs.resolve.outputs.target_sha }}
-      CI_SOURCEMAPS: '1'
+      CI_SOURCEMAPS: ${{ inputs.staging && '0' || '1' }}
       ASTRO_TELEMETRY_DISABLED: '1'
       PUBLIC_GOOGLE_ANALYTICS_ID: ${{ fromJSON(needs.resolve.outputs.public_config).PUBLIC_GOOGLE_ANALYTICS_ID }}
       PUBLIC_POSTHOG_KEY: ${{ fromJSON(needs.resolve.outputs.public_config).PUBLIC_POSTHOG_KEY }}
@@ -127,6 +120,7 @@ jobs:
           compression-level: 6
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: sentry
+        if: ${{ !inputs.staging }}
         with:
           name: sentry-${{ needs.resolve.outputs.environment }}-${{ needs.resolve.outputs.target_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/sentry-bundle
@@ -134,12 +128,14 @@ jobs:
           retention-days: 1
           compression-level: 6
   sentry-upload:
+    if: ${{ !inputs.staging }}
     needs: [resolve, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ needs.resolve.outputs.environment }}
     permissions:
       contents: read
+      id-token: write
     env:
       TARGET_SHA: ${{ needs.resolve.outputs.target_sha }}
       CONTROL_SHA: ${{ needs.resolve.outputs.control_sha }}
@@ -168,20 +164,34 @@ jobs:
           EXPECTED_MANIFEST_SHA256: ${{ needs.build.outputs.sentry_manifest_sha256 }}
           EXPECTED_ATTEMPT: ${{ needs.build.outputs.attempt }}
         run: node control/scripts/deploy/artifact.mjs verify sentry incoming "$RUNNER_TEMP/verified-sentry"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.SENTRY_UPLOAD_SA }}
+      - id: credentials
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3
+        with:
+          secrets: |
+            token:bubbly-trail-470023-e4/kippu-navi-production-sentry-auth-token
       - name: Upload to Sentry and finalize release
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ steps.credentials.outputs.token }}
           SENTRY_ORG: ${{ fromJSON(needs.resolve.outputs.public_config).SENTRY_ORG }}
           SENTRY_PROJECT: ${{ fromJSON(needs.resolve.outputs.public_config).SENTRY_PROJECT }}
         run: node control/scripts/deploy/upload-sentry.mjs
 
   deploy:
     needs: [resolve, build, sentry-upload]
+    if: >-
+      ${{ !cancelled() && needs.resolve.result == 'success' && needs.build.result == 'success' &&
+      ((inputs.staging && needs.sentry-upload.result == 'skipped') ||
+      (!inputs.staging && needs.sentry-upload.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ needs.resolve.outputs.environment }}
     permissions:
       contents: read
+      id-token: write
     env:
       TARGET_SHA: ${{ needs.resolve.outputs.target_sha }}
       CONTROL_SHA: ${{ needs.resolve.outputs.control_sha }}
@@ -212,17 +222,26 @@ jobs:
         run: node control/scripts/deploy/artifact.mjs verify frontend incoming "$RUNNER_TEMP/verified-frontend"
       - name: Generate deploy config
         run: node control/scripts/deploy/config.mjs
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.CLOUDFLARE_DEPLOY_SA }}
+      - id: credentials
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3
+        with:
+          secrets: |
+            token:bubbly-trail-470023-e4/kippu-navi-${{ needs.resolve.outputs.environment }}-cloudflare-workers-api-token
       - name: Check staging deploy target
         if: needs.resolve.outputs.environment == 'staging'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.credentials.outputs.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: node control/scripts/check-staging-target.mjs
       - name: Deploy build artifacts
         working-directory: ${{ runner.temp }}
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.credentials.outputs.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: '"$RUNNER_TEMP/publish-tools/node_modules/.bin/wrangler" deploy --config "$RUNNER_TEMP/publish-wrangler.json" --no-bundle'
       - name: Record deployment result
         run: |
