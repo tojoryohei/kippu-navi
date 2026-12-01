@@ -100,6 +100,7 @@ test("準備・探索・割合と件数・整理・エラー・再計算の表�
     await expect(page.getByRole("status")).toHaveText("結果を整理中…");
     await expect(bar).not.toHaveAttribute("value");
     await reply({ type: "error", error: "経路が重複しています。" });
+    await expect(page.getByRole("alert")).toHaveText("経路が重複しています。");
     await expect(bar).toHaveCount(0);
   });
   await test.step("再試行中は旧リクエストの通知を拒否する", async () => {

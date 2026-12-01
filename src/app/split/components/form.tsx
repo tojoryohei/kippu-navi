@@ -1388,15 +1388,15 @@ export default function SplitForm({
             計算中です...
           </p>
         )}
-        {!isCalculating && (error || engineError) && (
-          <div className="py-5 border-t text-center text-red-500">
-            <p>
-              {error ||
-                (engineError &&
-                  formatEngineError(new SearchOperationError(engineError)))}
-            </p>
-          </div>
-        )}
+        <div
+          role="alert"
+          className="not-empty:py-5 not-empty:border-t text-center text-red-500"
+        >
+          {!isCalculating &&
+            (error ||
+              (engineError &&
+                formatEngineError(new SearchOperationError(engineError))))}
+        </div>
 
         {result && (
           <SplitResults

@@ -135,6 +135,7 @@ for (const mode of ["online", "offline"]) {
         page.getByRole("button", { name: "他のパターンを閉じる" }).first(),
       ).toHaveAttribute("aria-expanded", "true");
       await send({ type: "error", error: "追加計算に失敗" });
+      await expect(page.getByRole("alert")).toHaveText("追加計算に失敗");
       await expect(
         page.getByText("残りの計算に失敗しました。表示済みの結果は一部です"),
       ).toBeVisible();
