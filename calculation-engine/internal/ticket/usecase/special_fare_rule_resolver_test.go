@@ -121,7 +121,9 @@ func (g *suburbanResolverGraph) GetID(name string) (int, bool) {
 	id, ok := g.ids[name]
 	return id, ok
 }
-func (g *suburbanResolverGraph) GetEdges(id int) []ticketdomain.TicketEdge { return g.edges[id] }
+func (g *suburbanResolverGraph) GetEdges(stationID int) []ticketdomain.TicketEdge {
+	return g.edges[stationID]
+}
 func (g *suburbanResolverGraph) FindShortestPathGiseiSuburban(startID, endID int, _ domain.SuburbanAreaID) (*graph.PathResult, error) {
 	g.lookupCount++
 	if result, ok := g.shortest[[2]int{startID, endID}]; ok {

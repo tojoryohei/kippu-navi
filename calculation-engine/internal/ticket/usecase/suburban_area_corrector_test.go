@@ -17,8 +17,8 @@ type mockSuburbanGraph struct {
 	trainPaths    map[string]*graph.PathResult
 }
 
-func (m *mockSuburbanGraph) GetEdges(id int) []ticketdomain.TicketEdge {
-	return m.edges[id]
+func (m *mockSuburbanGraph) GetEdges(stationID int) []ticketdomain.TicketEdge {
+	return m.edges[stationID]
 }
 
 func (m *mockSuburbanGraph) GetName(id int) string {

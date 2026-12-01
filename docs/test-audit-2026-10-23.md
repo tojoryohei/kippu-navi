@@ -119,7 +119,7 @@
 | ID / 対象 | 処置・根拠 | 削除で失う検知・残す最小保証 |
 | --- | --- | --- |
 | **C01** [calculation-engine/internal/pass/fare/path_matcher_test.go](../calculation-engine/internal/pass/fare/path_matcher_test.go)<br>[calculation-engine/internal/ticket/fare/path_matcher_test.go](../calculation-engine/internal/ticket/fare/path_matcher_test.go)<br>TestPathMatcher_HashCollision | **各通常テーブルへ統合**。衝突を強制せず、通常の順序違い・逆順・部分一致を再検証。順序違いの1行を移す。 | 実際に衝突させるpass/path_matcher_internal_test.goのFalsePositiveは別の不具合を検知するので残す。 |
-| **C02** [calculation-engine/internal/pass/infra/graphio/passgraphio_test.go](../calculation-engine/internal/pass/infra/graphio/passgraphio_test.go)<br>GobLoaderのEmptyReader / InvalidData | **1ケースへ統合**。どちらもgob.Decode失敗の伝播。 | 空入力だけを特別処理する将来変更は見逃す。現行に固有処理はなく、破損入力1件で伝播を保証。 |
+| **C02** [calculation-engine/internal/pass/infra/graphio/gob_test.go](../calculation-engine/internal/pass/infra/graphio/gob_test.go)<br>GobLoaderのEmptyReader / InvalidData | **1ケースへ統合**。どちらもgob.Decode失敗の伝播。 | 空入力だけを特別処理する将来変更は見逃す。現行に固有処理はなく、破損入力1件で伝播を保証。 |
 | **C03** [calculation-engine/internal/pass/fare/calculator_test.go](../calculation-engine/internal/pass/fare/calculator_test.go)<br>TestInitRegistryの各社Get確認 | **運賃計算へ集約**。各社の正常登録はcalculator・統合テストが利用。 | 未対応会社の扱いは1件残す。各社の金額テストは削らない。 |
 | **C04** [calculation-engine/internal/pass/domain/addon_test.go](../calculation-engine/internal/pass/domain/addon_test.go)<br>ResolveIDsの単一区間・複数区間 | **複数区間へ統合**。単一区間で確認する逆方向を複数区間側へ移せる。 | 逆方向の適用漏れを失わないよう移植。再初期化・未知駅など別分岐は残す。 |
 | **C05** [calculation-engine/internal/ticket/infra/graphio/special_zone_loader_test.go](../calculation-engine/internal/ticket/infra/graphio/special_zone_loader_test.go)<br>TestSpecialZoneRegistryのStationToZones手作り部分 | **実loaderのケースへ置換**。逆引きmapをテストで構築して取得する。loaderが逆引きを作らなくても通る。 | 実loaderで既知駅・未知駅を1組確認してから削除。特定都区市内の認識失敗を検知できるようにする。 |
@@ -242,7 +242,7 @@
 | [calculation-engine/internal/pass/graph/ic_pass_graph_test.go](../calculation-engine/internal/pass/graph/ic_pass_graph_test.go) | D13 |
 | [calculation-engine/internal/pass/handler/split_test.go](../calculation-engine/internal/pass/handler/split_test.go) | 維持：固有の計算・入力・配信・保護境界の検証 |
 | [calculation-engine/internal/pass/infra/fareio/json_loader_test.go](../calculation-engine/internal/pass/infra/fareio/json_loader_test.go) | 維持：固有の計算・入力・配信・保護境界の検証 |
-| [calculation-engine/internal/pass/infra/graphio/passgraphio_test.go](../calculation-engine/internal/pass/infra/graphio/passgraphio_test.go) | C02 |
+| [calculation-engine/internal/pass/infra/graphio/gob_test.go](../calculation-engine/internal/pass/infra/graphio/gob_test.go) | C02 |
 | [calculation-engine/internal/pass/usecase/calculate_amount_test.go](../calculation-engine/internal/pass/usecase/calculate_amount_test.go) | D08 |
 | [calculation-engine/internal/pass/usecase/find_optimal_split_test.go](../calculation-engine/internal/pass/usecase/find_optimal_split_test.go) | 維持：固有の計算・入力・配信・保護境界の検証 |
 | [calculation-engine/internal/pass/usecase/route_pass_test.go](../calculation-engine/internal/pass/usecase/route_pass_test.go) | 維持：固有の計算・入力・配信・保護境界の検証 |

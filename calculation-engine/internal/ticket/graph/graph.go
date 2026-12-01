@@ -22,7 +22,7 @@ type StationProvider interface {
 	GetID(name string) (int, bool)
 	GetName(id int) string
 	NumStations() int
-	GetGroupID(id int) int
+	GetGroupID(stationID int) int
 }
 
 // TopologyProvider は駅間の接続情報を取得するためのインターフェースです。
@@ -121,11 +121,11 @@ func (g *RailwayGraph) NumStations() int {
 }
 
 // GetGroupID は指定されたIDの駅が属する連結成分のグループIDを返します。
-func (g *RailwayGraph) GetGroupID(id int) int {
-	if id < 0 || id >= len(g.GroupIDs) {
+func (g *RailwayGraph) GetGroupID(stationID int) int {
+	if stationID < 0 || stationID >= len(g.GroupIDs) {
 		return -1
 	}
-	return g.GroupIDs[id]
+	return g.GroupIDs[stationID]
 }
 
 // GetEdges は指定された駅IDから伸びる全てのエッジを返します。

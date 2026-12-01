@@ -155,10 +155,14 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     return url.origin === origin ? route.continue() : route.abort();
   });
   try {
-    await context.addInitScript(() =>
-      Object.defineProperty(navigator, "standalone", { value: true }),
-    );
+    // 各タブの自動更新と競合しないよう、通常ブラウザで登録と各版の更新を明示的に開始する。
     await page.goto(`${origin}/about`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      });
+    });
     await expect
       .poll(
         () =>
