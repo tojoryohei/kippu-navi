@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.2...kippu-navi-v6.1.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* ステージング公開時のカスタムドメイン再設定を省く ([#1236](https://github.com/tojoryohei/kippu-navi/issues/1236)) ([cd882a4](https://github.com/tojoryohei/kippu-navi/commit/cd882a4f114b39240b29af8ef34085493faf9ac0))
+
 ## [6.1.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.1...kippu-navi-v6.1.2) (2026-12-01)
 
 
