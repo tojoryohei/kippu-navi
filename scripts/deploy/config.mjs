@@ -18,6 +18,5 @@ const config = {
   vars: selected.vars,
   secrets: source.secrets,
   observability: source.observability,
-  ...(selected.routes ? { routes: selected.routes } : {}),
 };
 writeFileSync(resolve(process.env.RUNNER_TEMP, 'publish-wrangler.json'), JSON.stringify(config, null, 2));

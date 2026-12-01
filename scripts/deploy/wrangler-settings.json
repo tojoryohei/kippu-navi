@@ -47,13 +47,7 @@
       "vars": {
         "DEPLOY_ENVIRONMENT": "staging",
         "API_ORIGIN": "https://calculation-engine-staging-198310540092.asia-northeast1.run.app"
-      },
-      "routes": [
-        {
-          "pattern": "staging.kippu-navi.com",
-          "custom_domain": true
-        }
-      ]
+      }
     },
     "production": {
       "name": "production",
