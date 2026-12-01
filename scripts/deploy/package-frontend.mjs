@@ -16,13 +16,14 @@ const environment = process.env.DEPLOY_ENVIRONMENT;
 execFileSync(join(tools, 'wrangler'), ['deploy', '--dry-run', '--env', environment, '--outdir', join(temp, 'worker-build')], { cwd: target, stdio: 'inherit' });
 cpSync(join(temp, 'worker-build/frontend.js'), join(bundle, 'worker/main.mjs'));
 cpSync(join(target, 'dist'), join(bundle, 'static'), { recursive: true, filter: path => basename(path) !== '.DS_Store' });
-const maps = join(temp, 'sentry-bundle/sourcemaps');
-for (const name of readdirSync(maps)) {
-  if (!name.endsWith('.js')) continue;
-  if (!readFileSync(join(maps, name)).equals(readFileSync(join(bundle, 'static/_astro', name)))) throw new Error('送信用と公開用のJSが一致しません');
-}
 const env = { ...process.env, RELEASE: release };
-for (const kind of ['frontend', 'sentry']) {
-  await prepare(kind, join(temp, `${kind}-bundle`), env);
+await prepare('frontend', bundle, env);
+if (environment === 'production') {
+  const maps = join(temp, 'sentry-bundle/sourcemaps');
+  for (const name of readdirSync(maps)) {
+    if (!name.endsWith('.js')) continue;
+    if (!readFileSync(join(maps, name)).equals(readFileSync(join(bundle, 'static/_astro', name)))) throw new Error('送信用と公開用のJSが一致しません');
+  }
+  await prepare('sentry', join(temp, 'sentry-bundle'), env);
 }
 appendFileSync(process.env.GITHUB_OUTPUT, `release=${release}\nattempt=${process.env.GITHUB_RUN_ATTEMPT}\n`);
