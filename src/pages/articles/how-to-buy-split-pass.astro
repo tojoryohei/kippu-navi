@@ -1,48 +1,48 @@
 ---
 import ArticleLayout from "@/layouts/article-layout.astro";
 import { Image } from "astro:assets";
-import section1 from "@/app/articles/how-to-buy-split-pass/section1.png";
-import section2 from "@/app/articles/how-to-buy-split-pass/section2.png";
-import ss1 from "@/app/articles/how-to-buy-split-pass/ss1.jpeg";
-import ss2 from "@/app/articles/how-to-buy-split-pass/ss2.jpeg";
-import ss3 from "@/app/articles/how-to-buy-split-pass/ss3.jpeg";
-import ss4 from "@/app/articles/how-to-buy-split-pass/ss4.jpeg";
-import ss5 from "@/app/articles/how-to-buy-split-pass/ss5.jpeg";
+import enterFirstSegment from "@/app/articles/how-to-buy-split-pass/enter-first-segment.png";
+import enterSecondSegmentAndSplitRequest from "@/app/articles/how-to-buy-split-pass/enter-second-segment-and-split-request.png";
+import openPassMenu from "@/app/articles/how-to-buy-split-pass/open-pass-menu.jpeg";
+import checkReservedPass from "@/app/articles/how-to-buy-split-pass/check-reserved-pass.jpeg";
+import reviewPassRoute from "@/app/articles/how-to-buy-split-pass/review-pass-route.jpeg";
+import selectValidityPeriod from "@/app/articles/how-to-buy-split-pass/select-validity-period.jpeg";
+import confirmPayment from "@/app/articles/how-to-buy-split-pass/confirm-payment.jpeg";
 const formExamples = [
   {
-    src: section1,
+    src: enterFirstSegment,
     caption: "第1区間：東京―南浦和を入力",
     alt: "モバイルSuicaの専用申請フォームの1区間目の入力欄。",
   },
   {
-    src: section2,
+    src: enterSecondSegmentAndSplitRequest,
     caption: "第2区間：南浦和―小山と分割の要望を入力",
     alt: "モバイルSuicaの専用申請フォームの2区間目の入力欄。",
   },
 ];
 const purchaseSteps = [
   {
-    src: ss1,
+    src: openPassMenu,
     caption: "1. アプリの定期券メニューを開く",
     alt: "モバイルSuicaアプリで定期券メニューを選択する画面。",
   },
   {
-    src: ss2,
+    src: checkReservedPass,
     caption: "2. 予約定期券の表示を確認する",
     alt: "モバイルSuicaアプリに「予約定期券あり」と表示された画面。",
   },
   {
-    src: ss3,
+    src: reviewPassRoute,
     caption: "3. 購入する区間・経路を確認する",
     alt: "モバイルSuicaアプリで定期券の購入区間と経路を確認する画面。",
   },
   {
-    src: ss4,
+    src: selectValidityPeriod,
     caption: "4. 使用開始日と有効期間を選ぶ",
     alt: "モバイルSuicaアプリで定期券の使用開始日と有効期間を選択する画面。",
   },
   {
-    src: ss5,
+    src: confirmPayment,
     caption: "5. 購入内容を確認して決済する",
     alt: "モバイルSuicaアプリで定期券の購入内容と支払い方法を確認する画面。",
   },
