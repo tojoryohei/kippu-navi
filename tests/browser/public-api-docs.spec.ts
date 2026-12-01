@@ -198,7 +198,7 @@ test("ビルドした各ページのMarkdownをWorkerが内容交渉で配信す
     ["/", "# きっぷナビへようこそ"],
     [
       "/articles/split-ticket-case-study",
-      "# 分割乗車券で安くなる場合・ならない場合を実際に計算する",
+      "# 分割きっぷで安くなる区間、安くならない区間",
     ],
     ["/split/auto/ticket", "分割"],
     ["/developers/api", "# きっぷナビ 公開APIの使い方"],
