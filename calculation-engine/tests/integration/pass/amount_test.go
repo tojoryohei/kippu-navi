@@ -158,7 +158,7 @@ func TestAmountCalculation_Integration(t *testing.T) {
 			path:   getIDs("博多南", "博多", "竹下", "笹原", "南福岡"),
 			months: 6,
 			want: usecase.CalculationResult{
-				// 15.2 -> 16km 運賃 6か月(47520 + (45650 - 28520)) + 特急料金 6か月 (25270)
+				// 15.2 -> 16km 運賃 6箇月(47520 + (45650 - 28520)) + 特急料金 6箇月 (25270)
 				Fare:           64650,
 				BarrierFreeFee: 0,
 				Charge:         25270,
