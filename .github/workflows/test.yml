@@ -42,8 +42,8 @@ jobs:
       - name: Check frontend formatting
         run: npm run format:check
 
-      - name: Test Cloudflare Worker
-        run: npm run test:worker
+      - name: Run frontend Node tests
+        run: npm run test:frontend
 
   knip:
     name: Run Knip

@@ -95,7 +95,7 @@ Go側のパスは `calculation-engine/tests/integration/` を基準とする。
   Goは `go test ./tests/integration/ticket -run '^$' -bench '^BenchmarkSplitConventionalLongRoute$' -benchtime=1x`
   （calculation-engineで実行）。通常CIでは長距離固有のメモリ・性能回帰を検知しない。
 - 古いエンジンURLの403/404は両方維持する。ブラウザWorkerの復旧処理と
-  `tests/worker/frontend.test.mjs` のサーバー側fetchEngineAssetは別の境界。
+  `tests/frontend/frontend.test.mjs` のサーバー側fetchEngineAssetは別の境界。
 - 全7ルートの初期SSRはHTTPで確認し、代表3フォームのhydration・URL復元・高さ・操作解除はブラウザで確認する。
 - 会社線拒否は2形状、API fallbackは各券種とstatusの分岐を分担する。
   実WASMの進捗受信は既存の計算ケースへ統合し、割合・エラー・再計算UIは制御Workerで確認する。
