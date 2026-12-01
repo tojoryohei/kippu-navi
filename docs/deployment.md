@@ -2,9 +2,11 @@
 
 ## デプロイ構成
 
-本番は`deploy-production.yml`、ステージングは`deploy-staging.yml`を、どちらもActionsからmainを選んで手動実行します。pushやPRのマージではデプロイしません。両方とも`deploy-release.yml`の環境別排他制御を通り、既存のフロントエンド・APIワークフローを再利用します。子ワークフローの直接起動はできません。
+本番は `deploy-production.yml`、ステージングは `deploy-staging.yml` を使います。どちらも GitHub Actions で main を選んで手動で実行します。push や PR のマージでデプロイが始まることはありません。
 
-[デプロイ後検証・初期設定・受入・復旧手順](deployment-verification.md)を参照してください。通常公開は開始時のmain先頭を固定し、両サービス更新時はフロントエンド→API→Cloud Run直接検証の順に実行します。初回受入と本番有効化は完了しており、導入時だけの本番ゲートは撤去します。公開サイトへのHTTP・ブラウザー検証はデプロイ処理に含めず、フロントエンドのみの更新では公開後の動作確認を行いません。
+両方のワークフローが `deploy-release.yml` を呼び出します。同じ環境へのデプロイが重ならないようにしたうえで、更新対象に応じてフロントエンドや API の子ワークフローを実行します。子ワークフローは直接起動できません。
+
+[デプロイ後検証・初期設定・受入・復旧手順](deployment-verification.md)を参照してください。通常公開では本番は main、ステージングは指定ブランチの先頭 SHA を固定し、両サービス更新時はフロントエンド→API→Cloud Run直接検証の順に実行します。初回受入と本番有効化は完了しており、導入時だけの本番ゲートは撤去します。公開サイトへのHTTP・ブラウザー検証はデプロイ処理に含めず、フロントエンドのみの更新では公開後の動作確認を行いません。
 
 ## 手動デプロイ
 
@@ -17,6 +19,14 @@
 本番の復旧は`mode=restore`に切り替え、過去の検証済み完全SHAを`target_sha`、理由を`reason`に指定します。復旧時は`components`の選択にかかわらず両サービスを更新します。通常公開では復旧用のSHAと理由は空欄にしてください。
 
 release-pleaseによるバージョン更新・CHANGELOG・GitHub Releaseの作成は引き続き自動処理します。GitHub Releaseの作成だけでは本番に反映されません。本番公開までにmainへ追加でマージした変更も公開対象になるため、実行時の対象SHAを確認してください。
+
+## ステージングの検索エンジン設定
+
+公開 API の案内は本番向けです。ステージングでは、静的ファイルと Worker が返す API 応答に `X-Robots-Tag: noindex, nofollow` を付けます。Googlebot がこのヘッダーを読めるよう、robots.txt では Googlebot にクロールを許可し、ほかのクローラーには全パスのクロールを拒否するよう指定します。
+
+ステージングの llms.txt は本番を参照するよう案内します。API の場所を知らせる HTTP Link ヘッダー、workers.dev の URL、プレビュー URL は無効にしています。これらの設定は本番には適用しません。
+
+クローラーへの指示だけでは、URL の発見やアクセスを防げません。Google の検索結果にすでに載った URL は、次のクロールまで残る場合があります。削除を急ぐときは Search Console の削除ツールを使ってください。
 
 ## セキュリティヘッダー
 
@@ -95,7 +105,7 @@ jq -r '.private_key' "$KEY_FILE" | npx wrangler secret put GCP_SERVICE_ACCOUNT_P
 
 ## APIキャッシュのパージ
 
-運賃・路線データまたは分割経路探索ロジックを更新した場合は、Cloudflare DashboardからAPIキャッシュを手動でパージします。WorkerのサブリクエストキャッシュはCloud Run側URLをキーにするため、Custom Purgeでは対象環境の`calculation-engine...run.app/api/` prefixを指定します。キャッシュと無関係なAPI変更ではパージ不要です。
+本番で運賃・路線データまたは分割経路探索ロジックを更新した場合は、Cloudflare DashboardからAPIキャッシュを手動でパージします。WorkerのサブリクエストキャッシュはCloud Run側URLをキーにするため、Custom Purgeでは本番の`calculation-engine...run.app/api/` prefixを指定します。キャッシュと無関係なAPI変更ではパージ不要です。
 
 ## エージェント向けMarkdown配信
 
