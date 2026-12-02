@@ -141,12 +141,9 @@ function initialize() {
         // The Firefox reader global is not referenced by the application.
         const isInjectedFirefoxReader =
           frames.length === 1 &&
-          /\/(?:split\/(?:auto\/)?ticket|logic)$/.test(
-            frames[0].filename || "",
-          ) &&
-          /^(?:Can't find variable: __firefox__|undefined is not an object \(evaluating 'window\.__firefox__\.reader'\))$/.test(
-            exception?.value || "",
-          );
+          (exception?.value === "Can't find variable: __firefox__" ||
+            exception?.value ===
+              "undefined is not an object (evaluating 'window.__firefox__.reader')");
         if (isInjectedFirefoxReader) return null;
         // SymBrowser injects a global anchor modifier that is absent from the application.
         const isInjectedSymBrowser =
