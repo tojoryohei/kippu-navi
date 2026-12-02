@@ -1,6 +1,8 @@
 import { test, expect } from "../support/fixtures";
 import { blockExternalServices } from "../support/browser-helpers";
 
+test.use({ trace: "on" });
+
 test.beforeEach(async ({ page }) => {
   await blockExternalServices(page);
 });
@@ -21,8 +23,6 @@ test("小児と割引の選択・無効化・URL復元を実WASMで確認する"
   // 東京→品川（東海道在来線）6.8km。fare/east.goの7〜10km=210円、
   // fare/east_test.goの幹線10kmケースと同じ運賃帯。新幹線の特定運賃170円とは別。
   await expect(amount).toHaveText("¥210");
-  const adult = Number((await amount.textContent())!.replace(/[^\d]/g, ""));
-  expect(adult).toBeGreaterThan(0);
   await page.getByLabel("割引", { exact: true }).press("Enter");
   await page.getByRole("option", { name: "学割", exact: true }).click();
   await expect(result).toHaveCount(0);
@@ -39,9 +39,7 @@ test("小児と割引の選択・無効化・URL復元を実WASMで確認する"
     .getByRole("button", { name: "運賃計算をする", exact: true })
     .click();
   await expect(result).toBeVisible();
-  await expect(amount).toHaveText(
-    `¥${(Math.floor(adult / 20) * 10).toLocaleString()}`,
-  );
+  await expect(amount).toHaveText("¥100");
   await page.getByLabel("割引", { exact: true }).press("Enter");
   await page.getByRole("option", { name: "東優4割", exact: true }).click();
   await expect(result).toHaveCount(0);
@@ -49,8 +47,7 @@ test("小児と割引の選択・無効化・URL復元を実WASMで確認する"
     .getByRole("button", { name: "運賃計算をする", exact: true })
     .click();
   await expect(result).toBeVisible();
-  const expected = Math.floor((Math.floor(adult / 20) * 10 * 0.6) / 10) * 10;
-  await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
+  await expect(amount).toHaveText("¥60");
   await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
   const url = new URL(page.url());
   expect(url.searchParams.get("passengerType")).toBe("child");
@@ -65,7 +62,7 @@ test("小児と割引の選択・無効化・URL復元を実WASMで確認する"
   ).toBeChecked();
   await expect(page.getByLabel("割引", { exact: true })).toHaveValue("東優4割");
   await expect(result).toBeVisible();
-  await expect(amount).toHaveText(`¥${expected.toLocaleString()}`);
+  await expect(amount).toHaveText("¥60");
   await expect(page.getByText("[東優4割53]", { exact: true })).toBeVisible();
 });
 
@@ -264,40 +261,18 @@ test("単駅指定は発着別に計算・URL復元でき、解除時にパラ�
 test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消してURLから復元する", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const OriginalWorker = window.Worker;
-    const replies: unknown[] = [];
-    Object.assign(window, { pricingReplies: replies });
-    window.Worker = class extends OriginalWorker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        this.addEventListener("message", (event) => {
-          if (event.data.type === "success_route_split_ticket")
-            replies.push(event.data.result.data);
-        });
-      }
-    };
-  });
   await page.goto(
     `/split/route/ticket?${new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" })}`,
   );
   const result = page.getByRole("heading", { name: "計算結果", exact: true });
   await expect(result).toBeVisible();
-  const latest = () =>
-    page.evaluate(() =>
-      (
-        window as unknown as {
-          pricingReplies: {
-            normal: { fare: number; discountApplied: boolean };
-            results: {
-              totalFare: number;
-              segments: { fare: { discountApplied: boolean } }[];
-            }[];
-          }[];
-        }
-      ).pricingReplies.at(-1)!,
-    );
-  const adult = (await latest()).normal.fare;
+  const before = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "分割前の乗車券", exact: true }),
+  });
+  const best = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "最安分割運賃", exact: true }),
+  });
+  await expect(before.getByText("¥210", { exact: true })).toBeVisible();
   await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(0);
   await page.getByText("詳細オプション", { exact: true }).click();
   await page.getByRole("radio", { name: "小児", exact: true }).check();
@@ -309,17 +284,10 @@ test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消�
   await page.getByRole("option", { name: "東優4割", exact: true }).click();
   await page.getByRole("button", { name: "乗車券を計算", exact: true }).click();
   await expect(result).toBeVisible();
-  const expected = Math.floor((Math.floor(adult / 20) * 10 * 60) / 1000) * 10;
-  const discounted = await latest();
-  expect(discounted.normal.fare).toBe(expected);
-  expect(discounted.normal.discountApplied).toBe(true);
-  await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(
-    1 +
-      discounted.results[0].segments.filter(
-        (segment) => segment.fare.discountApplied,
-      ).length,
-  );
-  expect(discounted.results[0].totalFare).toBeLessThanOrEqual(expected);
+  await expect(before.getByText("¥60", { exact: true })).toBeVisible();
+  await expect(best.getByText("¥60", { exact: true })).toBeVisible();
+  await expect(before.getByText("[東優4割53]", { exact: true })).toBeVisible();
+  await expect(page.getByText("[東優4割53]", { exact: true })).toHaveCount(2);
   expect(new URL(page.url()).searchParams.get("passengerType")).toBe("child");
   expect(new URL(page.url()).searchParams.get("discountId")).toBe("east40");
   await page.reload();
@@ -329,5 +297,6 @@ test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消�
     page.getByRole("radio", { name: "小児", exact: true }),
   ).toBeChecked();
   await expect(page.getByLabel("割引", { exact: true })).toHaveValue("東優4割");
-  expect((await latest()).normal.fare).toBe(expected);
+  await expect(before.getByText("¥60", { exact: true })).toBeVisible();
+  await expect(best.getByText("¥60", { exact: true })).toBeVisible();
 });
