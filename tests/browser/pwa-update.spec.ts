@@ -222,7 +222,11 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
     broken = false;
     publish = true;
     await page.evaluate(async () => {
-      await (await navigator.serviceWorker.getRegistration())!.update();
+      // 失敗版と同じスコープで、正常版の更新ジョブを明示的に開始する。
+      await navigator.serviceWorker.register("/sw.js?release=new", {
+        scope: "/",
+        updateViaCache: "none",
+      });
     });
     await expect(page.locator("[data-pwa-storage]")).toHaveText(
       /保存中（[1-9]\d?%）/,
