@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.3...kippu-navi-v6.1.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* Firefox Reader由来の例外を全ページで除外する ([#1243](https://github.com/tojoryohei/kippu-navi/issues/1243)) ([5ccc68e](https://github.com/tojoryohei/kippu-navi/commit/5ccc68e116d588f71ff4484f004e8c45814764c5))
+
 ## [6.1.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.2...kippu-navi-v6.1.3) (2026-12-01)
 
 
