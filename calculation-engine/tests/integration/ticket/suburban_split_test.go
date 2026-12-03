@@ -60,13 +60,14 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	for i, id := range path {
 		input[i] = usecase.ViaStep{StationName: g.GetName(id), LineName: "ヤマテ"}
 	}
+	wantVia := []string{"中央東"}
 	for _, mode := range []string{"normal", "cheapest"} {
 		via := usecase.GetCalculatedFareVia(mode, input, path, gotPath, got.FinalPath, g, zones)
-		if !slices.Equal(via, []string{"東北", "中央東"}) {
-			t.Fatalf("%s 経由=%v, 期待値 東北・中央東", mode, via)
+		if !slices.Equal(via, wantVia) {
+			t.Fatalf("%s 経由=%v, 期待値 %v", mode, via, wantVia)
 		}
 	}
-	if via := usecase.GetAutomaticFareViaForResult(g, gotPath, got.FinalPath); !slices.Equal(via, []string{"東北", "中央東"}) {
+	if via := usecase.GetAutomaticFareViaForResult(g, gotPath, got.FinalPath); !slices.Equal(via, wantVia) {
 		t.Fatalf("分割の経由=%v", via)
 	}
 

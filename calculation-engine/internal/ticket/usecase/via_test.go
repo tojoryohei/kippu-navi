@@ -598,6 +598,10 @@ func TestGetSplitViaUsesPhysicalEdge(t *testing.T) {
 		stations []string
 		want     []string
 	}{
+		{[]string{"鹿児島", "鹿児島中央"}, []string{"日豊"}},
+		{[]string{"鹿児島中央", "鹿児島"}, []string{"日豊"}},
+		{[]string{"広木", "鹿児島中央", "鹿児島"}, []string{"鹿児島線"}},
+		{[]string{"鹿児島", "鹿児島中央", "広木"}, []string{"鹿児島線"}},
 		{[]string{"天満", "桜ノ宮", "京橋", "大阪城公園"}, []string{"大阪環状", "京橋"}},
 		{[]string{"野田", "西九条", "弁天町"}, []string{"大阪環状", "西九条"}},
 	} {
