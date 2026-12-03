@@ -7,12 +7,7 @@ interface Props {
 }
 const { slug, sources } = Astro.props;
 const article = articles.find((a) => a.slug === slug)!;
-const updated = "2026-10-19";
-const published = ["split-ticket-case-study", "calculation-scope"].includes(
-  slug,
-)
-  ? updated
-  : "2026-07-17";
+const { published, updated } = article;
 const path = `/articles/${slug}`;
 const metadata = {
   title: article.title,
@@ -53,8 +48,8 @@ const jsonLd = {
           著者：<a href="/about">きっぷナビ運営者</a>
         </p>
         <p class="mt-2 text-sm text-slate-600">
-          公開日：<time datetime={published}>{published}</time> /
-          更新・内容確認日：<time datetime={updated}>{updated}</time>
+          公開日：<time datetime={published}>{published}</time> / 記事更新日：
+          <time datetime={updated}>{updated}</time>
         </p>
         <p class="mt-4 text-slate-600">{article.description}</p>
       </header>
@@ -63,9 +58,6 @@ const jsonLd = {
       </div>
       <section class="mt-10" aria-label="参照資料">
         <h2 class="section-heading">参照した一次資料</h2>
-        <p class="mt-2 text-sm text-slate-600">
-          上記確認日時点の案内を参照しています。発売条件・運賃は乗車日と利用区間に応じて公式案内でも確認してください。
-        </p>
         <ul class="mt-3 space-y-3">
           {sources.map((source) => (
             <li>
@@ -80,7 +72,7 @@ const jsonLd = {
         <h2 class="section-heading">あわせて読む</h2>
         <ul class="mt-3 grid gap-3 sm:grid-cols-2">
           {articles
-            .filter((a) => a.slug !== slug)
+            .filter((a) => article.related.includes(a.slug))
             .map((a) => (
               <li>
                 <a href={`/articles/${a.slug}`}>{a.title}</a>
