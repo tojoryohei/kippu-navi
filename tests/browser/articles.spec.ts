@@ -40,6 +40,9 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
           links: [...doc.querySelectorAll('article a[href^="/"]')].map((n) =>
             n.getAttribute("href")!,
           ),
+          relatedLinks: [
+            ...doc.querySelectorAll('nav[aria-label="関連記事"] a'),
+          ].map((n) => n.getAttribute("href")),
           hasAuthor: !!doc.querySelector('article header a[href="/about"]'),
         };
       },
@@ -51,6 +54,10 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
       info.jsonLd.datePublished,
       info.jsonLd.dateModified,
     ]);
+    expect(info.dates).toEqual([article.published, article.updated]);
+    expect(info.relatedLinks.sort()).toEqual(
+      article.related.map((slug) => `/articles/${slug}`).sort(),
+    );
     expect(info.hasAuthor).toBe(true);
     info.links.forEach((link) => links.add(link));
   }
@@ -75,6 +82,15 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
   await expect(
     page.locator('a[href="/articles/calculation-scope"]').first(),
   ).toBeVisible();
+  await page.goto("/articles/popular-routes");
+  const alternative = page
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "検索結果2：7枚" }) });
+  await expect(
+    alternative.getByRole("table", { includeHidden: true }),
+  ).toBeHidden();
+  await alternative.locator(":scope > summary").click();
+  await expect(alternative.getByRole("table")).toBeVisible();
   await context.close();
 });
 
@@ -90,7 +106,7 @@ test("計算例のリンクから乗車駅・降車駅を復元する", async ({
 });
 
 for (const width of [375, 1280]) {
-  test(`${width}pxの記事導線と関連記事の全件表示`, async ({ page }) => {
+  test(`${width}pxの記事導線と計算例の表示`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/articles");
     if (width === 375)
