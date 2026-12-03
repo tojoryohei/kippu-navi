@@ -57,3 +57,18 @@ for (const mode of ['normal', 'cheapest', 'uncorrect']) {
         });
     }
 }
+
+test('青い森鉄道とJRの学割適用先を分割券ごとに返す', () => {
+    const fullPath = [
+        ['目時', '青い森鉄道'], ['八戸', '青い森鉄道'], ['野辺地', '青い森鉄道'],
+        ['青森', 'オウウ'], ['新青森', 'キタシ'], ['奥津軽いまべつ', 'キタシ'], ['木古内', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    const request = { fullPath, calculationMode: 'normal', discountId: 'student',
+        maxSplits: 1, noSplitStations: ['八戸', '野辺地', '新青森', '奥津軽いまべつ'] };
+    const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(request)));
+    assert.equal(result.error, undefined);
+    assert.equal(result.data.normal.appliedDiscount, 'studentBoth');
+    const plan = result.data.results.find(plan => plan.segments.length === 2);
+    assert.deepEqual(plan.segments.map(segment => segment.fare.appliedDiscount), ['studentPrivate', 'student']);
+    assert.equal(plan.segments[0].fare.fare, 2960);
+});

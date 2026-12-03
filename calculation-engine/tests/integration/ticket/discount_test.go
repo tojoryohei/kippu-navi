@@ -30,6 +30,8 @@ func TestPricedRealRoutes(t *testing.T) {
 		want                int
 		applied             bool
 	}{
+		{"青い森の100km以内は学割対象外", []string{"青森", "野辺地", "八戸"}, "adult", "student", 2700, false},
+		{"近鉄の学割は10円単位に切上げ", []string{"鶴橋", "伊勢中川", "松阪"}, "adult", "student", 1510, true},
 		{"愛知環状線の小児切上げ", []string{"岡崎", "高蔵寺"}, "child", "none", 500, false},
 		{"連絡特定運賃の小児", []string{"津幡", "倶利伽羅", "高岡"}, "child", "none", 320, false},
 		{"通常連絡運賃の小児", []string{"金沢", "津幡", "倶利伽羅", "高岡"}, "child", "none", 430, false},
@@ -144,6 +146,8 @@ func TestShinkansenDiscountCompanies(t *testing.T) {
 				}
 				unchanged := got.RouteTicketFare
 				unchanged.Fare = base.Fare
+				unchanged.DiscountApplied = base.DiscountApplied
+				unchanged.AppliedDiscount = base.AppliedDiscount
 				if !reflect.DeepEqual(unchanged, base) {
 					t.Fatalf("券面が変化: %+v / %+v", unchanged, base)
 				}

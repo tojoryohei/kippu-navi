@@ -97,14 +97,22 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 	for _, amount := range base.PrivateFareAmounts {
 		if o.PassengerType == "child" {
 			private += amount.Child
+		} else if o.DiscountID == "student" && amount.Student > 0 {
+			private += amount.Student
+			res.AppliedDiscount = "studentPrivate"
 		} else {
 			private += amount.Adult
 		}
 	}
 	if d := o.discount(); d != nil && d.allows(base.JRCompanies) && (d.MinEigyoKilo == 0 || o.discountEligibilityKilo(base) > d.MinEigyoKilo) {
+		if d.ID == "student" && res.AppliedDiscount == "studentPrivate" {
+			res.AppliedDiscount = "studentBoth"
+		} else {
+			res.AppliedDiscount = d.ID
+		}
 		jr = jr * (100 - d.Percent) / 1000 * 10
-		res.DiscountApplied = true
 	}
+	res.DiscountApplied = res.AppliedDiscount != ""
 	res.Fare = jr + private
 	// 料金は上記で合算・端数整理済み。TotalAmountで二重加算しない。
 	res.BarrierFreeFee = 0

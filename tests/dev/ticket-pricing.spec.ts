@@ -300,3 +300,15 @@ test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消�
   await expect(before.getByText("¥60", { exact: true })).toBeVisible();
   await expect(best.getByText("¥60", { exact: true })).toBeVisible();
 });
+
+test("青い森鉄道の学割は適用先に応じた券面表示になる", async ({ page }) => {
+  for (const [route, label] of [
+    ["目時[青い森鉄道]青森", "[社学割]"],
+    ["目時[青い森鉄道]青森[奥羽]秋田", "[鉄社学割]"],
+  ]) {
+    await page.goto(
+      `/fare/ticket?${new URLSearchParams({ route, mode: "normal", discountId: "student" })}`,
+    );
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+  }
+});

@@ -61,6 +61,15 @@ export const ticketDiscounts = [
 ] as const;
 export type DiscountId = (typeof ticketDiscounts)[number]["id"];
 
+export type AppliedDiscount =
+  Exclude<DiscountId, "none"> | "studentPrivate" | "studentBoth";
+
+export function ticketDiscountLabel(discount?: AppliedDiscount) {
+  if (discount === "studentPrivate") return "[社学割]";
+  if (discount === "studentBoth") return "[鉄社学割]";
+  return ticketDiscounts.find((item) => item.id === discount)?.resultLabel;
+}
+
 export function normalizeTicketPricing(
   passenger: string | null,
   discount: string | null,
