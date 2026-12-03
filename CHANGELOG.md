@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.4...kippu-navi-v6.1.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* 乗車券の共用区間の経由印字を整理 ([#1250](https://github.com/tojoryohei/kippu-navi/issues/1250)) ([552133b](https://github.com/tojoryohei/kippu-navi/commit/552133b4f8afc1783b5184365b8e76a8d4a21e9a))
+
 ## [6.1.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.3...kippu-navi-v6.1.4) (2026-12-02)
 
 
