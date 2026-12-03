@@ -1141,6 +1141,15 @@ func physicalViaSteps(g graph.StationProvider, path []int) []ViaStep {
 			steps[i].LineName = viaData.physicalLineByPair[stationPair(steps[i].StationName, g.GetName(path[i+1]))]
 		}
 	}
+	for i := 0; i+2 < len(steps); i++ {
+		// 分割の物理経路では、鹿児島中央の接続規則を適用する。
+		if steps[i+1].StationName == "鹿児島中央" {
+			stations := [3]string{steps[i].StationName, steps[i+1].StationName, steps[i+2].StationName}
+			if edge := omittedConnectingViaEdge(stations); edge >= 0 {
+				steps[i+edge].LineName = ""
+			}
+		}
+	}
 	return steps
 }
 
@@ -1149,14 +1158,13 @@ func getSplitVia(g graph.StationProvider, path []int, sections viaSections) []st
 	if len(path) < 2 {
 		return printer.render()
 	}
-	loadViaData()
+	steps := physicalViaSteps(g, path)
 	if sections.specialVia == nil {
-		steps := physicalViaSteps(g, path)
 		sections.specialVia = automaticSpecialViaOverrides(steps, steps)
 	}
 	for i := 0; i < len(path)-1; i++ {
-		station := g.GetName(path[i])
-		nextStation := g.GetName(path[i+1])
+		station := steps[i].StationName
+		nextStation := steps[i+1].StationName
 		pair := stationPair(station, nextStation)
 		if codes := sections.replacements[station]; len(codes) > 0 {
 			appendViaReplacement(&printer, codes)
@@ -1165,7 +1173,7 @@ func getSplitVia(g graph.StationProvider, path []int, sections viaSections) []st
 			printer.previousLine = sections.replacementLineByEdge[pair]
 			continue
 		}
-		line := viaData.physicalLineByPair[pair]
+		line := steps[i].LineName
 		printer.addSelectedLine(station, nextStation, line, sections.specialVia[pair])
 	}
 	return printer.render()

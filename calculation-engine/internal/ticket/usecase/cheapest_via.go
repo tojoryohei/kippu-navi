@@ -57,6 +57,12 @@ func cheapestViaSteps(g graph.StationProvider, path []int) []ViaStep {
 			lines[i] = candidates[i][0]
 		}
 	}
+	// 隣の駅間で同じ路線を印字できる共用区間を省略する。
+	for i := 0; i+2 < len(names); i++ {
+		if edge := omittedConnectingViaEdge([3]string(names[i : i+3])); edge >= 0 {
+			lines[i+edge] = ""
+		}
+	}
 	for start := 0; start < len(lines); {
 		if !shinkansenLines[lines[start]] {
 			start++
@@ -118,4 +124,17 @@ func chooseShinkansenVia(candidates [][]string) []string {
 		}
 	}
 	return result
+}
+
+// omittedConnectingViaEdge は3駅の並びから印字を省略する駅間の位置を返す。
+// 省略する駅間がなければ -1 を返す。
+func omittedConnectingViaEdge(stations [3]string) int {
+	switch stations {
+	case [3]string{"東京", "神田", "御茶ノ水"}, [3]string{"鹿児島", "鹿児島中央", "広木"}:
+		return 0
+	case [3]string{"御茶ノ水", "神田", "東京"}, [3]string{"広木", "鹿児島中央", "鹿児島"}:
+		return 1
+	default:
+		return -1
+	}
 }

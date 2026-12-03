@@ -8,6 +8,13 @@ import (
 
 func TestCheapestViaRestoresLines(t *testing.T) {
 	for _, tt := range []struct{ names, codes, printed []string }{
+		{[]string{"東京", "神田", "御茶ノ水"}, []string{"", "チユト"}, []string{"中央東"}},
+		{[]string{"東京", "神田", "秋葉原"}, []string{"トウホ", "トウホ"}, []string{"東北"}},
+		{[]string{"東京", "神田"}, []string{"トウホ"}, []string{"東北"}},
+		{[]string{"鹿児島", "鹿児島中央"}, []string{"ニツホ"}, []string{"日豊"}},
+		{[]string{"仙巌園", "鹿児島", "鹿児島中央"}, []string{"ニツホ", "ニツホ"}, []string{"日豊"}},
+		{[]string{"広木", "鹿児島中央", "鹿児島"}, []string{"カコシ２", ""}, []string{"鹿児島線"}},
+		{[]string{"郡元", "鹿児島中央", "鹿児島"}, []string{"イフス", "ニツホ"}, []string{"指宿枕崎", "日豊"}},
 		{[]string{"上野", "大宮"}, []string{"トホシ"}, []string{"上野", "新幹線", "大宮"}},
 		{[]string{"上野", "大宮", "熊谷", "本庄早稲田", "高崎"}, []string{"シヨシ", "シヨシ", "シヨシ", "シヨシ"}, []string{"上野", "新幹線", "熊谷", "高崎線"}},
 		{[]string{"上野", "大宮", "熊谷", "本庄早稲田", "高崎", "上毛高原"}, []string{"シヨシ", "シヨシ", "シヨシ", "シヨシ", "シヨシ"}, []string{"上野", "新幹線", "熊谷", "高崎線", "高崎", "新幹線", "上毛高原"}},
