@@ -11,7 +11,6 @@ import (
 // PricedRouteTicketFare は年齢・割引適用済みの運賃と距離情報。
 type PricedRouteTicketFare struct {
 	RouteTicketFare
-	DiscountApplied    bool           `json:"discountApplied"`
 	InputDistances     RouteDistances `json:"inputDistances"`
 	CorrectedDistances RouteDistances `json:"correctedDistances"`
 }
@@ -61,7 +60,9 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 		}
 		priced := options.price(base)
 		fare.Fare = priced.TotalAmount()
-		value := &pricedRouteCandidate{PricedRouteTicketFare{RouteTicketFare: fare, DiscountApplied: priced.DiscountApplied, InputDistances: inputSummary.distances(), CorrectedDistances: base.Distances}, priced}
+		fare.AppliedDiscount = priced.AppliedDiscount
+		fare.DiscountApplied = priced.DiscountApplied
+		value := &pricedRouteCandidate{PricedRouteTicketFare{RouteTicketFare: fare, InputDistances: inputSummary.distances(), CorrectedDistances: base.Distances}, priced}
 		cache[key] = value
 		return value, nil
 	}

@@ -1,6 +1,7 @@
 package split
 
 type RouteFare struct {
+	AppliedDiscount     string   `json:"appliedDiscount,omitempty"`
 	DiscountApplied     bool     `json:"discountApplied"`
 	TotalEigyoKilo      int      `json:"totalEigyoKilo"`
 	DepartureStation    string   `json:"departureStation"`

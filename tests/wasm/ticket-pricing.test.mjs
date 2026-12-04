@@ -57,3 +57,38 @@ for (const mode of ['normal', 'cheapest', 'uncorrect']) {
         });
     }
 }
+
+test('青い森鉄道とJRの学割適用先を分割券ごとに返す', () => {
+    const fullPath = [
+        ['目時', '青い森鉄道'], ['八戸', '青い森鉄道'], ['野辺地', '青い森鉄道'],
+        ['青森', 'オウウ'], ['新青森', 'キタシ'], ['奥津軽いまべつ', 'キタシ'], ['木古内', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    const request = { fullPath, calculationMode: 'normal', discountId: 'student',
+        maxSplits: 1, noSplitStations: ['八戸', '野辺地', '新青森', '奥津軽いまべつ'] };
+    const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(request)));
+    assert.equal(result.error, undefined);
+    assert.equal(result.data.normal.appliedDiscount, 'studentBoth');
+    const plan = result.data.results.find(plan => plan.segments.length === 2);
+    assert.deepEqual(plan.segments.map(segment => segment.fare.appliedDiscount), ['studentPrivate', 'student']);
+    assert.equal(plan.segments[0].fare.fare, 2960);
+});
+
+test('越前花堂で分割すると連絡運賃の対象から外れる', () => {
+    const fullPath = [
+        { stationName: '福井', lineName: 'ふくい' },
+        { stationName: '越前花堂', lineName: 'エツホ' },
+        { stationName: '六条', lineName: '' },
+    ];
+    const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+        fullPath, calculationMode: 'normal', maxSplits: 1,
+    })));
+    assert.equal(result.error, undefined);
+    assert.equal(result.data.normal.fare, 180);
+    const coupon = path => calculate([], { fullPath: path, discountId: 'west50' }).data;
+    assert.equal(coupon(fullPath).fare, 180);
+    assert.equal(coupon(fullPath).discountApplied, false);
+    assert.equal(coupon(fullPath.slice(1)).fare, 70);
+    const price = path => calculate([], { fullPath: path }).data.fare;
+    assert.equal(price(fullPath.slice(0, 2)) + price(fullPath.slice(1)), 320);
+    assert.ok(result.data.results.every(plan => plan.totalFare >= 180));
+});

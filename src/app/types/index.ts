@@ -1,3 +1,4 @@
+import type { AppliedDiscount } from "@/app/fare/lib/ticket-pricing";
 export interface Station {
   name: string;
   kana: string;
@@ -52,6 +53,7 @@ export interface TicketFareResult extends FareCalculationSummary {
   inputDistances: CompanyDistance[];
   correctedDistances: CompanyDistance[];
   discountApplied: boolean;
+  appliedDiscount?: AppliedDiscount;
   departureStation: string;
   arrivalStation: string;
   fare: number;
@@ -75,6 +77,7 @@ export interface TicketFareResponse {
 
 export interface SplitFareSummary extends FareCalculationSummary {
   discountApplied?: boolean;
+  appliedDiscount?: AppliedDiscount;
   departureStation: string;
   arrivalStation: string;
   fare: number;

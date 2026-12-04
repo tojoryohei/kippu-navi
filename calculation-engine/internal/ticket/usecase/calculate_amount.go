@@ -44,6 +44,7 @@ type CalculationResult struct {
 	JRFare             int                 `json:"-"`
 	PrivateFareAmounts []PrivateFareAmount `json:"-"`
 	JRCompanies        []domain.CompanyID  `json:"-"`
+	AppliedDiscount    string              `json:"-"`
 	DiscountApplied    bool                `json:"-"`
 	Fare               int
 	BarrierFreeFee     int

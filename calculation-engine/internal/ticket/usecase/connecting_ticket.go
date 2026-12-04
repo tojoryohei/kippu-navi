@@ -45,7 +45,8 @@ func classifyTransport(path []int, g graph.Graph) (transportKind, jrSection) {
 // FinalPath に連絡券の実経路を残し、ゾーンを含むJR運賃計算経路を別に保持する。
 type connectingTicket struct {
 	jrSection
-	jrFarePath []int
+	jrFarePath   []int
+	ordinaryFare transferFare
 }
 
 func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*CalculationResult, error)) (*CalculationResult, error) {
@@ -76,7 +77,11 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 		res.PrivateFareAmounts = append(res.PrivateFareAmounts, private.PrivateFareAmounts...)
 		res.Fare += private.Fare
 	}
-	res.connection = &connectingTicket{section, res.FinalPath}
+	fare := ordinaryTransferFare(path, section, u.graph, res)
+	res.connection = &connectingTicket{jrSection: section, jrFarePath: res.FinalPath, ordinaryFare: fare}
+	if fare.adult > 0 {
+		res.Fare = fare.adult - res.BarrierFreeFee
+	}
 	res.FinalPath = path
 	return res, nil
 }

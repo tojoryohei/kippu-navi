@@ -7,10 +7,11 @@ import (
 	ticketdomain "calculation-engine/internal/ticket/domain"
 )
 
-// PrivateFareAmount は会社ごとの端数処理済みの大人・小児運賃。
+// PrivateFareAmount は会社ごとの端数処理済みの大人・小児運賃と、適用可能な場合の学生割引運賃。
 type PrivateFareAmount struct {
-	Adult int
-	Child int
+	Adult   int
+	Child   int
+	Student int
 }
 
 // 旅客連絡運輸規則第51条: 会社線は原則切上げ。
@@ -26,6 +27,7 @@ func privateFareAmount(company string, adult int) PrivateFareAmount {
 
 type privateFareSection struct {
 	company, start, end string
+	distance            domain.DeciKilo
 }
 
 // calculatePrivateFare は連続する会社線を会社ごとに通算する。
@@ -62,8 +64,9 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 			if len(sections) > 0 && sections[len(sections)-1].company == company {
 				sections[len(sections)-1].end = end
 			} else {
-				sections = append(sections, privateFareSection{company, start, end})
+				sections = append(sections, privateFareSection{company: company, start: start, end: end})
 			}
+			sections[len(sections)-1].distance += edge.EigyoKilo
 			i++
 		}
 		startAmount := len(amounts)
@@ -72,7 +75,11 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 			if !ok {
 				return nil, fmt.Errorf("運賃が未登録です: %s: %s - %s", section.company, section.start, section.end)
 			}
-			amounts = append(amounts, privateFareAmount(section.company, f))
+			amount := privateFareAmount(section.company, f)
+			if section.distance > 1000 && (section.company == "青い森鉄道" || section.company == "近鉄線") {
+				amount.Student = (f*8 + 99) / 100 * 10
+			}
+			amounts = append(amounts, amount)
 		}
 		// 根拠: https://www.ishikawa-railway.jp/station/tsubata/
 		// 津幡―高岡の特定運賃。発着区間と会社境界が一致する場合だけ90円を控除。
@@ -80,9 +87,9 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 		if len(sections) == 2 {
 			a, b := sections[0], sections[1]
 			if a.company == "とやま鉄道" {
-				a, b = privateFareSection{b.company, b.end, b.start}, privateFareSection{a.company, a.end, a.start}
+				a, b = privateFareSection{b.company, b.end, b.start, b.distance}, privateFareSection{a.company, a.end, a.start, a.distance}
 			}
-			if a == (privateFareSection{"いしかわ", "津幡", "倶利伽羅"}) && b == (privateFareSection{"とやま鉄道", "倶利伽羅", "高岡"}) {
+			if a.company == "いしかわ" && a.start == "津幡" && a.end == "倶利伽羅" && b.company == "とやま鉄道" && b.start == "倶利伽羅" && b.end == "高岡" {
 				// 小児の特定運賃は従来どおり、合算後の特定運賃を折半して切捨てる。
 				adult := amounts[startAmount].Adult + amounts[startAmount+1].Adult - 90
 				combined := PrivateFareAmount{Adult: adult, Child: adult / 20 * 10}

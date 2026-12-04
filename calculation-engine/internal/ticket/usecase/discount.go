@@ -89,6 +89,11 @@ func (d *TicketDiscount) allows(companies []domain.CompanyID) bool {
 // price は新しい結果を返し、キャッシュされた基準運賃を書き換えない。
 func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult {
 	res := *base
+	// JR線内の株主優待は、会社線と1枚で購入する乗継運賃には適用しない。
+	// 境界で分けたJR単独券は、その券を評価するときに優待の対象になる。
+	if base.connection != nil && base.connection.ordinaryFare.adult > 0 && (o.DiscountID == "west50" || o.DiscountID == "east40") {
+		o.DiscountID = "none"
+	}
 	jr := base.JRFare + base.BarrierFreeFee
 	private := 0
 	if o.PassengerType == "child" {
@@ -97,15 +102,29 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 	for _, amount := range base.PrivateFareAmounts {
 		if o.PassengerType == "child" {
 			private += amount.Child
+		} else if o.DiscountID == "student" && amount.Student > 0 {
+			private += amount.Student
+			res.AppliedDiscount = "studentPrivate"
 		} else {
 			private += amount.Adult
 		}
 	}
 	if d := o.discount(); d != nil && d.allows(base.JRCompanies) && (d.MinEigyoKilo == 0 || o.discountEligibilityKilo(base) > d.MinEigyoKilo) {
+		if d.ID == "student" && res.AppliedDiscount == "studentPrivate" {
+			res.AppliedDiscount = "studentBoth"
+		} else {
+			res.AppliedDiscount = d.ID
+		}
 		jr = jr * (100 - d.Percent) / 1000 * 10
-		res.DiscountApplied = true
 	}
+	res.DiscountApplied = res.AppliedDiscount != ""
 	res.Fare = jr + private
+	if c := base.connection; c != nil && c.ordinaryFare.adult > 0 && !res.DiscountApplied {
+		res.Fare = c.ordinaryFare.adult
+		if o.PassengerType == "child" {
+			res.Fare = c.ordinaryFare.child
+		}
+	}
 	// 料金は上記で合算・端数整理済み。TotalAmountで二重加算しない。
 	res.BarrierFreeFee = 0
 	return &res

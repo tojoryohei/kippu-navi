@@ -1,12 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { HiChevronDown, HiChevronUp } from "react-icons/hi";
+import { ticketDiscountLabel } from "@/app/fare/lib/ticket-pricing";
 import type { SplitFareResult } from "@/app/types";
 
 export default function SplitResults({
   result,
   searchedTypeLabel = "乗車券",
   beforeLabel,
-  discountLabel,
   incomplete = false,
   onRetry,
 }: {
@@ -15,7 +15,6 @@ export default function SplitResults({
   beforeLabel?: string;
   incomplete?: boolean;
   onRetry?: () => void;
-  discountLabel?: string;
 }) {
   const [showAllPatterns, setShowAllPatterns] = useState(false);
   const additionalPatternsId = useId();
@@ -76,8 +75,10 @@ export default function SplitResults({
                   <div className="font-bold text-xl">
                     ¥{segment.fare.fare.toLocaleString()}
                   </div>
-                  {segment.fare.discountApplied && discountLabel && (
-                    <div>{discountLabel}</div>
+                  {segment.fare.appliedDiscount && (
+                    <div>
+                      {ticketDiscountLabel(segment.fare.appliedDiscount)}
+                    </div>
                   )}
                 </div>
               </div>
@@ -117,8 +118,8 @@ export default function SplitResults({
             <div className="text-3xl font-bold text-gray-800">
               ¥{result.normal.fare.toLocaleString()}
             </div>
-            {result.normal.discountApplied && discountLabel && (
-              <div>{discountLabel}</div>
+            {result.normal.appliedDiscount && (
+              <div>{ticketDiscountLabel(result.normal.appliedDiscount)}</div>
             )}
           </div>
         </div>

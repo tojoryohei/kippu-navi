@@ -154,7 +154,6 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 			return fare, err
 		}
 		fare, err := c.CalculateWithPricing(path, via, mode, pricing)
-		fare.RouteTicketFare.DiscountApplied = fare.DiscountApplied
 		if err == nil {
 			cache[key] = fare.RouteTicketFare
 		}

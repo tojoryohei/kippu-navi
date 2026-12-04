@@ -2,8 +2,8 @@ import { useEngineState, useEngineReload } from "@/lib/use-engine-state";
 import TicketPricingOptions from "@/app/fare/components/ticket-pricing-options";
 import RouteDistanceTable from "./route-distance-table";
 import {
-  ticketDiscounts,
   normalizeTicketPricing,
+  ticketDiscountLabel,
   type PassengerType,
   type DiscountId,
 } from "@/app/fare/lib/ticket-pricing";
@@ -1617,11 +1617,6 @@ export default function Form({
 
         {!isLoading && splitResult && (
           <SplitResults
-            discountLabel={
-              ticketDiscounts.find(
-                (discount) => discount.id === formValues.discountId,
-              )?.resultLabel
-            }
             key={resultSearchId}
             result={splitResult}
             beforeLabel={
@@ -1680,14 +1675,8 @@ export default function Form({
                 <div className="text-xl">
                   ¥{result.fare > 0 ? result.fare.toLocaleString() : "***"}
                 </div>
-                {result.discountApplied && (
-                  <div>
-                    {
-                      ticketDiscounts.find(
-                        (discount) => discount.id === formValues.discountId,
-                      )?.resultLabel
-                    }
-                  </div>
+                {result.appliedDiscount && (
+                  <div>{ticketDiscountLabel(result.appliedDiscount)}</div>
                 )}
               </div>
             </div>
