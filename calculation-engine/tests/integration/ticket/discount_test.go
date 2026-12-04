@@ -31,6 +31,8 @@ func TestPricedRealRoutes(t *testing.T) {
 		applied             bool
 	}{
 		{"逆方向の小児連絡券", []string{"中津幡", "津幡", "金沢"}, "child", "none", 190, false},
+		{"JR連絡100km以下の単独乗車", []string{"野辺地", "青森", "新青森"}, "adult", "disability", 1430, false},
+		{"社線込み100km超でJR運賃だけ身障割引", []string{"目時", "八戸", "野辺地", "青森", "新青森"}, "adult", "disability", 3800, true},
 		{"青い森の100km以内は学割対象外", []string{"青森", "野辺地", "八戸"}, "adult", "student", 2700, false},
 		{"近鉄の学割は10円単位に切上げ", []string{"鶴橋", "伊勢中川", "松阪"}, "adult", "student", 1510, true},
 		{"愛知環状線の小児切上げ", []string{"岡崎", "高蔵寺"}, "child", "none", 500, false},

@@ -7,7 +7,7 @@ import (
 	ticketdomain "calculation-engine/internal/ticket/domain"
 )
 
-// PrivateFareAmount は会社ごとの端数処理済みの大人・小児運賃。
+// PrivateFareAmount は会社ごとの端数処理済みの大人・小児運賃と、適用可能な場合の学生割引運賃。
 type PrivateFareAmount struct {
 	Adult   int
 	Child   int
