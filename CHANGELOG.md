@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.7...kippu-navi-v6.2.0) (2026-12-05)
+
+
+### Features
+
+* 普通乗車券の運賃計算と経路補正の解説を追加 ([#1267](https://github.com/tojoryohei/kippu-navi/issues/1267)) ([ec0bd05](https://github.com/tojoryohei/kippu-navi/commit/ec0bd05c3c84c0fa5860ccfe345cfbf7a9da4996))
+
 ## [6.1.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.6...kippu-navi-v6.1.7) (2026-12-05)
 
 
