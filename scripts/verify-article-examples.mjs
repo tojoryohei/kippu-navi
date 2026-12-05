@@ -28,15 +28,15 @@ try {
   for (const example of data.examples) {
     const result = JSON.parse(globalThis.calculateOptimalSplitTicket(example.from, example.to, 0, '[]'));
     assert.ok(!result.error, result.error);
-    assert.deepEqual(normalize(result.normal), example.normal, `${example.from}―${example.to}：通し`);
-    assert.deepEqual(result.results.map(normalize), example.patterns, `${example.from}―${example.to}：分割`);
+    assert.deepEqual(normalize(result.normal), example.normal, `${example.from}〜${example.to}：通し`);
+    assert.deepEqual(result.results.map(normalize), example.patterns, `${example.from}〜${example.to}：分割`);
     for (const comparison of example.comparisonPatterns) {
       for (const segment of comparison.segments) {
         const checked = JSON.parse(globalThis.calculateOptimalSplitTicket(segment.from, segment.to, 0, '[]'));
         assert.deepEqual(normalize(checked.normal).segments, [segment], '比較例の各券');
       }
     }
-    console.log(`${example.from}―${example.to}：経路・全パターン・比較例・金額が一致`);
+    console.log(`${example.from}〜${example.to}：経路・全パターン・比較例・金額が一致`);
   }
   console.log(`掲載時の版：${data.engineVersion}\n検証した版：${version}`);
   process.exit(0);
