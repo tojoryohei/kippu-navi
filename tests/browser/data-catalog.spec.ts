@@ -31,8 +31,9 @@ test("データ一覧は絞り込みなしで全件表示し、駅別距離と�
   );
   await page.getByRole("link", { name: "吾妻線", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "吾妻線（渋川〜大前）の営業キロ・換算キロ",
+    "吾妻線の営業キロ・換算キロ（駅別一覧）",
   );
+  await expect(page).toHaveTitle(/^吾妻線の営業キロ・換算キロ（駅別一覧）/);
   await expect(page.getByRole("navigation", { name: "パンくず" })).toHaveText(
     "ホーム / データ一覧 / 営業キロ・換算キロ / 吾妻線（渋川〜大前）",
   );
@@ -54,7 +55,12 @@ test("データ一覧は絞り込みなしで全件表示し、駅別距離と�
   await expect(shibukawa).toContainText("しぶかわ");
   await shibukawa.getByRole("link", { name: "上越線", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "上越線（高崎〜宮内）の営業キロ・換算キロ",
+    "上越線の営業キロ（駅別一覧）",
+  );
+  await expect(page).toHaveTitle(/^上越線の営業キロ（駅別一覧）/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    "上越線（高崎〜宮内）の駅別の営業キロを掲載しています。",
   );
   await expect(page).toHaveURL(/#station-\d+$/);
   await page.goto("/data/fares");
@@ -152,7 +158,7 @@ test("JavaScriptなしのモバイルでも全件・出典・配布ファイル�
   expect(sitemap).toContain(`/data/lines/${encodeURIComponent("吾妻線")}`);
   await page.goto("/data/lines/品鶴線");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "品鶴線（品川〜鶴見）の営業キロ・換算キロ",
+    "品鶴線の営業キロ（駅別一覧）",
   );
   const shinagawa = page.getByRole("row").filter({
     has: page.getByRole("rowheader", { name: "品川", exact: true }),
