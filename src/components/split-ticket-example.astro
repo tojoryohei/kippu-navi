@@ -22,7 +22,7 @@ const displayedPatterns = [
 
 <section id={id}>
   <h2>
-    {from}―{to}
+    {from}〜{to}
   </h2>
   <p>
     通し購入：<strong>{example.normal.total.toLocaleString()}円</strong> ／
@@ -35,7 +35,9 @@ const displayedPatterns = [
   <p>
     通し経路：
     {example.normal.segments
-      .map((s) => `${s.from}―${s.to}（${s.via.join("・")}、${s.kilometers}km）`)
+      .map(
+        (s) => `${s.from}〜${s.to}（${s.via.join("・")}、${s.kilometers}km）`,
+      )
       .join(" / ")}
     。同額の計算結果は{example.patterns.length}通りです。
   </p>
@@ -57,7 +59,7 @@ const displayedPatterns = [
           class="overflow-x-auto"
           tabindex="0"
           role="region"
-          aria-label={`${from}―${to}の運賃内訳${index + 1}`}
+          aria-label={`${from}〜${to}の運賃内訳${index + 1}`}
         >
           <table class="min-w-[36rem]">
             <thead>
@@ -73,7 +75,7 @@ const displayedPatterns = [
               {pattern.segments.map((s) => (
                 <tr>
                   <td>
-                    {s.from}―{s.to}
+                    {s.from}〜{s.to}
                   </td>
                   <td>
                     {s.via.join("・")} / {s.kilometers}km
