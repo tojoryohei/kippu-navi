@@ -18,12 +18,14 @@ interface Props {
 }
 const { line } = Astro.props;
 const lineLabel = `${line.name}（${line.rows[0].station}〜${line.rows.at(-1)!.station}）`;
+const hasConvertedDistance = line.rows.some((row) => row.giseiDeciKm !== null);
+const distanceLabel = hasConvertedDistance ? "営業キロ・換算キロ" : "営業キロ";
 ---
 
 <DataLayout
-  title={`${lineLabel}の営業キロ・換算キロ`}
+  title={`${line.name}の${distanceLabel}（駅別一覧）`}
   breadcrumbLabel={lineLabel}
-  description={`${line.name}の営業キロ・換算キロの一覧です。駅順と距離程を確認できます。`}
+  description={`${lineLabel}の駅別の${distanceLabel}を掲載しています。`}
 >
   <p>
     {kinds[line.kind]} / {line.classification} / {line.rows.length}駅
