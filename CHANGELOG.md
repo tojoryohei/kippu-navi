@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.6...kippu-navi-v6.1.7) (2026-12-05)
+
+
+### Bug Fixes
+
+* 路線別ページの距離項目に合わせてタイトルを修正 ([#1264](https://github.com/tojoryohei/kippu-navi/issues/1264)) ([3f13216](https://github.com/tojoryohei/kippu-navi/commit/3f132163d4b7ccaa9ebe80276044ba2c50db182f))
+
 ## [6.1.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.5...kippu-navi-v6.1.6) (2026-12-04)
 
 
