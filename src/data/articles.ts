@@ -10,10 +10,34 @@ export const articles = [
       "東京から横浜へ。蒲田で乗車券を分けると10円安くなります。蒲田で降りる必要はあるのでしょうか。",
   },
   {
+    slug: "ordinary-ticket-fare",
+    published: "2026-12-03",
+    updated: "2026-12-03",
+    related: ["ticket-route-correction", "jr-fare-system", "calculation-scope"],
+    title: "JRの普通乗車券の運賃を計算する手順",
+    category: "仕組み",
+    description:
+      "東京〜横浜の営業キロは28.8kmです。どの運賃表を使い、端数をどう処理すると530円になるのか。地方交通線や会社をまたぐ区間、学割の計算例も紹介します。",
+  },
+  {
+    slug: "ticket-route-correction",
+    published: "2026-12-03",
+    updated: "2026-12-03",
+    related: ["ordinary-ticket-fare", "calculation-scope"],
+    title: "普通乗車券の経路補正の仕組み",
+    category: "仕組み",
+    description:
+      "米原方面から新幹線に乗り京都で乗り換えて大津京へ向かうとき、なぜ山科―京都の往復分を差し引くのでしょうか。きっぷナビの「通常」と「補正禁止」で、どの区間を運賃に含めるかを比べます。",
+  },
+  {
     slug: "jr-fare-system",
     published: "2026-07-17",
     updated: "2026-12-03",
-    related: ["popular-routes", "split-ticket-case-study"],
+    related: [
+      "ordinary-ticket-fare",
+      "popular-routes",
+      "split-ticket-case-study",
+    ],
     title: "JR運賃の仕組みと会社・区間による違い",
     category: "仕組み",
     description:
@@ -57,7 +81,7 @@ export const articles = [
     title: "中京・関西・北海道の5区間で分割運賃を比較",
     category: "検証・計算範囲",
     description:
-      "名古屋―京都は7枚で120円差、新千歳空港―札幌は2枚で60円差。分割駅と各券の金額から、差がつく理由をたどります。",
+      "名古屋―京都は7枚で120円差、新千歳空港―札幌は2枚で60円差。どの駅で分けるとその金額になるのか、乗車券ごとの内訳を示します。",
   },
   {
     slug: "split-ticket-case-study",
