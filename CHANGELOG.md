@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.5...kippu-navi-v6.1.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* 乗車券ごとに乗継割引と会社線の学割を反映 ([#1254](https://github.com/tojoryohei/kippu-navi/issues/1254)) ([9a84e3d](https://github.com/tojoryohei/kippu-navi/commit/9a84e3de56daf1882cecfe626d26d059587ac8b7))
+
 ## [6.1.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.4...kippu-navi-v6.1.5) (2026-12-03)
 
 
