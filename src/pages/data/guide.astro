@@ -11,7 +11,7 @@ import {
 
 <DataLayout
   title="データの見方・出典"
-  description="駅ごとの営業キロ・換算キロの読み方と、特例運賃の収録範囲・出典・CSVとJSONの項目を説明します。"
+  description="駅ごとの営業キロ・換算キロの読み方、特例運賃の収録範囲、データの出典と利用方法、CSV・JSONの項目を説明します。"
 >
   <section class="content-panel space-y-3">
     <h2 class="section-heading">駅ごとの営業キロ・換算キロ</h2>
@@ -59,7 +59,9 @@ import {
     </p>
   </section>
   <section class="content-panel space-y-3">
-    <h2 class="section-heading">出典と更新方法</h2>
+    <h2 id="sources" class="section-heading scroll-mt-30">
+      出典と更新方法
+    </h2>
     <ul class="list-inside list-disc space-y-2">
       {publicationSources.map((source) => (
         <li>{source}</li>
@@ -99,8 +101,25 @@ import {
     </p>
     <p class="break-all text-sm">データリビジョン（SHA-256）：{revision}</p>
   </section>
+  <section class="content-panel space-y-3">
+    <h2 class="section-heading">データの利用について</h2>
+    <p>
+      「
+      <a class="text-blue-700 underline" href="#download-heading">
+        データのダウンロード
+      </a>
+      」から取得できるCSV・JSONのデータは、そのままでも、必要な項目を抜き出したり形式を変えたりしても、ご自身のアプリやウェブサイトなどに組み込んで公開できます。事前の連絡は不要です。
+    </p>
+    <p>
+      参照元として「きっぷナビ」の名前やリンクを掲載いただけます。掲載は任意です。元の資料は「
+      <a class="text-blue-700 underline" href="#sources">
+        出典と更新方法
+      </a>
+      」をご覧ください。
+    </p>
+  </section>
   <section class="content-panel space-y-4" aria-labelledby="download-heading">
-    <h2 id="download-heading" class="section-heading">
+    <h2 id="download-heading" class="section-heading scroll-mt-30">
       データのダウンロード
     </h2>
     <div class="space-y-2">
