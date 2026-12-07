@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.2.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.0...kippu-navi-v6.2.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* 記事カテゴリの重複表示を解消し、運賃計算ページの説明を明確化 ([#1284](https://github.com/tojoryohei/kippu-navi/issues/1284)) ([b61da16](https://github.com/tojoryohei/kippu-navi/commit/b61da169d47403459a039aaa0a0a05205b8e5317))
+
 ## [6.2.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.1.7...kippu-navi-v6.2.0) (2026-12-05)
 
 
