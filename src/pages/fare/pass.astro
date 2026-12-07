@@ -7,7 +7,7 @@ import CalculatorResources from "@/components/calculator-resources.astro";
 const metadata = {
   title: "JR定期券運賃計算機",
   description:
-    "JR全線の定期券の運賃を正確に計算。1ヶ月・3ヶ月・6ヶ月の定期代を、特定区間運賃や経路補正に対応して計算します。",
+    "JR全線の通勤定期券の運賃を1・3・6箇月の期間別に計算します。特定区間運賃や経路補正に対応しています。",
   alternates: {
     canonical: "/fare/pass",
   },
@@ -17,7 +17,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: "JR定期券運賃計算機",
-  description: "JR全線の定期券運賃を正確に計算するプログラムです。",
+  description: metadata.description,
   url: "https://kippu-navi.com/fare/pass",
   applicationCategory: "UtilityApplication",
   operatingSystem: "All",

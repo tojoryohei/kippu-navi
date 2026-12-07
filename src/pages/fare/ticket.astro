@@ -7,7 +7,7 @@ import CalculatorResources from "@/components/calculator-resources.astro";
 const metadata = {
   title: "JR乗車券運賃計算機",
   description:
-    "JR全線の大人・小児の乗車券の運賃と営業キロを計算。学割などの割引に対応。乗車駅・降車駅と経由路線を入力して、特定区間運賃や大都市近郊区間の最安経路補正に対応して計算します。",
+    "乗車駅・降車駅と経由路線を指定して、JR全線の大人・小児の乗車券運賃と営業キロを計算します。学割などの割引、特定区間運賃、大都市近郊区間の最安経路補正に対応しています。",
   alternates: {
     canonical: "/fare/ticket",
   },
@@ -17,7 +17,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: "JR乗車券運賃計算機",
-  description: "JR全線の乗車券の運賃と営業キロを正確に計算するプログラムです。",
+  description: metadata.description,
   url: "https://kippu-navi.com/fare/ticket",
   applicationCategory: "UtilityApplication",
   operatingSystem: "All",
