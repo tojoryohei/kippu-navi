@@ -1,11 +1,9 @@
-<scroll-to-top
-  class="fixed right-4 sm:right-8 bottom-8 z-50 pointer-events-none"
-  hidden
->
+<scroll-to-top class="sticky bottom-0 z-50 h-0 shrink-0 pointer-events-none">
   <button
     type="button"
+    inert
     aria-label="ページの上部へ戻る"
-    class="pointer-events-auto flex items-center justify-center w-12 h-12 bg-blue-600/80 backdrop-blur-sm text-white rounded-full shadow-md hover:bg-blue-600 transition-all"
+    class="absolute right-4 bottom-8 sm:right-8 pointer-events-auto flex items-center justify-center w-12 h-12 bg-blue-600/80 backdrop-blur-sm text-white rounded-full shadow-md hover:bg-blue-600 transition-[opacity,background-color] duration-500 motion-reduce:transition-none [&[inert]]:opacity-0 [&[inert]]:pointer-events-none"
   >
     <svg
       class="w-6 h-6"
@@ -22,33 +20,22 @@
 <script>
   class ScrollToTop extends HTMLElement {
     controller?: AbortController;
-    frame = 0;
     connectedCallback() {
       this.controller = new AbortController();
+      const button = this.querySelector("button")!;
       const update = () => {
-        cancelAnimationFrame(this.frame);
         const shouldHide = window.scrollY <= 300;
-        if (this.hidden !== shouldHide) this.hidden = shouldHide;
-        if (shouldHide) return;
-        this.frame = requestAnimationFrame(() => {
-          const footer = document.querySelector("footer");
-          const overlap = footer
-            ? Math.max(0, innerHeight - footer.getBoundingClientRect().top)
-            : 0;
-          this.style.transform = `translateY(-${overlap}px)`;
-        });
+        if (button.inert !== shouldHide) button.inert = shouldHide;
       };
       window.addEventListener("scroll", update, {
         passive: true,
         signal: this.controller.signal,
       });
-      this.querySelector("button")!.onclick = () =>
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      button.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
       update();
     }
     disconnectedCallback() {
       this.controller?.abort();
-      cancelAnimationFrame(this.frame);
     }
   }
   if (!customElements.get("scroll-to-top"))
