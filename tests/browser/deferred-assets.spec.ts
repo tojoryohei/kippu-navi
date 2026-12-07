@@ -40,7 +40,7 @@ for (const [width, pwa] of [[390, false]] as const) {
     );
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "きっぷナビへようこそ",
+      "JRの分割きっぷ・運賃計算",
     );
     expect(adRequests).toEqual([]);
     await expect(

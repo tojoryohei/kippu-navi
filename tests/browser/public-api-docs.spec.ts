@@ -195,7 +195,7 @@ test("ビルドした各ページのMarkdownをWorkerが内容交渉で配信す
     },
   };
   for (const [path, phrase] of [
-    ["/", "# きっぷナビへようこそ"],
+    ["/", "# JRの分割きっぷ・運賃計算"],
     [
       "/articles/split-ticket-case-study",
       "# 分割きっぷで安くなる区間、安くならない区間",

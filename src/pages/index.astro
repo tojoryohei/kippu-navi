@@ -1,12 +1,5 @@
 ---
 import Layout from "@/layouts/layout.astro";
-import {
-  RiBook2Fill,
-  RiDatabase2Line,
-  RiGuideLine,
-  RiMenu3Line,
-  RiShuffleFill,
-} from "react-icons/ri";
 import { getChangelogs } from "@/lib/changelog";
 
 const metadata = {
@@ -17,236 +10,88 @@ const metadata = {
 };
 
 const recentChangelogs = await getChangelogs(3);
-const infoBodyClass = "space-y-4 leading-relaxed text-slate-600";
+const tools = [
+  {
+    href: "/split/auto/ticket",
+    title: "経路自動検索",
+    description:
+      "乗車駅と降車駅を指定すると、経路ときっぷを分ける駅を探します。",
+  },
+  {
+    href: "/split/route/ticket",
+    title: "経路入力検索",
+    description:
+      "利用する路線を指定して、その経路できっぷを分ける駅を探します。",
+  },
+  {
+    href: "/fare/ticket",
+    title: "JR運賃計算機",
+    description:
+      "指定した経路を1枚の乗車券や定期券で利用するときの運賃を調べられます。",
+  },
+  {
+    href: "/data",
+    title: "データ一覧",
+    description:
+      "駅間の距離や特例運賃を確認し、CSV・JSONでダウンロードできます。",
+  },
+];
 ---
 
 <Layout metadata={metadata}>
   <div class="py-12 px-4 sm:px-6 lg:px-8">
     <div class="max-w-4xl mx-auto space-y-12">
-      {/* ヒーローセクション */}
-      <div class="text-center space-y-6 animate-fade-in">
-        <h1 class="page-title">{"きっぷナビへようこそ"}</h1>
-        <p class="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 leading-relaxed">
-          {"乗車駅と降車駅を指定するだけで、分割きっぷを計算するサービスです。"}
-          <br />
-          {
-            "また、開発の基盤となっている運賃計算のプログラムもお試しいただけます。"
-          }
-        </p>
-        <div class="flex flex-wrap justify-center gap-4 pt-2">
-          <a
-            href="/guide"
-            class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center gap-2 group cursor-pointer hover:shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 duration-200"
-          >
-            <RiBook2Fill className="text-xl" />
-            <span>はじめての方へ（使い方ガイド）</span>
-          </a>
+      <section>
+        <h1 class="page-title">JRの分割きっぷ・運賃計算</h1>
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
+          {tools.map(({ href, title, description }) => (
+            <a
+              href={href}
+              class="block rounded-xl border border-slate-200 bg-white p-5 hover:border-blue-500"
+            >
+              <h2 class="font-bold text-lg text-blue-700 underline">{title}</h2>
+              <p class="mt-2 leading-relaxed text-slate-600">{description}</p>
+            </a>
+          ))}
         </div>
-      </div>
-
-      {/* リンクカードセクション */}
-      <div class="grid md:grid-cols-2 gap-6">
-        {/* 分割きっぷ計算（経路自動検索） */}
         <a
-          href="/split/auto/ticket"
-          class="group content-panel hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
+          href="/guide"
+          class="mt-4 inline-block text-blue-700 underline md:hidden"
         >
-          <div class="flex items-center space-x-4 mb-4">
-            <div class="bg-blue-100 p-3 rounded-xl group-hover:bg-blue-600 transition-colors duration-300">
-              <RiShuffleFill className="w-7 h-7 text-blue-600 group-hover:text-white transition-colors duration-300" />
-            </div>
-            <h2 class="text-2xl font-bold text-slate-800 group-hover:text-blue-600 transition-colors duration-300">
-              {"分割きっぷ計算"}
-              <br />
-              {"（経路自動検索）"}
-            </h2>
-          </div>
-          <p class="text-slate-600 mb-6 grow">
-            乗車駅と降車駅を入力すると、経路ときっぷを分ける駅を自動で探します。
-            旅行や通勤時の交通費の節約に活用したい方はこちらをご利用ください。
-          </p>
-          <div class="text-blue-600 font-bold flex items-center group-hover:translate-x-2 transition-transform duration-300">
-            {"経路自動検索"}
-            <svg
-              class="w-5 h-5 ml-2"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
-              ></path>
-            </svg>
-          </div>
+          使い方ガイド
         </a>
-
-        {/* 分割きっぷ計算（経路入力検索） */}
-        <a
-          href="/split/route/ticket"
-          class="group content-panel hover:shadow-md hover:border-blue-500 transition-all duration-300 flex flex-col h-full"
-        >
-          <div class="flex items-center space-x-4 mb-4">
-            <div class="bg-blue-100 p-3 rounded-xl group-hover:bg-blue-600 transition-colors duration-300">
-              <RiMenu3Line className="w-7 h-7 text-blue-600 group-hover:text-white transition-colors duration-300" />
-            </div>
-            <h2 class="text-2xl font-bold text-slate-800 group-hover:text-blue-600 transition-colors duration-300">
-              {"分割きっぷ計算"}
-              <br />
-              {"（経路入力検索）"}
-            </h2>
-          </div>
-          <p class="text-slate-600 mb-6 grow">
-            {"経路を指定して、どの駅できっぷを分けると安くなるか調べられます。"}
-            {"乗車券と1・3・6箇月の定期券に対応しています。"}
-          </p>
-          <div class="text-blue-600 font-bold flex items-center group-hover:translate-x-2 transition-transform duration-300">
-            {"経路入力検索"}
-            <svg
-              class="w-5 h-5 ml-2"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
-              ></path>
-            </svg>
-          </div>
-        </a>
-
-        {/* JR運賃計算機 */}
-        <a
-          href="/fare/ticket"
-          class="group content-panel hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
-        >
-          <div class="flex items-center space-x-4 mb-4">
-            <div class="bg-slate-100 p-3 rounded-xl group-hover:bg-slate-700 transition-colors duration-300">
-              <RiGuideLine className="w-7 h-7 text-slate-600 group-hover:text-white transition-colors duration-300" />
-            </div>
-            <h2 class="text-2xl font-bold text-slate-800">{"JR運賃計算機"}</h2>
-          </div>
-          <p class="text-slate-600 mb-6 grow">
-            乗る路線を指定して、きっぷを1枚で買う場合の運賃を調べられます。
-            複数の路線を乗り継ぐ経路も指定できます。
-          </p>
-          <div class="text-slate-700 font-bold flex items-center group-hover:translate-x-2 transition-transform duration-300">
-            {"運賃を計算する"}
-            <svg
-              class="w-5 h-5 ml-2"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
-              ></path>
-            </svg>
-          </div>
-        </a>
-
-        {/* データ一覧 */}
-        <a
-          href="/data"
-          class="group content-panel hover:shadow-md hover:border-slate-400 transition-all duration-300 flex flex-col h-full"
-        >
-          <div class="flex items-center space-x-4 mb-4">
-            <div class="bg-slate-100 p-3 rounded-xl group-hover:bg-slate-700 transition-colors duration-300">
-              <RiDatabase2Line className="w-7 h-7 text-slate-600 group-hover:text-white transition-colors duration-300" />
-            </div>
-            <h2 class="text-2xl font-bold text-slate-800">{"データ一覧"}</h2>
-          </div>
-          <p class="text-slate-600 mb-6 grow">
-            {
-              "各路線の営業キロ・換算キロと、乗車券・定期券の特例運賃を調べられます。"
-            }
-            {
-              "駅ごとの距離や対象経路を確認し、CSV・JSONでダウンロードできます。"
-            }
-          </p>
-          <div class="text-slate-700 font-bold flex items-center group-hover:translate-x-2 transition-transform duration-300">
-            {"データを見る"}
-            <svg
-              class="w-5 h-5 ml-2"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
-              ></path>
-            </svg>
-          </div>
-        </a>
-      </div>
-
-      <section class="content-panel">
-        <h2 class="section-heading">分割きっぷとは</h2>
-        <div class={infoBodyClass}>
-          <p>
-            同じ経路でも、途中の駅できっぷを分けて買うと、全区間を1枚で買うより安くなることがあります。この買い方を「分割きっぷ」と呼びます。
-          </p>
-          <p>
-            きっぷナビは、指定した条件に合う経路を探し、どの駅できっぷを分けると安くなるかを計算します。
-          </p>
-        </div>
       </section>
 
       <section class="content-panel">
-        <h2 class="section-heading">分割きっぷでどれくらい安くなる？</h2>
-        <div class={infoBodyClass}>
-          <p>
-            3つの区間で、きっぷを1枚で買う場合と、途中の駅で分けて買う場合の運賃を比べました。
-          </p>
-          <ul class="space-y-3">
-            <li>
-              <strong>大阪〜岐阜は5枚に分けると530円安くなります。</strong>
-              東海道線経由で、1枚なら3,080円、5枚なら合計2,550円です。
-              <a
-                class="text-blue-700 underline"
-                href="/articles/popular-routes"
-              >
-                大阪〜岐阜の分割駅と運賃を見る
-              </a>
-            </li>
-            <li>
-              <strong>東京〜横浜は蒲田で分けると10円安くなります。</strong>
-              東海道線経由で、1枚なら530円、2枚なら合計520円です。
-            </li>
-            <li>
-              <strong>東京〜品川は1枚で買うのが最安です。</strong>
-              1枚なら210円ですが、新橋で分けると合計360円になります。
-            </li>
-          </ul>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <a
-              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
-              href="/articles/split-ticket-case-study"
-            >
-              安くなる場合・ならない場合の計算例
+        <h2 class="section-heading">分割きっぷとは</h2>
+        <p class="leading-relaxed text-slate-600">
+          同じ経路でも、途中の駅できっぷを分けて買うと、全区間を1枚で買うより安くなることがあります。この買い方を「分割きっぷ」と呼びます。
+        </p>
+        <ul class="my-4 list-disc space-y-2 pl-5 text-slate-700">
+          <li>
+            <a href="/articles/popular-routes" class="text-blue-700 underline">
+              大阪〜岐阜
             </a>
-            <a
-              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
-              href="/articles/calculation-scope"
-            >
+            は5枚に分けると530円安くなります。
+          </li>
+          <li>東京〜横浜は蒲田で分けると10円安くなります。</li>
+          <li>東京〜品川は1枚で買うのが最安です。</li>
+        </ul>
+        <p class="text-sm leading-relaxed text-slate-600">
+          いずれも東海道線を利用する大人の普通乗車券の例です。
+        </p>
+        <ul class="mt-3 space-y-2 text-blue-700 underline">
+          <li>
+            <a href="/articles/split-ticket-case-study">
+              東京〜横浜・東京〜品川の運賃内訳
+            </a>
+          </li>
+          <li>
+            <a href="/articles/calculation-scope">
               計算の対象と購入前の確認事項
             </a>
-          </div>
-          <p class="text-sm">
-            特急料金や割引商品は比較に含めていません。計算条件と参考資料は各記事に掲載しています。
-          </p>
-        </div>
+          </li>
+        </ul>
       </section>
 
       <section class="content-panel">
