@@ -3,7 +3,7 @@ import Layout from "@/layouts/layout.astro";
 const metadata = {
   title: "プライバシーポリシー",
   description:
-    "きっぷナビのプライバシーポリシー、アクセス解析ツールと情報の取り扱いに関する方針を掲載しています。",
+    "きっぷナビのプライバシーポリシー、アクセス解析や広告配信に伴う情報の取り扱いを掲載しています。",
 };
 ---
 
@@ -97,6 +97,41 @@ const metadata = {
             </ul>
           </div>
         </div>
+      </section>
+      <section>
+        <h2 class="section-heading">{"広告配信について"}</h2>
+        <p>
+          {
+            "当サイトでは、PCの一部の画面で、忍者ツールズ株式会社の広告配信サービス「忍者AdMax」を利用しています。広告の配信や表示・クリックの計測のため、同社および広告配信の提携先に、IPアドレス、ブラウザや端末に関する情報、広告枠の表示元に関する情報、広告の表示やクリックに関する情報などが送信されることがあります。"
+          }
+        </p>
+        <p class="mt-4">
+          {
+            "配信事業者は、広告の配信や効果測定のためにCookieなどを使用する場合があります。Cookieの利用を制限するにはブラウザの設定をご確認ください。取得する情報、提携先、オプトアウトの方法については、忍者ツールズ株式会社の案内をご確認ください。"
+          }
+        </p>
+        <ul class="mt-4 list-disc list-outside ml-5 space-y-1.5 text-sm">
+          <li>
+            <a
+              href="https://corp.ninja.co.jp/privacy/cookie/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-blue-600 hover:underline underline-offset-2"
+            >
+              {"忍者ツールズ株式会社のCookie等の利用とオプトアウト"}
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://corp.ninja.co.jp/privacy/tieup/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-blue-600 hover:underline underline-offset-2"
+            >
+              {"忍者ツールズ株式会社の業務提携先一覧"}
+            </a>
+          </li>
+        </ul>
       </section>
     </div>
   </div>
