@@ -26,7 +26,7 @@ function convert(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) { convert(path); continue; }
-    if (!entry.name.endsWith('.html') || entry.name === '404.html') continue;
+    if (!entry.name.endsWith('.html') || path === join(root, 'admax-frame.html') || entry.name === '404.html') continue;
     const name = relative(root, path).replace(/\.html$/, '');
     pageUrl = `https://kippu-navi.com${name === 'index' ? '/' : `/${name}`}`;
     const pathname = new URL(pageUrl).pathname;

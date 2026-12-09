@@ -98,6 +98,9 @@ export function buildCsp(dist) {
   const line = `  Content-Security-Policy: ${policy}`;
   if (!/^\/\*\r?$/m.test(headers)) throw new Error('全ページ共通の/*ヘッダールールがありません');
   headers = headers.replace(/^\/\*\r?$/m, `/*\n${line}`);
+  // AdMaxが配信先のスクリプトとインラインスタイルを広告フレーム内に挿入する。
+  const adPolicy = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src https: data: blob:; script-src https: 'unsafe-inline'; style-src https: 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none';";
+  headers = headers.replace(/^(\/admax-frame\*\r?\n  ! Content-Security-Policy)\r?$/m, `$1\n  Content-Security-Policy: ${adPolicy}`);
   validateHeaders(headers);
   writeFileSync(path, headers);
   console.log(`CSP: HTML ${files.length}ページ、スクリプトハッシュ${hashes.size}種類、ヘッダー${Buffer.byteLength(line)}/2000バイト`);
