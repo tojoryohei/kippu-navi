@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.0...kippu-navi-v6.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* プライバシーポリシーに忍者AdMaxの広告配信を追記 ([#1296](https://github.com/tojoryohei/kippu-navi/issues/1296)) ([8683808](https://github.com/tojoryohei/kippu-navi/commit/86838088042b708d8156dbc35661c1b68e5889b5))
+
 ## [6.3.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.1...kippu-navi-v6.3.0) (2026-12-09)
 
 
