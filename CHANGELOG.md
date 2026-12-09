@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.1...kippu-navi-v6.3.0) (2026-12-09)
+
+
+### Features
+
+* PC版の左右に忍者AdMaxの広告を追加 ([#1292](https://github.com/tojoryohei/kippu-navi/issues/1292)) ([6123c0f](https://github.com/tojoryohei/kippu-navi/commit/6123c0fe7837eb23ac0ac58f0827a11e53126f6c))
+
 ## [6.2.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.0...kippu-navi-v6.2.1) (2026-12-07)
 
 
