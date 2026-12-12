@@ -5,11 +5,6 @@ import {
   type ErrorDetail,
   type ReleaseStatus,
 } from "./status";
-function updateManifest() {
-  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-  if (link)
-    link.href = `/manifest.webmanifest?${new URLSearchParams({ launch: location.pathname + location.search })}`;
-}
 let updating = false;
 let registration: ServiceWorkerRegistration | undefined;
 let checkState: "idle" | "checking" | "checked" | "failed" = "idle";
@@ -211,17 +206,13 @@ async function updateOfflineAssets() {
   }
 }
 document.addEventListener("astro:page-load", () => {
-  updateManifest();
   void renderStatus();
   void updateOfflineAssets();
 });
-window.addEventListener("calculator:url-change", updateManifest);
-window.addEventListener("popstate", updateManifest);
 window.addEventListener("online", () => {
   void updateOfflineAssets();
 });
 // ClientRouterによらない初回アクセスにも対応。
-updateManifest();
 void updateOfflineAssets();
 
 window.addEventListener("offline", () => {
