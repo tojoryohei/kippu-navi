@@ -105,7 +105,7 @@ func TestSearchOptimalSplit_Integration(t *testing.T) {
 	}
 }
 
-func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchOptimalSplit, *usecase.CalculateAmount) {
+func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchOptimalSplit) {
 	t.Helper()
 	g, err := (&graphio.JSONLoader{}).Load(data.GetEdgesReader())
 	if err != nil {
@@ -146,11 +146,11 @@ func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchO
 		data.ClosePrecomputedFares()
 	})
 
-	return g, search, amount
+	return g, search
 }
 
 func BenchmarkSearchOptimalSplit_Integration(b *testing.B) {
-	g, search, _ := setupPrecomputedSearch(b)
+	g, search := setupPrecomputedSearch(b)
 
 	fromID, ok1 := g.GetID("品川")
 	toID, ok2 := g.GetID("名古屋")
@@ -168,7 +168,7 @@ func BenchmarkSearchOptimalSplit_Integration(b *testing.B) {
 }
 
 func BenchmarkSearchOptimalSplit_PureDP(b *testing.B) {
-	g, search, calc := setupPrecomputedSearch(b)
+	g, search := setupPrecomputedSearch(b)
 
 	fromID, ok1 := g.GetID("横浜")
 	toID, ok2 := g.GetID("新宿")
@@ -176,37 +176,9 @@ func BenchmarkSearchOptimalSplit_PureDP(b *testing.B) {
 		b.Fatalf("駅が見つかりません: 横浜, 新宿")
 	}
 
-	shortest, err := g.FindShortestPathGisei(fromID, toID)
+	maxGisei, err := search.CandidateGiseiLimit(fromID, toID, 3)
 	if err != nil {
-		b.Fatalf("最短経路の検索に失敗: %v", err)
-	}
-
-	calcResult, err := calc.Execute(shortest.StationIDs, 3)
-	if err != nil {
-		b.Fatalf("運賃計算に失敗: %v", err)
-	}
-	normalAmount := calcResult.TotalAmount()
-
-	var cheapestAmountPerDecikilo float64
-	kyotoID, kyotoExists := g.GetID("京都")
-	osakaID, osakaExists := g.GetID("大阪")
-	if kyotoExists && osakaExists {
-		kyotoToOsakaPath, err := g.FindShortestPathGisei(kyotoID, osakaID)
-		if err != nil {
-			b.Fatalf("京都->大阪の最短経路検索に失敗: %v", err)
-		}
-		kyotoToOsakaAmount, err := calc.Execute(kyotoToOsakaPath.StationIDs, 3)
-		if err != nil {
-			b.Fatalf("京都->大阪の運賃計算に失敗: %v", err)
-		}
-		cheapestAmountPerDecikilo = float64(kyotoToOsakaAmount.TotalAmount()) / float64(kyotoToOsakaPath.EigyoKilo)
-	} else {
-		cheapestAmountPerDecikilo = 130540.0 / 100.0
-	}
-
-	maxGisei := int(float64(normalAmount) / cheapestAmountPerDecikilo)
-	if maxGisei < int(shortest.GiseiKilo) {
-		maxGisei = int(shortest.GiseiKilo)
+		b.Fatal(err)
 	}
 
 	numStations := g.NumStations()
@@ -230,7 +202,7 @@ func BenchmarkSearchOptimalSplit_PureDP(b *testing.B) {
 		if dStart == unreachable || dEnd == unreachable {
 			continue
 		}
-		if dStart+dEnd <= maxGisei {
+		if dStart+dEnd <= int(maxGisei) {
 			candFlags[id] = true
 		}
 	}
