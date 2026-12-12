@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.1...kippu-navi-v6.3.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* 定期券の分割探索で距離上限の丸め誤差を防ぐ ([#1319](https://github.com/tojoryohei/kippu-navi/issues/1319)) ([147f456](https://github.com/tojoryohei/kippu-navi/commit/147f4563ca20256e51fd029f36109258c4937e4b))
+
 ## [6.3.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.0...kippu-navi-v6.3.1) (2026-12-09)
 
 
