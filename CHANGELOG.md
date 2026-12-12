@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.2...kippu-navi-v6.3.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* 第69条の区間内で完結する経路を定期券の最安候補に含める ([#1323](https://github.com/tojoryohei/kippu-navi/issues/1323)) ([285806d](https://github.com/tojoryohei/kippu-navi/commit/285806d0d0c58ef4b14fc5f02e6f40191b2e5d20))
+
 ## [6.3.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.1...kippu-navi-v6.3.2) (2026-12-12)
 
 
