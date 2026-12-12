@@ -3,31 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { manifestResponse, normalizeLaunch } from '../../src/pwa/manifest.mjs';
 import { fetchEngineAsset } from '../../workers/frontend.mjs';
 
 const origin = 'https://kippu-navi.com';
-test('マニフェストは任意のURLや追跡パラメーターを受け付けず計算条件を保持する', async () => {
-  const launch = '/split/route/pass?route=東京[東海道]熱海&months=3&noSplitStation=品川&noSplitStation=品川&utm_source=x';
-  const request = new Request(`${origin}/manifest.webmanifest?${new URLSearchParams({ launch })}`);
-  const response = manifestResponse(request);
-  const manifest = await response.json();
-  const target = new URL(manifest.start_url, origin);
-  assert.equal(manifest.id, manifest.start_url);
-  assert.equal(target.searchParams.get('route'), '東京[東海道]熱海');
-  assert.equal(target.searchParams.get('months'), '3');
-  assert.deepEqual(target.searchParams.getAll('noSplitStation'), ['品川']);
-  assert.equal(target.searchParams.has('utm_source'), false);
-  assert.equal(manifest.display, 'standalone');
-  for (const unsafe of ['//evil.test/', '/\\evil.test/', '/api/split/auto/pass', 'https://evil.test/', '/missing', '/%2e%2e/api']) {
-    assert.equal(normalizeLaunch(unsafe, origin), '/');
-  }
-  assert.equal(normalizeLaunch('/guide?from=東京', origin), '/guide');
-});
-test('旧month付き起動URLをmonthsへ統一し、両方ある場合はmonthsを優先する', () => {
-  assert.equal(normalizeLaunch('/split/auto/pass?month=1', origin), '/split/auto/pass?months=1');
-  assert.equal(normalizeLaunch('/fare/pass?month=6&months=3', origin), '/fare/pass?months=3');
-});
 test('版を厳密に指定したエンジンリクエストは現行の配信版で代用しない', async () => {
   let calls = 0;
   const response = await fetchEngineAsset(new Request(`${origin}/engine/${'a'.repeat(64)}/main.wasm`, { headers: { 'X-Kippu-Exact-Asset': '1' } }), {
@@ -124,7 +102,10 @@ test('開発・プレビュー用ミドルウェアは静的HTMLの処理前に�
     const response = { statusCode: 0, setHeader(name, value) { headers.set(name, value); }, end(value) { body = value; } };
     await middleware({ url: '/manifest.webmanifest?launch=%2Fsplit%2Fauto%2Fpass%3Fmonths%3D3', method: 'GET' }, response, () => assert.fail('must not reach static HTML'));
     assert.equal(response.statusCode, 200);
-    assert.equal(JSON.parse(body).start_url, '/split/auto/pass?months=3');
+    const manifest = JSON.parse(body);
+    assert.equal(manifest.start_url, '/');
+    assert.equal(manifest.id, '/');
+    assert.equal(manifest.display, 'standalone');
     assert.match(headers.get('content-type'), /manifest/);
   }
 });
@@ -234,11 +215,4 @@ test('再利用資材の保存失敗はインストールを失敗させ旧版�
   assert.equal(sw.stores.has('kippu-pwa-v1'), false);
   assert.equal(sw.stores.get('kippu-pwa-old'), old);
   assert.equal(await old.get('/_astro/font.woff2').text(), 'font-v1');
-});
-
-test('起動先の画面に対応する運賃オプションを保持する', () => {
-  const query = 'passengerType=child&discountId=disability&departureSingleStation=true&arrivalSingleStation=true';
-  assert.equal(normalizeLaunch('/fare/ticket?' + query, origin), '/fare/ticket?' + query);
-  assert.equal(normalizeLaunch('/split/route/ticket?' + query, origin), '/split/route/ticket?passengerType=child&discountId=disability');
-  assert.equal(normalizeLaunch('/split/auto/ticket?' + query, origin), '/split/auto/ticket');
 });

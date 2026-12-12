@@ -29,22 +29,22 @@ async function blockExternal(page: Page) {
   });
 }
 
-test("通常ブラウザは一括保存せず、追加時の検索条件をmanifestへ渡す", async ({
+test("通常ブラウザは一括保存せず、計算ページでもトップを起動先とする", async ({
   page,
 }) => {
   await blockExternal(page);
   await page.goto("/split/route/pass?route=東京[東海道]品川&months=3");
   await expect
     .poll(() => page.locator('link[rel="manifest"]').getAttribute("href"))
-    .toContain("launch=");
+    .toBe("/manifest.webmanifest");
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector<HTMLLinkElement>(
       'link[rel="manifest"]',
     )!;
     return (await fetch(link.href)).json();
   });
-  expect(manifest.start_url).toContain("months=3");
-  expect(manifest.start_url).toContain("route=");
+  expect(manifest.start_url).toBe("/");
+  expect(manifest.id).toBe("/");
   expect(
     await page.evaluate(() =>
       navigator.serviceWorker.getRegistrations().then((r) => r.length),
@@ -54,7 +54,7 @@ test("通常ブラウザは一括保存せず、追加時の検索条件をmanif
   await page.getByRole("link", { name: "きっぷナビ", exact: true }).click();
   await expect
     .poll(() => page.locator('link[rel="manifest"]').getAttribute("href"))
-    .toContain("launch=%2F");
+    .toBe("/manifest.webmanifest");
   await expect(page.locator("[data-pwa-status]")).toHaveCount(0);
   await page.goto("/about");
   await expect(page.locator("[data-pwa-mode]")).toHaveText("通常ブラウザ");
