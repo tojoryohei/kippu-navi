@@ -28,7 +28,7 @@ func NewBypassRegistry() *BypassRegistry {
 	return &BypassRegistry{}
 }
 
-// NewDefaultBypassRegistry は定期券計算で共通利用する特例区間を登録します。
+// NewDefaultBypassRegistry は旅客営業規則第69条第1項第1号から第4号までを通常の経路補正に登録します。
 func NewDefaultBypassRegistry() *BypassRegistry {
 	registry := NewBypassRegistry()
 	registry.Register(
@@ -46,6 +46,16 @@ func NewDefaultBypassRegistry() *BypassRegistry {
 	registry.Register(
 		[]string{"品川", "大井町", "大森", "蒲田", "川崎", "鶴見"},
 		[]string{"品川", "西大井", "武蔵小杉", "新川崎", "鶴見"},
+	)
+	return registry
+}
+
+// NewWholeSectionCandidateRegistry は最安モードで両端間の定期券を候補にする第1号から第5号を登録します。
+func NewWholeSectionCandidateRegistry() *BypassRegistry {
+	registry := NewDefaultBypassRegistry()
+	registry.Register(
+		[]string{"東京", "新日本橋", "馬喰町", "錦糸町", "亀戸", "平井", "新小岩", "小岩", "市川", "本八幡", "下総中山", "西船橋", "船橋", "東船橋", "津田沼", "幕張本郷", "幕張", "新検見川", "稲毛", "西千葉", "千葉", "本千葉", "蘇我"},
+		[]string{"東京", "八丁堀", "越中島", "潮見", "新木場", "葛西臨海公園", "舞浜", "新浦安", "市川塩浜", "二俣新町", "南船橋", "新習志野", "幕張豊砂", "海浜幕張", "検見川浜", "稲毛海岸", "千葉みなと", "蘇我"},
 	)
 	return registry
 }

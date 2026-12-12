@@ -15,13 +15,14 @@ type RoutePassEvaluator interface {
 
 // RoutePassCalculator は、運賃計算ページと経路指定の分割検索で共用する定期券計算器です。
 type RoutePassCalculator struct {
-	graph     graph.Graph
-	evaluator RoutePassEvaluator
-	rules     []passdomain.ResolvedBypassRule
+	graph             graph.Graph
+	evaluator         RoutePassEvaluator
+	rules             []passdomain.ResolvedBypassRule
+	wholeSectionRules []passdomain.ResolvedBypassRule
 }
 
-func NewRoutePassCalculator(g graph.Graph, evaluator RoutePassEvaluator, rules []passdomain.ResolvedBypassRule) *RoutePassCalculator {
-	return &RoutePassCalculator{g, evaluator, rules}
+func NewRoutePassCalculator(g graph.Graph, evaluator RoutePassEvaluator, rules, wholeSectionRules []passdomain.ResolvedBypassRule) *RoutePassCalculator {
+	return &RoutePassCalculator{graph: g, evaluator: evaluator, rules: rules, wholeSectionRules: wholeSectionRules}
 }
 
 type RoutePassFare struct {

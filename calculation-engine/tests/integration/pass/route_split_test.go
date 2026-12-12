@@ -18,7 +18,11 @@ func TestRoutePassSplitAgainstEnumeration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calculator := usecase.NewRoutePassCalculator(g, calc, rules)
+	wholeSectionRules, err := passdomain.NewWholeSectionCandidateRegistry().ResolveIDs(g.GetID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calculator := usecase.NewRoutePassCalculator(g, calc, rules, wholeSectionRules)
 	t.Run("北千住・綾瀬間の発売制限", func(t *testing.T) {
 		if _, err := calculator.Split([]string{"綾瀬", "北千住"}, 1, "normal"); !errors.Is(err, domain.ErrRequestedSection) {
 			t.Fatalf("綾瀬・北千住間の通し運賃のエラー = %v", err)

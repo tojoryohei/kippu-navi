@@ -7,6 +7,7 @@ import (
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/usecase"
+	"slices"
 	"testing"
 )
 
@@ -184,5 +185,29 @@ func TestAmountCalculation_Integration(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCheapestPassViaShinagawa(t *testing.T) {
+	calc, g := setup(t)
+	rules, err := passdomain.NewDefaultBypassRegistry().ResolveIDs(g.GetID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wholeSectionRules, err := passdomain.NewWholeSectionCandidateRegistry().ResolveIDs(g.GetID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calculator := usecase.NewRoutePassCalculator(g, calc, rules, wholeSectionRules)
+	path, err := calculator.ResolvePath([]string{"新川崎", "武蔵小杉", "西大井", "品川", "大井町"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fare, err := calculator.Calculate(path, 6, "cheapest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(fare.CorrectedPath, []string{"品川", "大井町", "大森", "蒲田", "川崎", "鶴見"}) || fare.Fare+fare.BarrierFreeFee+fare.Charge != 41630 {
+		t.Fatalf("品川・鶴見間の6か月定期を期待: %+v", fare)
 	}
 }

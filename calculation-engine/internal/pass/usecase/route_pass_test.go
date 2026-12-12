@@ -30,7 +30,7 @@ func TestRoutePassCorrectionAndExtensionBoundaries(t *testing.T) {
 		}
 		return &CalculationResult{Fare: amount * months, BarrierFreeFee: 7 * months, Charge: 11 * months}, nil
 	})
-	calculator := NewRoutePassCalculator(g, evaluator, rules)
+	calculator := NewRoutePassCalculator(g, evaluator, rules, rules)
 	for _, months := range []int{1, 3, 6} {
 		for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
 			result, err := calculator.Split([]string{"B", "C"}, months, mode)
@@ -99,7 +99,7 @@ func TestRoutePassResolvePathRejectsOversizedRoutes(t *testing.T) {
 		names[i] = name
 		g.GetOrAddID(name)
 	}
-	calculator := NewRoutePassCalculator(g, nil, nil)
+	calculator := NewRoutePassCalculator(g, nil, nil, nil)
 	if _, err := calculator.ResolvePath(names); err != domain.ErrInvalidPath {
 		t.Fatalf("ResolvePath エラー = %v, 期待値 %v", err, domain.ErrInvalidPath)
 	}
@@ -119,12 +119,42 @@ func TestRoutePassCheapestRejectsLoopedExtensionCandidate(t *testing.T) {
 		}
 		return &CalculationResult{Fare: amount}, nil
 	})
-	calculator := NewRoutePassCalculator(g, evaluator, rules)
+	calculator := NewRoutePassCalculator(g, evaluator, rules, rules)
 	result, err := calculator.Calculate([]int{b, c}, 1, "cheapest")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(result.CorrectedPath, []string{"B", "C"}) || result.Fare != 10 {
 		t.Fatalf("循環する候補経路が選択されています: %+v", result)
+	}
+}
+
+func TestTokyoSogaWholeSectionCandidate(t *testing.T) {
+	g := graph.NewGraph(0)
+	resolve := func(name string) (int, bool) { return g.GetOrAddID(name), true }
+	rules, err := passdomain.NewDefaultBypassRegistry().ResolveIDs(resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates, err := passdomain.NewWholeSectionCandidateRegistry().ResolveIDs(resolve)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calculator := NewRoutePassCalculator(g, nil, rules, candidates)
+	tokyoSoga := candidates[len(candidates)-1]
+	if g.GetName(tokyoSoga.ShortcutPath[0]) != "東京" || g.GetName(tokyoSoga.ShortcutPath[len(tokyoSoga.ShortcutPath)-1]) != "蘇我" {
+		t.Fatal("第5号の東京・蘇我間が未登録です")
+	}
+	if got := calculator.CorrectPath(tokyoSoga.DetourPath); !reflect.DeepEqual(got, tokyoSoga.DetourPath) {
+		t.Fatal("通常の経路補正で京葉線経由が置換されました")
+	}
+	input := []int{g.GetOrAddID("八丁堀"), g.GetOrAddID("東京"), g.GetOrAddID("新日本橋")}
+	if !containsPath(calculator.cheapestCandidates(input), tokyoSoga.ShortcutPath) {
+		t.Fatal("東京・蘇我間の総武本線・外房線経由が最安候補にありません")
+	}
+	// 京葉線の支線で両経路を結ぶ乗り方は、第5号のどちらの経路にも収まらない。
+	branch := []int{g.GetOrAddID("市川塩浜"), g.GetOrAddID("西船橋")}
+	if containsPath(calculator.cheapestCandidates(branch), tokyoSoga.ShortcutPath) {
+		t.Fatal("市川塩浜・西船橋間を通る入力に東京・蘇我間の定期券が加わりました")
 	}
 }
