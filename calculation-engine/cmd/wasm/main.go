@@ -46,6 +46,7 @@ var icGraph *graph.RailwayGraph
 var passBaseAmountCalc *usecase.CalculateAmount
 var passIcAmountCalc *usecase.CalculateAmount
 var bypassRules []passdomain.ResolvedBypassRule
+var wholeSectionRules []passdomain.ResolvedBypassRule
 
 // 乗車券用のグローバルコンポーネント
 var ticketFullGraph *ticketgraph.RailwayGraph
@@ -320,6 +321,11 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		return js.ValueOf(fmt.Sprintf("error: 駅IDの解決に失敗しました: %v", err))
 	}
 
+	wholeSectionRules, err = passdomain.NewWholeSectionCandidateRegistry().ResolveIDs(passBaseGraph.GetID)
+	if err != nil {
+		return js.ValueOf(fmt.Sprintf("error: 定期券補正候補区間の駅ID解決に失敗しました: %v", err))
+	}
+
 	// 初期化完了に伴い、一時バッファへのピン留めを解除しGCに開放
 	passTempBuffer = nil
 	passGraphInitialized = true
@@ -519,7 +525,7 @@ func getCheapestNoSplitSegmentsWasm(start, end, months int, allowOvershoot bool)
 	var bestPaths [][]int
 	var bestResults []*usecase.CalculationResult
 
-	calculator := usecase.NewRoutePassCalculator(activeGraph, passActiveAmountCalc, bypassRules)
+	calculator := usecase.NewRoutePassCalculator(activeGraph, passActiveAmountCalc, bypassRules, wholeSectionRules)
 	for _, path := range validPaths {
 		var res *usecase.CalculationResult
 		var err error
@@ -790,7 +796,7 @@ func calculateRoutePass(this js.Value, args []js.Value) interface{} {
 		calc = passIcAmountCalc
 	}
 	// 経由表示は従来のpassWasmGraphと同じ全路線のグラフを使う。
-	calculator := usecase.NewRoutePassCalculator(passBaseGraph, calc, bypassRules)
+	calculator := usecase.NewRoutePassCalculator(passBaseGraph, calc, bypassRules, wholeSectionRules)
 	path, err := calculator.ResolvePath(names)
 	if err != nil {
 		return routeTicketError(err)
@@ -821,7 +827,7 @@ func calculateRouteSplitPass(this js.Value, args []js.Value) interface{} {
 	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
 		return routeTicketError(err)
 	}
-	calculator := usecase.NewRoutePassCalculator(passBaseGraph, passBaseAmountCalc, bypassRules)
+	calculator := usecase.NewRoutePassCalculator(passBaseGraph, passBaseAmountCalc, bypassRules, wholeSectionRules)
 	if req.CandidatesOnly {
 		names, err := calculator.SplitCandidates(req.StationNames, req.CalculationMode)
 		if err != nil {

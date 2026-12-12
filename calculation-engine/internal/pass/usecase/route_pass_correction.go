@@ -1,5 +1,7 @@
 package usecase
 
+import passdomain "calculation-engine/internal/pass/domain"
+
 func (c *RoutePassCalculator) CorrectPath(path []int) []int {
 	for _, rule := range c.rules {
 		if index, ok := findSubslice(path, rule.DetourPath); ok {
@@ -125,6 +127,12 @@ func (c *RoutePassCalculator) cheapestCandidates(path []int) [][]int {
 		}
 	}
 
+	// 第69条の一組の中で乗車が完結すれば、両端間の定期券でどちらの経路にも乗車できる。
+	for _, rule := range c.wholeSectionRules {
+		if withinBypassRule(path, rule) && !containsPath(finalCorrected, rule.ShortcutPath) {
+			finalCorrected = append(finalCorrected, rule.ShortcutPath)
+		}
+	}
 	return finalCorrected
 }
 
@@ -166,4 +174,24 @@ func getSubpathOnRule(rulePath []int, from, to int) []int {
 		}
 		return res
 	}
+}
+
+func withinBypassRule(path []int, rule passdomain.ResolvedBypassRule) bool {
+	for i := 1; i < len(path); i++ {
+		from, to := path[i-1], path[i]
+		if !hasStationPair(rule.ShortcutPath, from, to) && !hasStationPair(rule.DetourPath, from, to) {
+			return false
+		}
+	}
+	return len(path) >= 2
+}
+
+func hasStationPair(path []int, from, to int) bool {
+	for i := 1; i < len(path); i++ {
+		a, b := path[i-1], path[i]
+		if (a == from && b == to) || (a == to && b == from) {
+			return true
+		}
+	}
+	return false
 }
