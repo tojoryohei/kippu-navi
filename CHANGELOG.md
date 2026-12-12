@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.4.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.3...kippu-navi-v6.4.0) (2026-12-12)
+
+
+### Features
+
+* PWAの起動先をトップページに統一 ([#1325](https://github.com/tojoryohei/kippu-navi/issues/1325)) ([b3e1142](https://github.com/tojoryohei/kippu-navi/commit/b3e1142e925befc75a052aa5552b5b1e674ad57b))
+
 ## [6.3.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.2...kippu-navi-v6.3.3) (2026-12-12)
 
 
