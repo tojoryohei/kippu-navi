@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.3...kippu-navi-v6.3.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* 忍者AdMaxの広告を別オリジンに隔離して描画エラーを解消 ([#1340](https://github.com/tojoryohei/kippu-navi/issues/1340)) ([9d01b5f](https://github.com/tojoryohei/kippu-navi/commit/9d01b5f1d59b909296a836e99e767a352fd2b468))
+
 ## [6.3.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.2...kippu-navi-v6.3.3) (2026-12-12)
 
 
