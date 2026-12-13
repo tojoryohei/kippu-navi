@@ -246,12 +246,12 @@ func (g *RailwayGraph) FindShortestPathGiseiSuburban(startID, endID int, areaID 
 	})
 }
 
-// FindShortestPathEigyoSuburban は対象の近郊区間に限定した最短営業キロ経路を検索します。
-func (g *RailwayGraph) FindShortestPathEigyoSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
-	return g.FindShortestPathWithFilter(startID, endID, func(fromID, toID int, edge *domain.Edge) domain.DeciKilo {
-		return edge.EigyoKilo + g.getTieBreakerWeight(fromID, toID)
+// FindShortestPathEigyoLocalSuburban は対象の近郊区間の地方交通線のみを通る最短営業キロ経路を検索します。
+func (g *RailwayGraph) FindShortestPathEigyoLocalSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
+	return g.FindShortestPathWithFilter(startID, endID, func(_, _ int, edge *domain.Edge) domain.DeciKilo {
+		return edge.EigyoKilo
 	}, func(edge *domain.Edge) bool {
-		return edge.SuburbanArea == areaID
+		return edge.SuburbanArea == areaID && edge.IsLocal && edge.Company != domain.Other
 	})
 }
 

@@ -78,7 +78,7 @@ func TestPricingComparesExistingExtensionsAfterDiscount(t *testing.T) {
 
 func TestPricingSuburbanComparesUndiscountedAdultFares(t *testing.T) {
 	g := graph.NewGraph(5)
-	addFareExtensionEdge(g, "A", "B", 80, domain.JRCentral)
+	addFareExtensionEdge(g, "A", "B", 95, domain.JRCentral)
 	addFareExtensionEdge(g, "A", "X", 50, domain.JREast)
 	addFareExtensionEdge(g, "X", "B", 50, domain.JREast)
 	addFareExtensionEdge(g, "B", "C", 10, domain.Other)
@@ -90,7 +90,8 @@ func TestPricingSuburbanComparesUndiscountedAdultFares(t *testing.T) {
 				edge.SuburbanArea = domain.SuburbanAreaTokyo
 			}
 			if (g.GetName(id) == "A" && g.GetName(edge.ToID) == "B") || (g.GetName(id) == "B" && g.GetName(edge.ToID) == "A") {
-				edge.GiseiKilo = 1000
+				edge.IsLocal = true
+				edge.GiseiKilo = 105
 			}
 		}
 	}

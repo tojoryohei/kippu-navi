@@ -176,8 +176,8 @@ func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJR
 	if result, err := s.findShortestPathGisei(startID, endID, jrArea, g); err == nil {
 		appendCandidate(result.StationIDs)
 	}
-	// 2. 最短営業キロ経路
-	if result, err := s.findShortestPathEigyo(startID, endID, jrArea, g); err == nil {
+	// 2. 地方交通線のみで完結すると運賃表が変わるため、同じ近郊区間内で別途探索する。
+	if result, err := s.findShortestPathEigyoLocal(startID, endID, jrArea, g); err == nil {
 		appendCandidate(result.StationIDs)
 	}
 	// 3. 電車特定区間内の最短営業キロ経路
@@ -249,13 +249,13 @@ func (s *SuburbanAreaCorrector) findShortestPathGisei(startID, endID int, jrArea
 	return nil, fmt.Errorf("グラフがFindShortestPathGiseiSuburbanに対応していません")
 }
 
-func (s *SuburbanAreaCorrector) findShortestPathEigyo(startID, endID int, jrArea domain.SuburbanAreaID, g graph.Graph) (*graph.PathResult, error) {
+func (s *SuburbanAreaCorrector) findShortestPathEigyoLocal(startID, endID int, jrArea domain.SuburbanAreaID, g graph.Graph) (*graph.PathResult, error) {
 	if f, ok := g.(interface {
-		FindShortestPathEigyoSuburban(int, int, domain.SuburbanAreaID) (*graph.PathResult, error)
+		FindShortestPathEigyoLocalSuburban(int, int, domain.SuburbanAreaID) (*graph.PathResult, error)
 	}); ok {
-		return f.FindShortestPathEigyoSuburban(startID, endID, jrArea)
+		return f.FindShortestPathEigyoLocalSuburban(startID, endID, jrArea)
 	}
-	return nil, fmt.Errorf("グラフがFindShortestPathEigyoSuburbanに対応していません")
+	return nil, fmt.Errorf("グラフがFindShortestPathEigyoLocalSuburbanに対応していません")
 }
 
 func (s *SuburbanAreaCorrector) findShortestPathEigyoTrainSpecific(startID, endID int, g graph.Graph) (*graph.PathResult, error) {
