@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.4...kippu-navi-v6.3.5) (2026-12-13)
+
+
+### Bug Fixes
+
+* 大都市近郊区間の最安運賃候補に地方交通線のみの経路を採用 ([#1345](https://github.com/tojoryohei/kippu-navi/issues/1345)) ([5a6942a](https://github.com/tojoryohei/kippu-navi/commit/5a6942ae299db4c8b8f8c7d62ac2609b49766cbd))
+
 ## [6.3.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.3...kippu-navi-v6.3.4) (2026-12-13)
 
 
