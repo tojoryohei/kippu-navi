@@ -106,3 +106,25 @@ func TestSuburbanAreaCorrector_Integration(t *testing.T) {
 		})
 	}
 }
+
+func TestSuburbanLocalLineFare(t *testing.T) {
+	calculator, g := setupPricedRoute(t)
+	// 王寺経由より営業キロも擬制キロも長い桜井経由が、地方交通線のみの運賃で安くなる。
+	for _, destination := range []string{"紀伊小倉", "布施屋", "千旦"} {
+		t.Run(destination, func(t *testing.T) {
+			from, _ := g.GetID("奈良")
+			to, _ := g.GetID(destination)
+			path, err := g.FindShortestPathGisei(from, to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := calculator.CalculateWithPricing(path.StationIDs, nil, "normal", usecase.TicketPricingOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Fare != 1880 {
+				t.Errorf("奈良→%sの運賃 = %d円、期待値 1880円", destination, got.Fare)
+			}
+		})
+	}
+}

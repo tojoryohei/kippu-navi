@@ -11,10 +11,10 @@ import (
 
 type mockSuburbanGraph struct {
 	graph.Graph
-	edges         map[int][]ticketdomain.TicketEdge
-	shortestPaths map[string]*graph.PathResult
-	eigyoPaths    map[string]*graph.PathResult
-	trainPaths    map[string]*graph.PathResult
+	edges           map[int][]ticketdomain.TicketEdge
+	shortestPaths   map[string]*graph.PathResult
+	localEigyoPaths map[string]*graph.PathResult
+	trainPaths      map[string]*graph.PathResult
 }
 
 func (m *mockSuburbanGraph) GetEdges(stationID int) []ticketdomain.TicketEdge {
@@ -42,9 +42,9 @@ func (m *mockSuburbanGraph) FindShortestPathGiseiSuburban(startID, endID int, ar
 	return nil, fmt.Errorf("見つかりません")
 }
 
-func (m *mockSuburbanGraph) FindShortestPathEigyoSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*graph.PathResult, error) {
+func (m *mockSuburbanGraph) FindShortestPathEigyoLocalSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*graph.PathResult, error) {
 	key := string(rune(startID)) + "-" + string(rune(endID))
-	if p, ok := m.eigyoPaths[key]; ok {
+	if p, ok := m.localEigyoPaths[key]; ok {
 		return p, nil
 	}
 	return nil, fmt.Errorf("未実装です")
@@ -131,7 +131,7 @@ func TestSuburbanAreaCorrectorKeepsPrivateSectionAndChoosesCheapestPerJRSegment(
 			"\x01-\x02": {StationIDs: []int{1, 6, 2}},
 			"\x03-\x05": {StationIDs: []int{3, 7, 5}},
 		},
-		eigyoPaths: map[string]*graph.PathResult{
+		localEigyoPaths: map[string]*graph.PathResult{
 			"\x01-\x02": {StationIDs: []int{1, 8, 2}},
 			"\x03-\x05": {StationIDs: []int{3, 9, 5}},
 		},
@@ -185,7 +185,7 @@ func TestSuburbanAreaCorrectorEvaluatesEachJRSegmentIndependently(t *testing.T) 
 			"\x03-\x04": {StationIDs: []int{3, 9, 4}},
 			"\x05-\x07": {StationIDs: []int{5, 10, 7}},
 		},
-		eigyoPaths: map[string]*graph.PathResult{
+		localEigyoPaths: map[string]*graph.PathResult{
 			"\x01-\x02": {StationIDs: []int{1, 11, 2}},
 			"\x03-\x04": {StationIDs: []int{3, 12, 4}},
 			"\x05-\x07": {StationIDs: []int{5, 13, 7}},
