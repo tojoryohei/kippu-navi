@@ -109,7 +109,7 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
           "Service-Worker-Allowed": "/",
         });
         res.end(
-          publish || broken
+          req.url === "/sw.js?release=new" || broken
             ? `const RELEASE = ${JSON.stringify(broken ? brokenRelease : nextRelease)};\n${script.slice(script.indexOf("\n") + 1)}`
             : script,
         );
@@ -221,17 +221,18 @@ test("新版はすべての旧画面を閉じるまで待機し、次に開い�
       .toBe(true);
     broken = false;
     publish = true;
-    await page.evaluate(async () => {
-      // 失敗版と同じスコープで、正常版の更新ジョブを明示的に開始する。
-      await navigator.serviceWorker.register("/sw.js?release=new", {
-        scope: "/",
-        updateViaCache: "none",
-      });
-    });
-    await expect(page.locator("[data-pwa-storage]")).toHaveText(
-      /保存中（[1-9]\d?%）/,
-    );
-    releaseDownload();
+    // 登録の完了を待つ間にも保存進捗を確認し、保留中のダウンロードを再開する。
+    await Promise.all([
+      page.evaluate(async () => {
+        await navigator.serviceWorker.register("/sw.js?release=new", {
+          scope: "/",
+          updateViaCache: "none",
+        });
+      }),
+      expect(page.locator("[data-pwa-storage]"))
+        .toHaveText(/保存中（[1-9]\d?%）/, { timeout: 30000 })
+        .finally(releaseDownload),
+    ]);
     await expect(page.locator("[data-pwa-state]")).toHaveText(
       "次回起動で反映予定",
       { timeout: 60000 },
