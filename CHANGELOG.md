@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.5...kippu-navi-v6.3.6) (2026-12-14)
+
+
+### Bug Fixes
+
+* 広告専用オリジンで忍者AdMaxのパスバック描画を許可 ([#1354](https://github.com/tojoryohei/kippu-navi/issues/1354)) ([2d247ab](https://github.com/tojoryohei/kippu-navi/commit/2d247ab4f54a22d9d76dbe536213f92183291d5e))
+
 ## [6.3.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.4...kippu-navi-v6.3.5) (2026-12-13)
 
 
