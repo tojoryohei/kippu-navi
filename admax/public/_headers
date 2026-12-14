@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox; default-src https: data: blob:; script-src https: 'unsafe-inline'; style-src https: 'unsafe-inline'; frame-ancestors https://kippu-navi.com https://staging.kippu-navi.com; object-src 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox; default-src https: data: blob:; script-src https: 'unsafe-inline' 'unsafe-eval'; style-src https: 'unsafe-inline'; frame-ancestors https://kippu-navi.com https://staging.kippu-navi.com; object-src 'none'; base-uri 'none'; form-action 'none'
   Referrer-Policy: strict-origin
   X-Robots-Tag: noindex
   Permissions-Policy: camera=(), microphone=(), geolocation=()
