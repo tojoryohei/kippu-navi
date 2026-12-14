@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.8](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.7...kippu-navi-v6.3.8) (2026-12-14)
+
+
+### Bug Fixes
+
+* 本文リンクとパンくずの装飾を統一し、新規タブのリンクにアイコンを表示する ([#1358](https://github.com/tojoryohei/kippu-navi/issues/1358)) ([1f8c45e](https://github.com/tojoryohei/kippu-navi/commit/1f8c45ec733980a8207efb92353c821beb360886))
+
 ## [6.3.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.6...kippu-navi-v6.3.7) (2026-12-14)
 
 
