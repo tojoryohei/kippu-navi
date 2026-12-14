@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.6...kippu-navi-v6.3.7) (2026-12-14)
+
+
+### Bug Fixes
+
+* PC広告を幅1280pxから表示し、データページの幅を解説記事に揃える ([#1355](https://github.com/tojoryohei/kippu-navi/issues/1355)) ([3e550b0](https://github.com/tojoryohei/kippu-navi/commit/3e550b08758ecc97c45446861b9d154bd29bca08))
+
 ## [6.3.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.5...kippu-navi-v6.3.6) (2026-12-14)
 
 
