@@ -32,6 +32,31 @@ body {
   color: var(--foreground);
 }
 
+@layer components {
+  a {
+    text-underline-offset: 3px;
+  }
+
+  .text-link, .article-body a, .api-docs a, .data-table a {
+    @apply text-blue-700 underline hover:text-blue-800;
+  }
+
+  .nav-link {
+    @apply transition-colors hover:text-blue-600 hover:underline;
+  }
+
+  a[target="_blank"]::after {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    margin-inline-start: 0.15em;
+    background-color: currentColor;
+    mask: url("/icons/external-link.svg") center / contain no-repeat;
+  }
+}
+
 /* 共通選択UIの全状態を外部CSSで描画する。 */
 .station-select, .line-select { width: 100%; position: relative; }
 .station-select-control, .line-select-control {

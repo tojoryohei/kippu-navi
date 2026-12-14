@@ -213,10 +213,7 @@ const infoBodyClass = "space-y-4 leading-relaxed text-slate-600";
             <li>
               <strong>大阪〜岐阜は5枚に分けると530円安くなります。</strong>
               東海道線経由で、1枚なら3,080円、5枚なら合計2,550円です。
-              <a
-                class="text-blue-700 underline"
-                href="/articles/popular-routes"
-              >
+              <a class="text-link" href="/articles/popular-routes">
                 大阪〜岐阜の分割駅と運賃を見る
               </a>
             </li>
@@ -231,13 +228,13 @@ const infoBodyClass = "space-y-4 leading-relaxed text-slate-600";
           </ul>
           <div class="grid gap-4 sm:grid-cols-2">
             <a
-              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
+              class="text-link rounded-xl border border-blue-100 p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
               href="/articles/split-ticket-case-study"
             >
               安くなる場合・ならない場合の計算例
             </a>
             <a
-              class="rounded-xl border border-blue-100 p-4 text-blue-700 underline"
+              class="text-link rounded-xl border border-blue-100 p-4 transition-colors hover:border-blue-400 hover:bg-blue-50"
               href="/articles/calculation-scope"
             >
               計算の対象と購入前の確認事項
@@ -290,7 +287,7 @@ const infoBodyClass = "space-y-4 leading-relaxed text-slate-600";
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="text-blue-600 hover:underline"
+                        class="text-link"
                         title="GitHubで確認する"
                       >
                         {item.version}

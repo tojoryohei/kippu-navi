@@ -23,11 +23,11 @@ import {
     </p>
     <p>
       基本運賃の算出方法は
-      <a class="text-blue-700 underline" href="/articles/jr-fare-system">
+      <a class="text-link" href="/articles/jr-fare-system">
         JR運賃の仕組み
       </a>
       、実際の計算は
-      <a class="text-blue-700 underline" href="/fare/ticket">
+      <a class="text-link" href="/fare/ticket">
         運賃計算機
       </a>
       で確認できます。
@@ -52,7 +52,7 @@ import {
     </p>
     <p>
       作成・管理はきっぷナビ運営者が行います。誤りや不足は
-      <a class="text-blue-700 underline" href="/contact">
+      <a class="text-link" href="/contact">
         お問い合わせ
       </a>
       から路線・駅と参照資料を添えてお知らせください。
@@ -70,7 +70,7 @@ import {
     <p>
       特定運賃：
       <a
-        class="text-blue-700 underline"
+        class="text-link"
         href={specificFareSource.url}
         target="_blank"
         rel="noopener noreferrer"
@@ -86,7 +86,7 @@ import {
       {sourceFiles.map((file) => (
         <li>
           <a
-            class="break-all text-blue-700 underline"
+            class="break-all text-link"
             href={sourceUrl(file)}
             target="_blank"
             rel="noopener noreferrer"
@@ -105,14 +105,14 @@ import {
     <h2 class="section-heading">データの利用について</h2>
     <p>
       「
-      <a class="text-blue-700 underline" href="#download-heading">
+      <a class="text-link" href="#download-heading">
         データのダウンロード
       </a>
       」から取得できるCSV・JSONのデータは、そのままでも、必要な項目を抜き出したり形式を変えたりしても、ご自身のアプリやウェブサイトなどに組み込んで公開できます。事前の連絡は不要です。
     </p>
     <p>
       参照元として「きっぷナビ」の名前やリンクを掲載いただけます。掲載は任意です。元の資料は「
-      <a class="text-blue-700 underline" href="#sources">
+      <a class="text-link" href="#sources">
         出典と更新方法
       </a>
       」をご覧ください。
@@ -124,22 +124,22 @@ import {
     </h2>
     <div class="space-y-2">
       <h3 class="font-bold">営業キロ・換算キロ</h3>
-      <div class="flex flex-wrap gap-4 text-blue-700 underline">
-        <a href="/data/downloads/distances.csv" download>
+      <div class="flex flex-wrap gap-4">
+        <a class="text-link" href="/data/downloads/distances.csv" download>
           全件CSVをダウンロード
         </a>
-        <a href="/data/downloads/distances.json" download>
+        <a class="text-link" href="/data/downloads/distances.json" download>
           全件JSONをダウンロード
         </a>
       </div>
     </div>
     <div class="space-y-2">
       <h3 class="font-bold">特例運賃</h3>
-      <div class="flex flex-wrap gap-4 text-blue-700 underline">
-        <a href="/data/downloads/special-fares.csv" download>
+      <div class="flex flex-wrap gap-4">
+        <a class="text-link" href="/data/downloads/special-fares.csv" download>
           全件CSVをダウンロード
         </a>
-        <a href="/data/downloads/special-fares.json" download>
+        <a class="text-link" href="/data/downloads/special-fares.json" download>
           全件JSONをダウンロード
         </a>
       </div>

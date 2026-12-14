@@ -25,9 +25,11 @@ const categories = ["仕組み", "購入・利用", "検証・計算範囲"];
             .map((a) => (
               <a
                 href={`/articles/${a.slug}`}
-                class="content-panel transition-colors hover:border-blue-500"
+                class="group content-panel transition-colors hover:border-blue-500"
               >
-                <h3 class="text-lg font-bold text-blue-700">{a.title}</h3>
+                <h3 class="text-lg font-bold text-blue-700 group-hover:underline">
+                  {a.title}
+                </h3>
                 <p class="mt-3 text-sm leading-relaxed text-slate-600">
                   {a.description}
                 </p>
