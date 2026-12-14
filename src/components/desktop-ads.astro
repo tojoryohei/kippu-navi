@@ -1,4 +1,4 @@
-<desktop-ads class="hidden 2xl:block pointer-coarse:hidden print:hidden">
+<desktop-ads class="hidden xl:block pointer-coarse:hidden print:hidden">
   <aside aria-label="広告（左）" class="absolute top-6 left-4 w-40"></aside>
   <aside aria-label="広告（右）" class="absolute top-6 right-4 w-40"></aside>
 </desktop-ads>
@@ -6,7 +6,7 @@
 <script>
   class DesktopAds extends HTMLElement {
     private readonly desktop = matchMedia(
-      "(min-width: 96rem) and (pointer: fine) and (hover: hover)",
+      "(min-width: 80rem) and (pointer: fine) and (hover: hover)",
     );
 
     private update = () => {
