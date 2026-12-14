@@ -11,7 +11,10 @@ const isLineDetail = /^\/data\/lines\/[^/]+/.test(Astro.url.pathname);
 
 <Layout metadata={{ title, description }}>
   <div class="mx-auto max-w-4xl space-y-7 px-4 py-10 sm:px-6">
-    <nav aria-label="パンくず" class="text-sm text-blue-700">
+    <nav
+      aria-label="パンくず"
+      class="text-sm text-slate-500 [&_a]:text-blue-700 [&_a:hover]:underline"
+    >
       <a href="/">ホーム</a> / <a href="/data">データ一覧</a>
       {isLineDetail && (
         <>
@@ -49,10 +52,6 @@ const isLineDetail = /^\/data\/lines\/[^/]+/.test(Astro.url.pathname);
   }
   .data-table td {
     font-variant-numeric: tabular-nums;
-  }
-  .data-table a {
-    color: #1d4ed8;
-    text-decoration: underline;
   }
   .data-scroll {
     overflow-x: auto;

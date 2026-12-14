@@ -29,11 +29,13 @@ const sections = [
     {sections.map((section) => (
       <a
         href={section.href}
-        class="content-panel block space-y-3 transition-colors hover:border-blue-500"
+        class="group content-panel block space-y-3 transition-colors hover:border-blue-500"
       >
         <h2 class="text-xl font-bold text-blue-700">{section.title}</h2>
         <p class="leading-relaxed text-slate-600">{section.description}</p>
-        <span class="inline-block text-blue-700">一覧を見る →</span>
+        <span class="inline-block text-blue-700 group-hover:underline">
+          一覧を見る →
+        </span>
       </a>
     ))}
   </div>
