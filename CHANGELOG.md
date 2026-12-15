@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.9](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.8...kippu-navi-v6.3.9) (2026-12-15)
+
+
+### Bug Fixes
+
+* 定期券の分割候補を期間別の最小キロ単価で絞り込む ([#1366](https://github.com/tojoryohei/kippu-navi/issues/1366)) ([78ade05](https://github.com/tojoryohei/kippu-navi/commit/78ade05802c921b85bc67c9ad6afc4ed71ce4ed2))
+
 ## [6.3.8](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.7...kippu-navi-v6.3.8) (2026-12-14)
 
 
