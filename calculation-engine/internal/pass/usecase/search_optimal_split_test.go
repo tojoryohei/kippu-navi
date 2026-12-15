@@ -638,3 +638,38 @@ func (s *paritySearch) ExecuteWithOptions(a, b, months, limit int, locked []int)
 	}
 	return got, err
 }
+
+func TestMinimumFareRates(t *testing.T) {
+	g := graph.NewGraph(2)
+	a, b := g.GetOrAddID("A"), g.GetOrAddID("B")
+	g.AddEdge(passdomain.PassEdge{Edge: domain.Edge{FromID: a, ToID: b, EigyoKilo: 100, GiseiKilo: 100, Company: domain.JREast}})
+	var trunk, local, train [101]passdomain.PassPrice
+	trunk[100] = passdomain.PassPrice{OneMonth: 40000, ThreeMonth: 120000, SixMonth: 240000}
+	local[15] = passdomain.PassPrice{ThreeMonth: 15000}
+	train[1] = passdomain.PassPrice{SixMonth: 2100}
+	reg := fare.NewRegistry()
+	reg.Register(domain.JREast, fare.NewEastCalculator(trunk, local))
+	adjusted := fare.NewPathMatcher()
+	newCalc := func() *usecase.CalculateAmount {
+		return usecase.NewCalculateAmount(g, reg, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(train), fare.NewPathMatcher(), adjusted, nil)
+	}
+	want := [3]usecase.FareRate{{Amount: 40000, Distance: 1000}, {Amount: 15000, Distance: 150}, {Amount: 2100, Distance: 10}}
+	if got, err := newCalc().MinimumFareRates(); err != nil || got != want {
+		t.Fatalf("運賃表の最小キロ単価 = %v, 期待値 %v, err=%v", got, want, err)
+	}
+	if err := adjusted.Insert([]int{a, b}, passdomain.PassPrice{OneMonth: 3600, ThreeMonth: 9200}); err != nil {
+		t.Fatal(err)
+	}
+	// 1箇月だけ、バリアフリー料金を加えても運賃表のキロ単価を下回る。
+	want[0] = usecase.FareRate{Amount: 3900, Distance: 100}
+	calc := newCalc()
+	if got, err := calc.MinimumFareRates(); err != nil || got != want {
+		t.Fatalf("調整運賃を含む最小キロ単価 = %v, 期待値 %v, err=%v", got, want, err)
+	}
+	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc)
+	search := usecase.NewOnDemandSearch(g, split, nil, 0)
+	// 3箇月の通し運賃10,100円を地方交通線のキロ単価1,000円/kmで割る。
+	if got, err := search.CandidateGiseiLimit(a, b, 3); err != nil || got != 101 {
+		t.Fatalf("探索上限 = %d, 期待値 101, err=%v", got, err)
+	}
+}

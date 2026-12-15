@@ -5,6 +5,8 @@ import (
 	passdomain "calculation-engine/internal/pass/domain"
 	"errors"
 	"fmt"
+	"iter"
+	"maps"
 )
 
 var ErrCalculatorNotFound = errors.New("指定された会社のCalculatorが見つかりません")
@@ -39,4 +41,9 @@ func (r *Registry) Get(id domain.CompanyID) (Calculator, error) {
 		return nil, fmt.Errorf("運賃: companyID=%d: %w", id, ErrCalculatorNotFound)
 	}
 	return calc, nil
+}
+
+// Calculators は登録されている各社の運賃計算機を返す。
+func (r *Registry) Calculators() iter.Seq[Calculator] {
+	return maps.Values(r.calcs)
 }

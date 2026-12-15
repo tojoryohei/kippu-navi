@@ -249,6 +249,23 @@ func run(args []string) (runErr error) {
 	}
 	wgFares.Wait()
 
+	rates, err := amountCalc.MinimumFareRates()
+	if err != nil {
+		return err
+	}
+	size := numStations * numStations
+	for i, month := range months {
+		if rates[i].Amount == 0 {
+			return fmt.Errorf("%d箇月の最小キロ単価を算出できません", month)
+		}
+		if err := validateFareRate(baseGraph, month, rates[i], baseFares[i*size:(i+1)*size], baseDistGisei); err != nil {
+			return fmt.Errorf("通常の定期券: %w", err)
+		}
+		if err := validateFareRate(icGraph, month, rates[i], icFares[i*size:(i+1)*size], icDistGisei); err != nil {
+			return fmt.Errorf("IC定期券: %w", err)
+		}
+	}
+
 	log.Printf("サーバー用バイナリファイルを書き出しています: %s", outputServerBin)
 	outServerFile, err := os.Create(outputServerBin)
 	if err != nil {
@@ -355,4 +372,20 @@ func reverseSlice(s []int) []int {
 		res[len(s)-1-i] = v
 	}
 	return res
+}
+
+// 分割候補の絞り込みに使うキロ単価が、どの通し運賃のキロ単価も上回らないことを確かめる。
+func validateFareRate(g *graph.RailwayGraph, months int, lower usecase.FareRate, fares []int32, distances [][]domain.DeciKilo) error {
+	n := g.NumStations()
+	for idx, amount := range fares {
+		if amount <= 0 {
+			continue
+		}
+		from, to := idx/n, idx%n
+		rate := usecase.FareRate{Amount: int(amount), Distance: distances[from][to]}
+		if rate.LessThan(lower) {
+			return fmt.Errorf("%s〜%s %d箇月のキロ単価（%d円/%dデシキロ）が探索の下限（%d円/%dデシキロ）を下回ります", g.GetName(from), g.GetName(to), months, rate.Amount, rate.Distance, lower.Amount, lower.Distance)
+		}
+	}
+	return nil
 }

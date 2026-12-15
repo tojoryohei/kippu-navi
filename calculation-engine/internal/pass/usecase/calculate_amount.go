@@ -7,6 +7,7 @@ import (
 	"calculation-engine/internal/pass/graph"
 	"calculation-engine/internal/pass/infra/fareio"
 	"fmt"
+	"sync"
 )
 
 // CalculateAmount は経路から定期運賃を計算するユースケースです。
@@ -20,6 +21,7 @@ type CalculateAmount struct {
 	specificFarePathMatcher *fare.PathMatcher
 	adjustedFarePathMatcher *fare.PathMatcher
 	privateFareReg          *fareio.PrivateFareRegistry
+	minimumRates            func() ([3]FareRate, error)
 }
 
 // NewCalculateAmount は新しい CalculateAmount を作成します。
@@ -33,7 +35,7 @@ func NewCalculateAmount(
 	adjustedFarePathMatcher *fare.PathMatcher,
 	privateFareReg *fareio.PrivateFareRegistry,
 ) *CalculateAmount {
-	return &CalculateAmount{
+	calc := &CalculateAmount{
 		graph:                   g,
 		reg:                     reg,
 		addonFareReg:            addonFareReg,
@@ -43,6 +45,8 @@ func NewCalculateAmount(
 		adjustedFarePathMatcher: adjustedFarePathMatcher,
 		privateFareReg:          privateFareReg,
 	}
+	calc.minimumRates = sync.OnceValues(calc.computeMinimumRates)
+	return calc
 }
 
 type companyStats struct {
@@ -140,6 +144,10 @@ func (u *CalculateAmount) Execute(path []int, months int) (*CalculationResult, e
 		return nil, err
 	}
 
+	return u.calculateFare(path, summary, months)
+}
+
+func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, months int) (*CalculationResult, error) {
 	var totalFare int
 	var barrierFreeFee int
 	var limitedExpressCharge int
