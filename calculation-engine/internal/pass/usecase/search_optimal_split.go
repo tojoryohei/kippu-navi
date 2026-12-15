@@ -87,38 +87,17 @@ func (u *SearchOptimalSplit) CandidateGiseiLimit(startID, endID, months int) (do
 		return 0, fmt.Errorf("searchOptimalSplit: 最短経路の運賃計算に失敗: %w", err)
 	}
 
-	normalAmount := calcResult.TotalAmount()
-
-	var referenceAmount int
-	referenceDistance := domain.DeciKilo(100)
-	kyotoID, kyotoExists := u.graph.GetID("京都")
-	osakaID, osakaExists := u.graph.GetID("大阪")
-
-	if kyotoExists && osakaExists {
-		kyotoToOsakaPath, err := u.graph.FindShortestPathGisei(kyotoID, osakaID)
-		if err != nil {
-			return 0, fmt.Errorf("searchOptimalSplit: 京都 -> 大阪の探索に失敗: %w", err)
-		}
-
-		kyotoToOsakaAmount, err := u.split.calc.Execute(kyotoToOsakaPath.StationIDs, months)
-		if err != nil {
-			return 0, fmt.Errorf("searchOptimalSplit: 京都 -> 大阪の運賃計算に失敗: %w", err)
-		}
-		referenceAmount = kyotoToOsakaAmount.TotalAmount()
-		referenceDistance = kyotoToOsakaPath.EigyoKilo
-	} else if months == 1 {
-		referenceAmount = 45780
-	} else if months == 3 {
-		referenceAmount = 130540
-	} else {
-		referenceAmount = 236070
+	rates, err := u.split.calc.MinimumFareRates()
+	if err != nil {
+		return 0, err
 	}
-	if referenceAmount <= 0 || referenceDistance <= 0 {
-		return 0, fmt.Errorf("searchOptimalSplit: 基準運賃または営業キロが不正です（%d円、%dデシキロ）", referenceAmount, referenceDistance)
+	rate := rates[monthToIndex(months)]
+	if rate.Amount == 0 {
+		// キロ単価を算出できないグラフでは距離で候補を絞らない。
+		return math.MaxInt, nil
 	}
-
-	// 上限ちょうどの候補駅を丸め誤差で除外しないよう、最後に一度だけ整数除算する。
-	limit := int64(normalAmount) * int64(referenceDistance) / int64(referenceAmount)
+	// 上限ちょうどの駅を除外しないように、最後に一度だけ整数除算する。
+	limit := int64(calcResult.TotalAmount()) * int64(rate.Distance) / int64(rate.Amount)
 	return max(shortest.GiseiKilo, domain.DeciKilo(limit)), nil
 }
 

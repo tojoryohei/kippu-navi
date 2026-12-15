@@ -229,3 +229,35 @@ func BenchmarkSearchOptimalSplit_PureDP(b *testing.B) {
 	b.StopTimer()
 	usecase.PutDPScratchForTest(scratch)
 }
+
+func TestCandidateGiseiLimitSharedRates(t *testing.T) {
+	calc, base := setup(t)
+	g := base.(*graph.RailwayGraph)
+	ic, err := graph.NewIcPassGraph(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, ok1 := g.GetID("京都")
+	to, ok2 := g.GetID("大阪")
+	if !ok1 || !ok2 {
+		t.Fatal("京都または大阪が見つかりません")
+	}
+	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc)
+	for name, network := range map[string]*graph.RailwayGraph{"通常": g, "IC": ic} {
+		search := usecase.NewOnDemandSearch(network, split, nil, 0)
+		// 1・3箇月は元町〜北新地、6箇月は名古屋〜四日市のキロ単価を使う。
+		for months, want := range map[int]int{
+			1: 17140 * 326 / 12830,
+			3: 48870 * 326 / 36620,
+			6: 87120 * 372 / 71060,
+		} {
+			got, err := search.CandidateGiseiLimit(from, to, months)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if int(got) != want {
+				t.Errorf("%s %d箇月の探索上限 = %d, 期待値 %d", name, months, got, want)
+			}
+		}
+	}
+}

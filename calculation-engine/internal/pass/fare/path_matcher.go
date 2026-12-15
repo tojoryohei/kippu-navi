@@ -133,6 +133,16 @@ func (m *PathMatcher) Insert(path []int, fare passdomain.PassPrice) error {
 	return nil
 }
 
+// Paths は登録経路と運賃を片方向だけ返します。経路は読み取り専用です。
+func (m *PathMatcher) Paths(yield func([]int, passdomain.PassPrice) bool) {
+	for _, entry := range m.table {
+		path := entry.Path
+		if len(path) >= 2 && path[0] < path[len(path)-1] && !yield(path, entry.Fare) {
+			return
+		}
+	}
+}
+
 // Search は指定された経路に完全に一致する特定区間運賃があるか検索します。
 func (m *PathMatcher) Search(path []int) (passdomain.PassPrice, bool) {
 	if m.table == nil {
