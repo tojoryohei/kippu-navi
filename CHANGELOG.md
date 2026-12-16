@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.3.10](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.9...kippu-navi-v6.3.10) (2026-12-16)
+
+
+### Bug Fixes
+
+* 新幹線と在来線で同一区間を往復する経路の重複を検出 ([#1371](https://github.com/tojoryohei/kippu-navi/issues/1371)) ([48c940a](https://github.com/tojoryohei/kippu-navi/commit/48c940aa25b14930c4c96da9b01113c002784f10))
+
 ## [6.3.9](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.8...kippu-navi-v6.3.9) (2026-12-15)
 
 
