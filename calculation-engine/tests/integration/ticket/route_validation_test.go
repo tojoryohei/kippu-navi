@@ -16,6 +16,9 @@ func TestRouteTicketRejectsOverlap(t *testing.T) {
 	c, g := setupPricedRoute(t)
 	for _, names := range [][]string{
 		{"鶯谷", "上野", "大宮"},
+		{"仙台", "古川", "くりこま高原", "一ノ関", "有壁", "清水原", "花泉", "油島", "石越", "（北）新田", "梅ケ沢", "瀬峰", "田尻", "小牛田", "松山町", "鹿島台", "品井沼", "愛宕", "松島", "塩釜", "国府多賀城", "陸前山王", "岩切", "東仙台", "仙台"},
+		{"北上", "水沢江刺", "一ノ関", "山ノ目", "平泉", "前沢", "陸中折居", "水沢", "金ケ崎", "六原", "北上"},
+		{"三島", "（東）新富士", "静岡", "東静岡", "草薙", "清水", "興津", "由比", "蒲原", "新蒲原", "富士川", "富士", "吉原", "東田子の浦", "原", "片浜", "沼津", "三島"},
 		{"新大阪", "京都", "米原", "彦根"},
 		{"天童", "山形", "北山形"},
 		{"（北）福島", "米沢", "関根"},
@@ -61,6 +64,33 @@ func TestRouteTicketRejectsOverlap(t *testing.T) {
 					_, err = c.Split(steps, mode)
 					assertDuplicate(err)
 				})
+			}
+		}
+	}
+}
+
+func TestArticle16_2SeparateLines(t *testing.T) {
+	c, _ := setupPricedRoute(t)
+	for _, route := range []string{
+		"古川 くりこま高原 一ノ関 有壁 清水原 花泉 油島 石越 （北）新田 梅ケ沢 瀬峰 田尻 小牛田 松山町 鹿島台 品井沼 愛宕 松島 塩釜 国府多賀城 陸前山王 岩切 東仙台 仙台",
+		"仙台 古川 くりこま高原 一ノ関 有壁",
+		"仙台 古川 くりこま高原 一ノ関 有壁 清水原 花泉 油島 石越 （北）新田 梅ケ沢 瀬峰 田尻 小牛田 上涌谷",
+		"仙台 古川 くりこま高原 一ノ関 山ノ目 平泉",
+	} {
+		var steps []usecase.ViaStep
+		for _, name := range strings.Fields(route) {
+			steps = append(steps, usecase.ViaStep{StationName: name})
+		}
+		path, err := c.ResolvePath(steps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
+			if _, _, err := c.Calculate(path, steps, mode); err != nil {
+				t.Errorf("%s (%s): %v", route, mode, err)
+			}
+			if _, err := c.Split(steps, mode); err != nil {
+				t.Errorf("分割 %s (%s): %v", route, mode, err)
 			}
 		}
 	}
