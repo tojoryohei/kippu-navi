@@ -429,11 +429,39 @@ func (c *SpecificSectionCorrector) Correct(path []int, g graph.Graph) ([]int, er
 
 type ShinkansenOverlapCorrector struct {
 	// 新幹線の特例区間を在来線の駅配列に展開するマッピング
-	mappings [][]string
+	mappings overlapMappings
 
 	// 控除する重複区間のルール
 	overlapDeductions [][]string
 }
+
+// 新幹線の乗車区間と、それに対応する在来線の駅列。どちらも両端を含む。
+type overlapMapping struct {
+	shinkansen, conventional []string
+	// 第16条の2第2項では、逆向きの在来線区間も通しで乗ることが展開の条件。
+	returnVia []string
+}
+
+// 乗車方向ごとに先頭駅で引けるようにする。
+type overlapMappings map[string][]overlapMapping
+
+func (m overlapMappings) addAdjacent(routes ...[]string) {
+	for _, route := range routes {
+		start, end := route[0], route[len(route)-1]
+		m[start] = append(m[start], overlapMapping{shinkansen: []string{start, end}, conventional: route})
+		m[end] = append(m[end], overlapMapping{shinkansen: []string{end, start}, conventional: reverseStrings(route)})
+	}
+}
+
+func (m overlapMappings) addReturn(shinkansen, conventional []string) {
+	start, end := shinkansen[0], shinkansen[len(shinkansen)-1]
+	back := reverseStrings(conventional)
+	m[start] = append(m[start], overlapMapping{shinkansen: shinkansen, conventional: conventional, returnVia: back})
+	m[end] = append(m[end], overlapMapping{shinkansen: reverseStrings(shinkansen), conventional: back, returnVia: conventional})
+}
+
+// 通常の補正で使う対応表は初期化後に変更しない。
+var defaultOverlapMappings = newOverlapMappings()
 
 func NewShinkansenOverlapCorrector() *ShinkansenOverlapCorrector {
 	// 控除対象となる折り返し区間の片道ルート（分岐駅 -> 折り返し駅）
@@ -465,50 +493,56 @@ func NewShinkansenOverlapCorrector() *ShinkansenOverlapCorrector {
 	}
 
 	return &ShinkansenOverlapCorrector{
-		mappings: [][]string{
-			{"（北）福島", "笹木野", "庭坂", "板谷", "峠", "（奥）大沢", "関根", "米沢"},
-			{"米沢", "置賜", "高畠"},
-			{"高畠", "赤湯"},
-			{"赤湯", "中川", "羽前中山", "かみのやま温泉"},
-			{"かみのやま温泉", "茂吉記念館前", "蔵王", "山形"},
-			{"山形", "北山形", "羽前千歳", "南出羽", "漆山", "高擶", "天童南", "天童"},
-			{"天童", "乱川", "神町", "さくらんぼ東根"},
-			{"さくらんぼ東根", "東根", "村山"},
-			{"村山", "袖崎", "大石田"},
-			{"大石田", "北大石田", "芦沢", "舟形", "新庄"},
-			{"熱海", "函南", "三島"},
-			{"静岡", "安倍川", "用宗", "焼津", "西焼津", "藤枝", "六合", "（東）島田", "金谷", "菊川", "掛川"},
-			{"掛川", "愛野", "袋井", "御厨", "磐田", "豊田町", "天竜川", "浜松"},
-			{"浜松", "高塚", "舞阪", "弁天島", "新居町", "鷲津", "新所原", "二川", "豊橋"},
-			{"豊橋", "西小坂井", "愛知御津", "三河大塚", "三河三谷", "蒲郡", "三河塩津", "三ケ根", "幸田", "相見", "岡崎", "西岡崎", "安城", "三河安城"},
-			{"三河安城", "東刈谷", "野田新町", "刈谷", "逢妻", "大府", "共和", "南大高", "大高", "笠寺", "熱田", "（中）金山", "尾頭橋", "名古屋"},
-			{"米原", "彦根", "南彦根", "河瀬", "稲枝", "能登川", "安土", "近江八幡", "篠原", "野洲", "守山", "栗東", "草津", "南草津", "（東）瀬田", "石山", "膳所", "大津", "山科", "京都"},
-			{"京都", "西大路", "（東）桂川", "向日町", "長岡京", "（東）山崎", "島本", "高槻", "摂津富田", "ＪＲ総持寺", "茨木", "千里丘", "岸辺", "吹田", "東淀川", "新大阪"},
-			{"西明石", "（陽）大久保", "魚住", "土山", "東加古川", "加古川", "宝殿", "曽根", "ひめじ別所", "御着", "東姫路", "姫路"},
-			{"姫路", "手柄山平和公園", "英賀保", "はりま勝原", "網干", "竜野", "相生"},
-			{"相生", "有年", "上郡", "三石", "吉永", "和気", "熊山", "万富", "瀬戸", "（陽）上道", "東岡山", "高島", "西川原", "岡山"},
-			{"岡山", "北長瀬", "庭瀬", "中庄", "倉敷", "西阿知", "新倉敷"},
-			{"新倉敷", "金光", "鴨方", "里庄", "笠岡", "大門", "東福山", "福山"},
-			{"徳山", "新南陽", "福川", "（陽）戸田", "富海", "防府", "大道", "四辻", "新山口"},
-			{"新山口", "嘉川", "本由良", "厚東", "宇部", "小野田", "厚狭"},
-			{"厚狭", "埴生", "小月", "長府", "新下関"},
-			{"久留米", "荒木", "西牟田", "羽犬塚", "筑後船小屋"},
-			{"熊本", "西熊本", "川尻", "富合", "宇土", "松橋", "小川", "有佐", "千丁", "新八代"},
-			{"諫早", "西諫早", "喜々津", "市布", "肥前古賀", "現川", "浦上", "長崎"},
-			{"東京", "神田", "秋葉原", "御徒町", "上野"},
-			{"上野", "鶯谷", "日暮里", "西日暮里", "田端", "上中里", "王子", "東十条", "赤羽", "川口", "西川口", "蕨", "南浦和", "浦和", "北浦和", "与野", "さいたま新都心", "大宮"},
-			{"大宮", "土呂", "東大宮", "蓮田", "白岡", "新白岡", "久喜", "東鷲宮", "栗橋", "古河", "野木", "間々田", "小山"},
-			{"小山", "小金井", "自治医大", "石橋", "雀宮", "宇都宮"},
-			{"宇都宮", "岡本", "宝積寺", "氏家", "蒲須坂", "片岡", "矢板", "（北）野崎", "西那須野", "那須塩原"},
-			{"那須塩原", "黒磯", "高久", "黒田原", "豊原", "白坂", "新白河"},
-			{"新白河", "白河", "久田野", "泉崎", "矢吹", "鏡石", "須賀川", "安積永盛", "（北）郡山"},
-			{"（北）郡山", "日和田", "五百川", "本宮", "杉田", "二本松", "安達", "松川", "金谷川", "南福島", "（北）福島"},
-			{"大宮", "宮原", "上尾", "北上尾", "桶川", "北本", "鴻巣", "北鴻巣", "吹上", "行田", "熊谷"},
-			{"越後湯沢", "石打", "（上）大沢", "上越国際スキー場前", "塩沢", "六日町", "五日町", "浦佐"},
-			{"浦佐", "八色", "小出", "越後堀之内", "北堀之内", "越後川口", "小千谷", "越後滝谷", "宮内", "長岡"},
-		},
+		mappings:          defaultOverlapMappings,
 		overlapDeductions: deductions,
 	}
+}
+
+func newOverlapMappings() overlapMappings {
+	m := make(overlapMappings)
+	m.addAdjacent([][]string{
+		{"（北）福島", "笹木野", "庭坂", "板谷", "峠", "（奥）大沢", "関根", "米沢"},
+		{"米沢", "置賜", "高畠"},
+		{"高畠", "赤湯"},
+		{"赤湯", "中川", "羽前中山", "かみのやま温泉"},
+		{"かみのやま温泉", "茂吉記念館前", "蔵王", "山形"},
+		{"山形", "北山形", "羽前千歳", "南出羽", "漆山", "高擶", "天童南", "天童"},
+		{"天童", "乱川", "神町", "さくらんぼ東根"},
+		{"さくらんぼ東根", "東根", "村山"},
+		{"村山", "袖崎", "大石田"},
+		{"大石田", "北大石田", "芦沢", "舟形", "新庄"},
+		{"熱海", "函南", "三島"},
+		{"静岡", "安倍川", "用宗", "焼津", "西焼津", "藤枝", "六合", "（東）島田", "金谷", "菊川", "掛川"},
+		{"掛川", "愛野", "袋井", "御厨", "磐田", "豊田町", "天竜川", "浜松"},
+		{"浜松", "高塚", "舞阪", "弁天島", "新居町", "鷲津", "新所原", "二川", "豊橋"},
+		{"豊橋", "西小坂井", "愛知御津", "三河大塚", "三河三谷", "蒲郡", "三河塩津", "三ケ根", "幸田", "相見", "岡崎", "西岡崎", "安城", "三河安城"},
+		{"三河安城", "東刈谷", "野田新町", "刈谷", "逢妻", "大府", "共和", "南大高", "大高", "笠寺", "熱田", "（中）金山", "尾頭橋", "名古屋"},
+		{"米原", "彦根", "南彦根", "河瀬", "稲枝", "能登川", "安土", "近江八幡", "篠原", "野洲", "守山", "栗東", "草津", "南草津", "（東）瀬田", "石山", "膳所", "大津", "山科", "京都"},
+		{"京都", "西大路", "（東）桂川", "向日町", "長岡京", "（東）山崎", "島本", "高槻", "摂津富田", "ＪＲ総持寺", "茨木", "千里丘", "岸辺", "吹田", "東淀川", "新大阪"},
+		{"西明石", "（陽）大久保", "魚住", "土山", "東加古川", "加古川", "宝殿", "曽根", "ひめじ別所", "御着", "東姫路", "姫路"},
+		{"姫路", "手柄山平和公園", "英賀保", "はりま勝原", "網干", "竜野", "相生"},
+		{"相生", "有年", "上郡", "三石", "吉永", "和気", "熊山", "万富", "瀬戸", "（陽）上道", "東岡山", "高島", "西川原", "岡山"},
+		{"岡山", "北長瀬", "庭瀬", "中庄", "倉敷", "西阿知", "新倉敷"},
+		{"新倉敷", "金光", "鴨方", "里庄", "笠岡", "大門", "東福山", "福山"},
+		{"徳山", "新南陽", "福川", "（陽）戸田", "富海", "防府", "大道", "四辻", "新山口"},
+		{"新山口", "嘉川", "本由良", "厚東", "宇部", "小野田", "厚狭"},
+		{"厚狭", "埴生", "小月", "長府", "新下関"},
+		{"久留米", "荒木", "西牟田", "羽犬塚", "筑後船小屋"},
+		{"熊本", "西熊本", "川尻", "富合", "宇土", "松橋", "小川", "有佐", "千丁", "新八代"},
+		{"諫早", "西諫早", "喜々津", "市布", "肥前古賀", "現川", "浦上", "長崎"},
+		{"東京", "神田", "秋葉原", "御徒町", "上野"},
+		{"上野", "鶯谷", "日暮里", "西日暮里", "田端", "上中里", "王子", "東十条", "赤羽", "川口", "西川口", "蕨", "南浦和", "浦和", "北浦和", "与野", "さいたま新都心", "大宮"},
+		{"大宮", "土呂", "東大宮", "蓮田", "白岡", "新白岡", "久喜", "東鷲宮", "栗橋", "古河", "野木", "間々田", "小山"},
+		{"小山", "小金井", "自治医大", "石橋", "雀宮", "宇都宮"},
+		{"宇都宮", "岡本", "宝積寺", "氏家", "蒲須坂", "片岡", "矢板", "（北）野崎", "西那須野", "那須塩原"},
+		{"那須塩原", "黒磯", "高久", "黒田原", "豊原", "白坂", "新白河"},
+		{"新白河", "白河", "久田野", "泉崎", "矢吹", "鏡石", "須賀川", "安積永盛", "（北）郡山"},
+		{"（北）郡山", "日和田", "五百川", "本宮", "杉田", "二本松", "安達", "松川", "金谷川", "南福島", "（北）福島"},
+		{"大宮", "宮原", "上尾", "北上尾", "桶川", "北本", "鴻巣", "北鴻巣", "吹上", "行田", "熊谷"},
+		{"越後湯沢", "石打", "（上）大沢", "上越国際スキー場前", "塩沢", "六日町", "五日町", "浦佐"},
+		{"浦佐", "八色", "小出", "越後堀之内", "北堀之内", "越後川口", "小千谷", "越後滝谷", "宮内", "長岡"},
+	}...)
+	return m
 }
 
 // reverseStrings は文字列配列を反転させます
@@ -532,35 +566,57 @@ func (c *ShinkansenOverlapCorrector) expand(path []int, g graph.Graph) ([]int, [
 	}
 	expanded := []int{path[0]}
 	origins := []int{-1}
-	for i := 0; i+1 < len(path); i++ {
-		start, end := g.GetName(path[i]), g.GetName(path[i+1])
-		var mapping []string
-		for _, m := range c.mappings {
-			if len(m) < 2 {
-				continue
-			}
-			if start == m[0] && end == m[len(m)-1] {
-				mapping = m
-				break
-			}
-			if end == m[0] && start == m[len(m)-1] {
-				mapping = reverseStrings(m)
-				break
-			}
-		}
+	for i := 0; i+1 < len(path); {
+		mapping := c.mappings.match(path, i, g)
 		if mapping == nil {
 			expanded = append(expanded, path[i+1])
 			origins = append(origins, i)
+			i++
 			continue
 		}
-		for _, name := range mapping[1:] {
+		end := i + len(mapping.shinkansen) - 1
+		for _, name := range mapping.conventional[1:] {
 			if id, ok := g.GetID(name); ok {
 				expanded = append(expanded, id)
-				origins = append(origins, i)
+				// 複数駅区間は全展開する重複判定専用で、元の経路への投影には使わない。
+				origins = append(origins, end-1)
 			}
 		}
+		i = end
 	}
 	return expanded, origins
+}
+
+func (m overlapMappings) match(path []int, start int, g graph.Graph) *overlapMapping {
+	candidates := m[g.GetName(path[start])]
+	for i := range candidates {
+		rule := &candidates[i]
+		if !matchesStations(path, start, rule.shinkansen, g) {
+			continue
+		}
+		// 在来線が先なら新幹線の乗車駅で、後なら降車駅で折り返す。
+		if back := rule.returnVia; back != nil {
+			before := start - len(back) + 1
+			after := start + len(rule.shinkansen) - 1
+			if !matchesStations(path, before, back, g) && !matchesStations(path, after, back, g) {
+				continue
+			}
+		}
+		return rule
+	}
+	return nil
+}
+
+func matchesStations(path []int, start int, names []string, g graph.Graph) bool {
+	if start < 0 || start+len(names) > len(path) {
+		return false
+	}
+	for i, name := range names {
+		if g.GetName(path[start+i]) != name {
+			return false
+		}
+	}
+	return true
 }
 
 type overlapSpan struct{ start, end int }
