@@ -395,9 +395,10 @@ func TestOverlapExpandsOnlyAffectedEdges(t *testing.T) {
 		return p
 	}
 	c := &ShinkansenOverlapCorrector{
-		mappings:          [][]string{{"A", "B", "C"}, {"D", "E", "F"}, {"G", "X", "H"}, {"H", "I", "J", "K"}, {"L", "N", "M"}},
+		mappings:          make(overlapMappings),
 		overlapDeductions: [][]string{{"E", "F", "E"}, {"J", "K", "J"}},
 	}
+	c.mappings.addAdjacent([][]string{{"A", "B", "C"}, {"D", "E", "F"}, {"G", "X", "H"}, {"H", "I", "J", "K"}, {"L", "N", "M"}}...)
 	for _, reverse := range []bool{false, true} {
 		path := ids("A", "C", "D", "F", "E", "G", "H", "K", "J", "L", "M")
 		want := ids("A", "C", "D", "E", "G", "H", "I", "J", "L", "M")
