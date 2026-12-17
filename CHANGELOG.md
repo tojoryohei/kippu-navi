@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.4.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.10...kippu-navi-v6.4.0) (2026-12-17)
+
+
+### Features
+
+* Workers から Cloud Run への認証を OIDC に移行する ([#1381](https://github.com/tojoryohei/kippu-navi/issues/1381)) ([c776451](https://github.com/tojoryohei/kippu-navi/commit/c776451e115505480d848bf46c6b57abcdffe467))
+
 ## [6.3.10](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.9...kippu-navi-v6.3.10) (2026-12-16)
 
 
