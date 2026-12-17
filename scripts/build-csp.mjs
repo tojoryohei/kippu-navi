@@ -90,7 +90,7 @@ export function buildCsp(dist) {
     "script-src-attr 'none'", "style-src 'self'", "style-src-attr 'none'",
     "img-src 'self' data: blob: https:", "font-src 'self'",
     "connect-src 'self' https://*.posthog.com https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
-    "frame-src 'self' https://ads.kippu-navi.com https://docs.google.com https://www.google.com", "worker-src 'self' blob:", "child-src 'self' blob:",
+    "frame-src 'self' https://docs.google.com https://www.google.com", "worker-src 'self' blob:", "child-src 'self' blob:",
     "frame-ancestors 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
   ].join('; ') + ';';
   const path = join(dist, '_headers');

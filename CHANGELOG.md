@@ -33,14 +33,7 @@
 
 ### Bug Fixes
 
-* PC広告を幅1280pxから表示し、データページの幅を解説記事に揃える ([#1355](https://github.com/tojoryohei/kippu-navi/issues/1355)) ([3e550b0](https://github.com/tojoryohei/kippu-navi/commit/3e550b08758ecc97c45446861b9d154bd29bca08))
-
-## [6.3.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.5...kippu-navi-v6.3.6) (2026-12-14)
-
-
-### Bug Fixes
-
-* 広告専用オリジンで忍者AdMaxのパスバック描画を許可 ([#1354](https://github.com/tojoryohei/kippu-navi/issues/1354)) ([2d247ab](https://github.com/tojoryohei/kippu-navi/commit/2d247ab4f54a22d9d76dbe536213f92183291d5e))
+* データページの幅を解説記事に揃える ([#1355](https://github.com/tojoryohei/kippu-navi/issues/1355)) ([3e550b0](https://github.com/tojoryohei/kippu-navi/commit/3e550b08758ecc97c45446861b9d154bd29bca08))
 
 ## [6.3.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.4...kippu-navi-v6.3.5) (2026-12-13)
 
@@ -48,13 +41,6 @@
 ### Bug Fixes
 
 * 大都市近郊区間の最安運賃候補に地方交通線のみの経路を採用 ([#1345](https://github.com/tojoryohei/kippu-navi/issues/1345)) ([5a6942a](https://github.com/tojoryohei/kippu-navi/commit/5a6942ae299db4c8b8f8c7d62ac2609b49766cbd))
-
-## [6.3.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.3...kippu-navi-v6.3.4) (2026-12-13)
-
-
-### Bug Fixes
-
-* 忍者AdMaxの広告を別オリジンに隔離して描画エラーを解消 ([#1340](https://github.com/tojoryohei/kippu-navi/issues/1340)) ([9d01b5f](https://github.com/tojoryohei/kippu-navi/commit/9d01b5f1d59b909296a836e99e767a352fd2b468))
 
 ## [6.3.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.2...kippu-navi-v6.3.3) (2026-12-12)
 
@@ -69,20 +55,6 @@
 ### Bug Fixes
 
 * 定期券の分割探索で距離上限の丸め誤差を防ぐ ([#1319](https://github.com/tojoryohei/kippu-navi/issues/1319)) ([147f456](https://github.com/tojoryohei/kippu-navi/commit/147f4563ca20256e51fd029f36109258c4937e4b))
-
-## [6.3.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.0...kippu-navi-v6.3.1) (2026-12-09)
-
-
-### Bug Fixes
-
-* プライバシーポリシーに忍者AdMaxの広告配信を追記 ([#1296](https://github.com/tojoryohei/kippu-navi/issues/1296)) ([8683808](https://github.com/tojoryohei/kippu-navi/commit/86838088042b708d8156dbc35661c1b68e5889b5))
-
-## [6.3.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.1...kippu-navi-v6.3.0) (2026-12-09)
-
-
-### Features
-
-* PC版の左右に忍者AdMaxの広告を追加 ([#1292](https://github.com/tojoryohei/kippu-navi/issues/1292)) ([6123c0f](https://github.com/tojoryohei/kippu-navi/commit/6123c0fe7837eb23ac0ac58f0827a11e53126f6c))
 
 ## [6.2.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.2.0...kippu-navi-v6.2.1) (2026-12-07)
 
