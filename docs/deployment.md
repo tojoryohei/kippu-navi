@@ -96,7 +96,7 @@ Google Cloud の `cloudflare-workers` プールの `cloudflare` プロバイダ�
 
 ## APIキャッシュのパージ
 
-本番で運賃・路線データまたは分割経路探索ロジックを更新した場合は、Cloudflare DashboardからAPIキャッシュを手動でパージします。WorkerのサブリクエストキャッシュはCloud Run側URLをキーにするため、Custom Purgeでは本番の`calculation-engine...run.app/api/` prefixを指定します。キャッシュと無関係なAPI変更ではパージ不要です。
+本番で運賃・路線データまたは分割経路探索ロジックを更新した場合は、Cloudflare DashboardからAPIキャッシュを手動でパージします。Workers Cache API は正規化した公開URLをキーにするため、Custom Purgeでは本番の`kippu-navi.com/api/` prefixを指定します。同じ拠点で同じ検索を繰り返し、`X-Api-Cache` が `HIT` になることを確認します。キャッシュと無関係なAPI変更ではパージ不要です。
 
 ## エージェント向けMarkdown配信
 
