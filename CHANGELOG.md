@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.4.0...kippu-navi-v6.5.0) (2026-12-17)
+
+
+### Features
+
+* PC画面の左右にi-mobile広告を表示 ([#1384](https://github.com/tojoryohei/kippu-navi/issues/1384)) ([ab10b5b](https://github.com/tojoryohei/kippu-navi/commit/ab10b5b6e2475129d86f2551b863e194facce8b9))
+
 ## [6.4.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.3.10...kippu-navi-v6.4.0) (2026-12-17)
 
 
