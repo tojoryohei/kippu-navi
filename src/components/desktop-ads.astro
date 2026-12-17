@@ -1,0 +1,76 @@
+<desktop-ads class="hidden xl:block pointer-coarse:hidden print:hidden">
+  <aside
+    aria-label="広告（左）"
+    class="absolute top-6 left-4 w-40 h-[600px]"
+    id="im-fb3b635a861c4be6baddefd9459d6e2d"
+    data-asid="1958106"
+  ></aside>
+  <aside
+    aria-label="広告（右）"
+    class="absolute top-6 right-4 w-40 h-[600px]"
+    id="im-cfa2d96597034e5dacd3abe68ffaec78"
+    data-asid="1958105"
+  ></aside>
+</desktop-ads>
+
+<script>
+  type Spot = {
+    pid: number;
+    mid: number;
+    asid: number;
+    type: "banner";
+    display: "inline";
+    elementid: string;
+  };
+
+  class DesktopAds extends HTMLElement {
+    private readonly desktop = matchMedia(
+      "(min-width: 80rem) and (pointer: fine) and (hover: hover)",
+    );
+
+    private update = () => {
+      const slots = this.querySelectorAll("aside");
+      if (!this.desktop.matches) {
+        this.clear();
+        return;
+      }
+      if (this.querySelector("script")) return;
+
+      // spot.js は実行時にキューを取り出すため、左右を先にまとめて登録する。
+      const client = window as Window & { adsbyimobile?: Spot[] };
+      client.adsbyimobile = Array.from(slots, (slot) => ({
+        pid: 85950,
+        mid: 599830,
+        asid: Number(slot.dataset.asid),
+        type: "banner",
+        display: "inline",
+        elementid: slot.id,
+      }));
+      const script = document.createElement("script");
+      script.async = true;
+      script.src =
+        "https://imp-adedge.i-mobile.co.jp/script/v1/spot.js?20220104";
+      this.append(script);
+      this.setAttribute("active", "");
+    };
+
+    private clear() {
+      this.removeAttribute("active");
+      this.querySelector(":scope > script")?.remove();
+      for (const slot of this.querySelectorAll("aside")) slot.replaceChildren();
+    }
+
+    connectedCallback() {
+      if (location.origin !== "https://kippu-navi.com") return;
+      this.desktop.addEventListener("change", this.update);
+      this.update();
+    }
+
+    disconnectedCallback() {
+      this.desktop.removeEventListener("change", this.update);
+      this.clear();
+    }
+  }
+
+  customElements.define("desktop-ads", DesktopAds);
+</script>
