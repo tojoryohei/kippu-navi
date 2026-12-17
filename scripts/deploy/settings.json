@@ -1,0 +1,21 @@
+{
+  "common": {
+    "PUBLIC_GOOGLE_ANALYTICS_ID": "G-KRM8HQ3EQJ",
+    "PUBLIC_POSTHOG_KEY": "phc_xGQYLf8Hin89ppJVaN2jbH3v6zuuQYvBaos5dwxxW7yq",
+    "PUBLIC_SENTRY_DSN": "https://a6764ff140526673d23f2470f8aa2798@o4512106970546176.ingest.us.sentry.io/4512107058626560",
+    "SENTRY_ORG": "kippu-navi",
+    "SENTRY_PROJECT": "4512107058626560",
+    "CLOUDFLARE_ACCOUNT_ID": "06a234256eb76f93d5e4aaab15ea26f2",
+    "SA_EMAIL": "github-actions-deployer@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+    "WIF_PROVIDER": "projects/198310540092/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider-cli"
+  },
+  "staging": {
+    "CLOUDFLARE_DEPLOY_SA": "gh-cloudflare-staging@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+    "SMOKE_SERVICE_ACCOUNT": "github-smoke-staging@bubbly-trail-470023-e4.iam.gserviceaccount.com"
+  },
+  "production": {
+    "CLOUDFLARE_DEPLOY_SA": "gh-cloudflare-production@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+    "SENTRY_UPLOAD_SA": "gh-sentry-production@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+    "SMOKE_SERVICE_ACCOUNT": "github-smoke-production@bubbly-trail-470023-e4.iam.gserviceaccount.com"
+  }
+}
