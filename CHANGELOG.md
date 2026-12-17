@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.0...kippu-navi-v6.5.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* OIDC 経由の分割検索でエッジキャッシュを復旧する ([#1387](https://github.com/tojoryohei/kippu-navi/issues/1387)) ([1dee71a](https://github.com/tojoryohei/kippu-navi/commit/1dee71ae230641c7c850c56cff76a2a0c82b1d06))
+
 ## [6.5.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.4.0...kippu-navi-v6.5.0) (2026-12-17)
 
 
