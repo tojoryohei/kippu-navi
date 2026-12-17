@@ -26,7 +26,6 @@ jobs:
       target_sha: ${{ steps.resolve.outputs.target_sha }}
       control_sha: ${{ steps.resolve.outputs.control_sha }}
       environment: ${{ steps.resolve.outputs.environment }}
-      public_config: ${{ steps.resolve.outputs.public_config }}
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         id: resolve
@@ -35,7 +34,6 @@ jobs:
           CONTROL_SHA: ${{ github.workflow_sha }}
           DEPLOY_ENVIRONMENT: ${{ inputs.staging && 'staging' || 'production' }}
           DEPLOY_LEASE: ${{ inputs.lease }}
-          REPOSITORY_VARIABLES: ${{ toJSON(vars) }}
         with:
           script: |
             const { TARGET_SHA, CONTROL_SHA, DEPLOY_ENVIRONMENT } = process.env;
@@ -45,12 +43,6 @@ jobs:
             core.setOutput('target_sha', TARGET_SHA);
             core.setOutput('control_sha', CONTROL_SHA);
             core.setOutput('environment', DEPLOY_ENVIRONMENT);
-            const variables = JSON.parse(process.env.REPOSITORY_VARIABLES);
-            const config = {};
-            for (const key of ['PUBLIC_GOOGLE_ANALYTICS_ID', 'PUBLIC_POSTHOG_KEY', 'PUBLIC_SENTRY_DSN', 'SENTRY_ORG', 'SENTRY_PROJECT']) {
-              config[key] = variables[`${DEPLOY_ENVIRONMENT.toUpperCase()}_${key}`] ?? variables[key] ?? '';
-            }
-            core.setOutput('public_config', JSON.stringify(config));
   build:
     needs: resolve
     runs-on: ubuntu-latest
@@ -72,9 +64,6 @@ jobs:
       DEPLOY_COMMIT: ${{ needs.resolve.outputs.target_sha }}
       CI_SOURCEMAPS: ${{ inputs.staging && '0' || '1' }}
       ASTRO_TELEMETRY_DISABLED: '1'
-      PUBLIC_GOOGLE_ANALYTICS_ID: ${{ fromJSON(needs.resolve.outputs.public_config).PUBLIC_GOOGLE_ANALYTICS_ID }}
-      PUBLIC_POSTHOG_KEY: ${{ fromJSON(needs.resolve.outputs.public_config).PUBLIC_POSTHOG_KEY }}
-      PUBLIC_SENTRY_DSN: ${{ fromJSON(needs.resolve.outputs.public_config).PUBLIC_SENTRY_DSN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -84,6 +73,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: control/.node-version
+      - id: settings
+        run: node control/scripts/deploy/read-settings.mjs PUBLIC_GOOGLE_ANALYTICS_ID PUBLIC_POSTHOG_KEY PUBLIC_SENTRY_DSN
       - name: Set up deploy tools
         run: node control/scripts/deploy/prepare-tools.mjs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -100,6 +91,9 @@ jobs:
       - name: Install dependencies and build
         working-directory: target
         env:
+          PUBLIC_GOOGLE_ANALYTICS_ID: ${{ steps.settings.outputs.PUBLIC_GOOGLE_ANALYTICS_ID }}
+          PUBLIC_POSTHOG_KEY: ${{ steps.settings.outputs.PUBLIC_POSTHOG_KEY }}
+          PUBLIC_SENTRY_DSN: ${{ steps.settings.outputs.PUBLIC_SENTRY_DSN }}
           SENTRY_CLI_BIN: ${{ runner.temp }}/publish-tools/node_modules/.bin/sentry-cli
           SENTRY_BUNDLE_DIR: ${{ runner.temp }}/sentry-bundle/sourcemaps
         run: |
@@ -151,6 +145,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: control/.node-version
+      - id: settings
+        run: node control/scripts/deploy/read-settings.mjs WIF_PROVIDER SENTRY_UPLOAD_SA SENTRY_ORG SENTRY_PROJECT
       - name: Check deployment lease
         run: node control/scripts/deploy/check-lease.mjs
       - name: Set up deploy tools
@@ -166,8 +162,8 @@ jobs:
         run: node control/scripts/deploy/artifact.mjs verify sentry incoming "$RUNNER_TEMP/verified-sentry"
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.SENTRY_UPLOAD_SA }}
+          workload_identity_provider: ${{ steps.settings.outputs.WIF_PROVIDER }}
+          service_account: ${{ steps.settings.outputs.SENTRY_UPLOAD_SA }}
       - id: credentials
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3
         with:
@@ -176,8 +172,8 @@ jobs:
       - name: Upload to Sentry and finalize release
         env:
           SENTRY_AUTH_TOKEN: ${{ steps.credentials.outputs.token }}
-          SENTRY_ORG: ${{ fromJSON(needs.resolve.outputs.public_config).SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ fromJSON(needs.resolve.outputs.public_config).SENTRY_PROJECT }}
+          SENTRY_ORG: ${{ steps.settings.outputs.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ steps.settings.outputs.SENTRY_PROJECT }}
         run: node control/scripts/deploy/upload-sentry.mjs
 
   deploy:
@@ -207,6 +203,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: control/.node-version
+      - id: settings
+        run: node control/scripts/deploy/read-settings.mjs WIF_PROVIDER CLOUDFLARE_DEPLOY_SA CLOUDFLARE_ACCOUNT_ID
       - name: Check deployment lease
         run: node control/scripts/deploy/check-lease.mjs
       - name: Set up deploy tools
@@ -224,8 +222,8 @@ jobs:
         run: node control/scripts/deploy/config.mjs
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.CLOUDFLARE_DEPLOY_SA }}
+          workload_identity_provider: ${{ steps.settings.outputs.WIF_PROVIDER }}
+          service_account: ${{ steps.settings.outputs.CLOUDFLARE_DEPLOY_SA }}
       - id: credentials
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3
         with:
@@ -235,13 +233,13 @@ jobs:
         if: needs.resolve.outputs.environment == 'staging'
         env:
           CLOUDFLARE_API_TOKEN: ${{ steps.credentials.outputs.token }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.settings.outputs.CLOUDFLARE_ACCOUNT_ID }}
         run: node control/scripts/check-staging-target.mjs
       - name: Deploy build artifacts
         working-directory: ${{ runner.temp }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ steps.credentials.outputs.token }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.settings.outputs.CLOUDFLARE_ACCOUNT_ID }}
         run: '"$RUNNER_TEMP/publish-tools/node_modules/.bin/wrangler" deploy --config "$RUNNER_TEMP/publish-wrangler.json" --no-bundle'
       - name: Record deployment result
         run: |

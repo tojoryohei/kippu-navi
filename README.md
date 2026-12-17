@@ -118,7 +118,7 @@ Astro・TypeScript・TSXの整形には `npm run format`、Goの整形にはリ�
 | `SENTRY_ORG` / `SENTRY_PROJECT` | Sentryのソースマップアップロード先 |
 | `SENTRY_AUTH_TOKEN` | 本番公開時に Secret Manager から取得。リリースの作成・確定とソースマップのアップロードに使用 |
 
-ローカルで計測を試す場合は、使うサービスの `PUBLIC_*` キーまたは DSN を `.env.local` に設定します。デプロイ時は GitHub の Repository Variables を使います。公開用の計測設定と `SENTRY_ORG`・`SENTRY_PROJECT` は、`PRODUCTION_` または `STAGING_` 付きの値が共通値より優先されます。
+ローカルで計測を試す場合は、使うサービスの `PUBLIC_*` キーまたは DSN を `.env.local` に設定します。デプロイ時は [公開設定](scripts/deploy/settings.json) の `common` に環境別の設定を上書きして使用します。
 
 `SENTRY_AUTH_TOKEN` は [デプロイ手順](docs/deployment.md)に従って Google Cloud Secret Manager に、Cloudflare Worker の3つの secret は環境ごとに登録します。
 

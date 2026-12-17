@@ -40,7 +40,7 @@ node scripts/deploy/setup-verification-iam.mjs --environment staging --provider 
 node scripts/deploy/setup-verification-iam.mjs --environment production --provider projects/198310540092/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider-cli --apply
 ```
 
-EnvironmentのSMOKE_SERVICE_ACCOUNTに対応メールを設定する。既存WIF_PROVIDER・SA_EMAILは環境別設定を使用する。検証直前にサービスURLをaudienceとする短命IDトークンを取得する。検証ツールは認証前に準備する。事前判定のデプロイSAにはサービス・Revision読み取りが必要だが、検証SAには渡さない。
+`scripts/deploy/settings.json` で環境別に `SMOKE_SERVICE_ACCOUNT` を指定し、共通の `WIF_PROVIDER`・`SA_EMAIL` を使用する。検証直前にサービスURLをaudienceとする短命IDトークンを取得する。検証ツールは認証前に準備する。事前判定のデプロイSAにはサービス・Revision読み取りが必要だが、検証SAには渡さない。
 
 | 券種 | 区間 | API | 期間 |
 | --- | --- | --- | --- |

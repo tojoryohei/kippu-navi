@@ -110,11 +110,11 @@ Workerは `Accept: text/markdown` がHTML以上の優先度で指定されたGET
 
 切り替え前に Google Cloud プロジェクト `bubbly-trail-470023-e4` で Secret Manager API を有効化し、以下を `staging` と `production` の各環境で設定します。
 
-| Secret Manager のシークレット名（ENV は環境名） | 保存する値 | GitHub Environment Variable に登録する専用サービスアカウントのメール |
+| Secret Manager のシークレット名（ENV は環境名） | 保存する値 | 公開設定に記載する専用サービスアカウントのメール |
 |---|---|---|
 | `kippu-navi-production-sentry-auth-token` | 本番だけで使用する Sentry のリリース・ソースマップ用トークン | `SENTRY_UPLOAD_SA` |
 | `kippu-navi-ENV-cloudflare-workers-api-token` | 対象 Worker のデプロイ用トークン | `CLOUDFLARE_DEPLOY_SA` |
 
 各シークレットに有効なバージョンを登録し、そのシークレット上で対応するサービスアカウントにだけ `roles/secretmanager.secretAccessor` を付与します。各アカウントの `roles/iam.workloadIdentityUser` は既存の WIF プロバイダー経由で対象リポジトリ・対象 Environment の保護されたデプロイだけに許可します。同じ Environment の両ジョブは同じ OIDC subject を持つため、専用アカウントへの分割はジョブ間の強制的なアクセス境界にはなりません。
 
-既存の `WIF_PROVIDER`、`SA_EMAIL`、`CLOUDFLARE_ACCOUNT_ID` の識別子を、同名の GitHub Environment Variables に登録します。ステージングで Worker の公開、本番で Sentry のリリース確定と Worker の公開を確認してから旧 GitHub Secrets を削除します。
+公開可能な識別子と計測設定は [settings.json](../scripts/deploy/settings.json) で管理します。実行時に固定した main のコミットから読み込み、`common` に `staging` または `production` の値を上書きします。各ジョブは必要な項目だけを取得します。API トークンや秘密鍵は登録しないでください。GitHub Environments は公開先の制限と OIDC 認証に使用します。
