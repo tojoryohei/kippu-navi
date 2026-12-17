@@ -26,7 +26,7 @@ export function normalizeCacheableApiUrl(url) {
   return normalized;
 }
 
-export async function proxyApi(request, apiOrigin, cloudRun, cacheEnabled = true) {
+export async function proxyApi(request, apiOrigin, cloudRun, cacheEnabled = true, cache = globalThis.caches?.default) {
   if (!apiOrigin || !cloudRun) {
     return new Response('API origin authentication is not configured.', { status: 503 });
   }
@@ -47,21 +47,13 @@ export async function proxyApi(request, apiOrigin, cloudRun, cacheEnabled = true
   originRequest.headers.delete('cache-control');
   originRequest.headers.delete('pragma');
   originRequest.headers.set('X-Request-ID', requestId);
+  const cacheKey = normalizedUrl && cache ? new Request(normalizedUrl) : null;
+  const cached = cacheKey ? await cache.match(cacheKey).catch(() => undefined) : undefined;
   let originResponse;
   try {
-    originResponse = normalizedUrl
-      ? await cloudRun.fetch(originRequest, {
-          cf: {
-            cacheEverything: true,
-            cacheTtlByStatus: {
-              '200-299': API_CACHE_TTL_SECONDS,
-              '300-599': 0,
-            },
-          },
-        })
-      : cacheEnabled
-        ? await cloudRun.fetch(originRequest)
-        : await cloudRun.fetch(originRequest, { cf: { cacheTtl: 0, cacheEverything: false } });
+    originResponse = cached ?? (cacheEnabled
+      ? await cloudRun.fetch(originRequest)
+      : await cloudRun.fetch(originRequest, { cf: { cacheTtl: 0, cacheEverything: false } }));
   } catch (error) {
     console.error(JSON.stringify({ event: 'api_proxy_failed', request_id: requestId, path: incomingUrl.pathname, elapsed_ms: Math.round(performance.now() - startedAt), error_name: error instanceof Error ? error.name : 'Error' }));
     return new Response('Upstream API request failed.', { status: 502, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
@@ -72,7 +64,18 @@ export async function proxyApi(request, apiOrigin, cloudRun, cacheEnabled = true
   response.headers.set('Cache-Control', !cacheEnabled ? 'no-store' : originResponse.ok
     ? normalizedUrl ? `public, max-age=0, s-maxage=${API_CACHE_TTL_SECONDS}` : (originResponse.headers.get('Cache-Control') || 'no-store')
     : 'no-store');
-  console.log(JSON.stringify({ event: 'api_proxy_completed', request_id: requestId, path: incomingUrl.pathname, status: originResponse.status, elapsed_ms: Math.round(performance.now() - startedAt), cache_status: originResponse.headers.get('CF-Cache-Status') || 'unknown' }));
+  if (cacheKey) {
+    response.headers.set('X-Api-Cache', cached ? 'HIT' : 'MISS');
+    if (!cached && response.status === 200 && !response.headers.has('Set-Cookie')) {
+      const entry = response.clone();
+      entry.headers.delete('X-Request-ID');
+      entry.headers.delete('X-Api-Cache');
+      await cache.put(cacheKey, entry).catch(() => {
+        console.warn(JSON.stringify({ event: 'api_cache_write_failed', request_id: requestId }));
+      });
+    }
+  }
+  console.log(JSON.stringify({ event: 'api_proxy_completed', request_id: requestId, path: incomingUrl.pathname, status: originResponse.status, elapsed_ms: Math.round(performance.now() - startedAt), cache_status: response.headers.get('X-Api-Cache') || originResponse.headers.get('CF-Cache-Status') || 'unknown' }));
   return response;
 }
 

@@ -230,18 +230,21 @@ test('キャッシュ対象外のAPIパスは正規化しない', () => {
   assert.equal(normalizeCacheableApiUrl(new URL('https://kippu-navi.com/api/fare')), null);
 });
 
-test('キャッシュ可能なGETは機密情報とキャッシュ回避ヘッダーを除去し、エッジキャッシュを適用する', async t => {
-  const originalFetch = globalThis.fetch;
+test('本番の同一検索は認証情報を除去し、2回目はCloud Runを呼ばずに返す', async () => {
   let capturedRequest;
-  let capturedOptions;
-  globalThis.fetch = async (request, options) => {
-    capturedRequest = request;
-    capturedOptions = options;
-    return Response.json({ ok: true }, {
-      headers: { 'Cache-Control': 'public, max-age=86400' },
-    });
+  let calls = 0;
+  const cloudRun = {
+    async fetch(request) {
+      calls++;
+      capturedRequest = request;
+      return Response.json({ ok: true });
+    },
   };
-  t.after(() => { globalThis.fetch = originalFetch; });
+  const entries = new Map();
+  const cache = {
+    async match(key) { return entries.get(key.url); },
+    async put(key, value) { entries.set(key.url, value); },
+  };
 
   const response = await proxyApi(new Request(
     'https://kippu-navi.com/api/split/auto/ticket?to=B&from=A',
@@ -254,7 +257,7 @@ test('キャッシュ可能なGETは機密情報とキャッシュ回避ヘッ�
         Pragma: 'no-cache',
       },
     },
-  ), 'https://calculation-engine.example.com', { fetch: globalThis.fetch });
+  ), apiOrigin, cloudRun, true, cache);
 
   assert.equal(capturedRequest.url, 'https://calculation-engine.example.com/api/split/auto/ticket?from=A&to=B');
   assert.equal(capturedRequest.headers.get('authorization'), null);
@@ -263,10 +266,14 @@ test('キャッシュ可能なGETは機密情報とキャッシュ回避ヘッ�
   assert.equal(capturedRequest.headers.has('cache-control'), false);
   assert.equal(capturedRequest.headers.has('pragma'), false);
   assert.match(capturedRequest.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
-  assert.deepEqual(capturedOptions.cf, {
-    cacheEverything: true,
-    cacheTtlByStatus: { '200-299': 2592000, '300-599': 0 },
-  });
+  const repeat = await proxyApi(new Request(
+    'https://kippu-navi.com/api/split/auto/ticket?from=A&to=B',
+  ), apiOrigin, cloudRun, true, cache);
+  assert.equal(calls, 1);
+  assert.equal(response.headers.get('X-Api-Cache'), 'MISS');
+  assert.equal(repeat.headers.get('X-Api-Cache'), 'HIT');
+  assert.notEqual(repeat.headers.get('X-Request-ID'), response.headers.get('X-Request-ID'));
+  assert.deepEqual(await repeat.json(), { ok: true });
   assert.equal(response.headers.get('Cache-Control'), 'public, max-age=0, s-maxage=2592000');
   assert.equal(response.headers.get('X-Request-ID'), capturedRequest.headers.get('x-request-id'));
 });
