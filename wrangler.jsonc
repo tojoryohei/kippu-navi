@@ -30,10 +30,19 @@
   "env": {
     "staging": {
       "name": "staging",
+      "federated_credentials": [
+        {
+          "binding": "CLOUD_RUN",
+          "provider": "gcp",
+          "workload_identity_provider": "projects/198310540092/locations/global/workloadIdentityPools/cloudflare-workers/providers/cloudflare",
+          "service_account": "cloudflare-api-invoker-stg@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+          "target_url": "https://calculation-engine-staging-198310540092.asia-northeast1.run.app"
+        }
+      ],
       "workers_dev": false,
       "preview_urls": false,
       "secrets": {
-        "required": ["SENTRY_DSN", "GCP_SERVICE_ACCOUNT_EMAIL", "GCP_SERVICE_ACCOUNT_PRIVATE_KEY"]
+        "required": ["SENTRY_DSN"]
       },
       "vars": {
         "DEPLOY_ENVIRONMENT": "staging",
@@ -42,10 +51,19 @@
     },
     "production": {
       "name": "production",
+      "federated_credentials": [
+        {
+          "binding": "CLOUD_RUN",
+          "provider": "gcp",
+          "workload_identity_provider": "projects/198310540092/locations/global/workloadIdentityPools/cloudflare-workers/providers/cloudflare",
+          "service_account": "cloudflare-api-invoker@bubbly-trail-470023-e4.iam.gserviceaccount.com",
+          "target_url": "https://calculation-engine-198310540092.asia-northeast1.run.app"
+        }
+      ],
       "workers_dev": false,
       "preview_urls": false,
       "secrets": {
-        "required": ["SENTRY_DSN", "GCP_SERVICE_ACCOUNT_EMAIL", "GCP_SERVICE_ACCOUNT_PRIVATE_KEY"]
+        "required": ["SENTRY_DSN"]
       },
       "vars": {
         "DEPLOY_ENVIRONMENT": "production",
