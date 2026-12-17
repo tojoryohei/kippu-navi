@@ -8,6 +8,14 @@
 
 [デプロイ後検証・初期設定・受入・復旧手順](deployment-verification.md)を参照してください。通常公開では本番は main、ステージングは指定ブランチの先頭 SHA を固定し、両サービス更新時はフロントエンド→API→Cloud Run直接検証の順に実行します。初回受入と本番有効化は完了しており、導入時だけの本番ゲートは撤去します。公開サイトへのHTTP・ブラウザー検証はデプロイ処理に含めず、フロントエンドのみの更新では公開後の動作確認を行いません。
 
+## GitHub Environments の保護
+
+GitHub の Settings → Environments で `staging` と `production` の両方に対し、Deployment branches and tags を「Selected branches and tags」に設定し、Branch の `main` だけを許可します。同名のタグも許可しません。環境を再作成した場合は、この制限を再設定してください。
+
+GitHub が照合するのはワークフローを起動したブランチです。ステージングでは「Use workflow from」に `main` を選び、入力欄の `branch` に検証対象のブランチを指定できます。
+
+GitHub CLI で対象リポジトリの環境設定を読み取れるアカウントにログインし、`node scripts/deploy/verify-environments.mjs` を実行すると、両環境の許可ルールを確認できます。
+
 ## 手動デプロイ
 
 1. 必要な変更をマージし、`Deploy staging`をmainから実行して、検証対象の非mainブランチを`branch`に指定します。
