@@ -32,6 +32,7 @@ const canonical = new URL(
   metadata.alternates?.canonical ?? pathname,
   Astro.site,
 );
+const ogImage = new URL("/apple-touch-icon.png", Astro.site);
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -59,6 +60,7 @@ const jsonLd = {
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
     <meta property="og:site_name" content="きっぷナビ" />
     <meta property="og:locale" content="ja_JP" />
     <meta property="og:type" content="website" />
