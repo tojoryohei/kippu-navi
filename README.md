@@ -113,8 +113,7 @@ Astro・TypeScript・TSXの整形には `npm run format`、Goの整形にはリ�
 | `PUBLIC_WASM_VERSION` | ビルドスクリプトが自動生成する内容ハッシュ。手動指定不要 |
 | `DEPLOY_ENVIRONMENT` | `staging`または`production` |
 | `API_ORIGIN` | Cloudflare Workerの転送先兼Cloud Run IDトークンのaudience。環境別の`run.app`サービスURL |
-| `GCP_SERVICE_ACCOUNT_EMAIL` | Worker secret。環境別Cloud Run Invokerサービスアカウント |
-| `GCP_SERVICE_ACCOUNT_PRIVATE_KEY` | Worker secret。InvokerサービスアカウントのPKCS#8秘密鍵 |
+| `CLOUD_RUN` | Cloudflare の OIDC バインディング。環境別のサービスアカウントで Cloud Run を呼び出す |
 | `SENTRY_DSN` | Worker secret。`/monitoring`の固定転送先検証に使用 |
 | `SENTRY_ORG` / `SENTRY_PROJECT` | Sentryのソースマップアップロード先 |
 | `SENTRY_AUTH_TOKEN` | 本番公開時に Secret Manager から取得。リリースの作成・確定とソースマップのアップロードに使用 |

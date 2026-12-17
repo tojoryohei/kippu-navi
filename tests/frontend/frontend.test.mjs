@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import frontend, {
-  clearGoogleIdTokenCache,
   fetchEngineAsset,
-  fetchGoogleIdToken,
-  getGoogleIdToken,
   normalizeCacheableApiUrl,
   proxyApi,
   proxySentry,
@@ -33,21 +30,13 @@ test('stagingの静的資材とWorker生成応答はすべて検索対象外に�
   }
 });
 
-test('staging APIの成功・入力エラー応答にもnoindexを付け、本番には付けない', async t => {
-  const originalFetch = globalThis.fetch;
-  const privateKey = await generatePrivateKeyPem();
-  t.after(() => { globalThis.fetch = originalFetch; clearGoogleIdTokenCache(); });
-  clearGoogleIdTokenCache();
+test('staging APIの成功・入力エラー応答にもnoindexを付け、本番には付けない', async () => {
   for (const environment of ['staging', 'production']) {
     for (const status of [200, 400]) {
-      globalThis.fetch = async input => typeof input === 'string'
-        ? Response.json({ id_token: encodeTestJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }) })
-        : Response.json({ status }, { status });
       const response = await frontend.fetch(new Request('https://example.com/api/split/auto/ticket'), {
         DEPLOY_ENVIRONMENT: environment,
-        API_ORIGIN: googleCredentials.audience,
-        GCP_SERVICE_ACCOUNT_EMAIL: googleCredentials.email,
-        GCP_SERVICE_ACCOUNT_PRIVATE_KEY: privateKey,
+        API_ORIGIN: apiOrigin,
+        CLOUD_RUN: { fetch: async () => Response.json({ status }, { status }) },
       });
       assert.equal(response.status, status);
       assert.deepEqual(await response.json(), { status });
@@ -56,33 +45,7 @@ test('staging APIの成功・入力エラー応答にもnoindexを付け、本�
   }
 });
 const sentryEnvelope = dsn => `${JSON.stringify({ dsn })}\n${JSON.stringify({ type: 'event' })}\n{}`;
-const googleCredentials = {
-  audience: 'https://calculation-engine.example.com',
-  email: 'cloudflare@example.iam.gserviceaccount.com',
-  privateKey: 'unused by the injected token provider',
-};
-const testTokenProvider = async () => 'google-id-token';
-
-function encodeTestJwt(payload) {
-  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-  return `${encode({ alg: 'RS256' })}.${encode(payload)}.signature`;
-}
-
-async function generatePrivateKeyPem() {
-  const pair = await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256',
-    },
-    true,
-    ['sign', 'verify'],
-  );
-  const bytes = Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
-  const lines = bytes.toString('base64').match(/.{1,64}/g);
-  return `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----\n`;
-}
+const apiOrigin = 'https://calculation-engine.example.com';
 
 test('計算エラーは業務上のエラーとシステム障害を区別する', () => {
   assert.equal(classifyCalculationError('経路が重複しています。'), 'duplicate_route');
@@ -285,15 +248,17 @@ test('キャッシュ可能なGETは機密情報とキャッシュ回避ヘッ�
     {
       headers: {
         Authorization: 'Bearer secret',
+        'X-Serverless-Authorization': 'Bearer secret',
         Cookie: 'session=secret',
         'Cache-Control': 'no-cache',
         Pragma: 'no-cache',
       },
     },
-  ), 'https://calculation-engine.example.com', googleCredentials, testTokenProvider);
+  ), 'https://calculation-engine.example.com', { fetch: globalThis.fetch });
 
   assert.equal(capturedRequest.url, 'https://calculation-engine.example.com/api/split/auto/ticket?from=A&to=B');
-  assert.equal(capturedRequest.headers.get('authorization'), 'Bearer google-id-token');
+  assert.equal(capturedRequest.headers.get('authorization'), null);
+  assert.equal(capturedRequest.headers.has('x-serverless-authorization'), false);
   assert.equal(capturedRequest.headers.has('cookie'), false);
   assert.equal(capturedRequest.headers.has('cache-control'), false);
   assert.equal(capturedRequest.headers.has('pragma'), false);
@@ -318,7 +283,7 @@ test('POSTリクエストでは共有キャッシュを有効にしない', asyn
   await proxyApi(new Request('https://kippu-navi.com/api/fare', {
     method: 'POST',
     body: '{}',
-  }), 'https://calculation-engine.example.com', googleCredentials, testTokenProvider);
+  }), 'https://calculation-engine.example.com', { fetch: globalThis.fetch });
 
   assert.equal(capturedOptions, undefined);
 });
@@ -333,63 +298,10 @@ test('失敗したGETレスポンスはキャッシュ可能として返さな�
 
   const response = await proxyApi(new Request(
     'https://kippu-navi.com/api/split/auto/ticket?from=A&to=A',
-  ), 'https://calculation-engine.example.com', googleCredentials, testTokenProvider);
+  ), 'https://calculation-engine.example.com', { fetch: globalThis.fetch });
 
   assert.equal(response.status, 400);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
-});
-
-test('Googleのトークン交換では想定したサービスアカウントのアサーションに署名する', async () => {
-  const privateKey = await generatePrivateKeyPem();
-  let request;
-  const idToken = encodeTestJwt({ exp: 4_600 });
-  const result = await fetchGoogleIdToken(
-    { ...googleCredentials, privateKey },
-    async (url, options) => {
-      request = { url, options };
-      return Response.json({ id_token: idToken });
-    },
-    1_000_000,
-  );
-
-  assert.equal(request.url, 'https://oauth2.googleapis.com/token');
-  assert.equal(request.options.method, 'POST');
-  const form = new URLSearchParams(request.options.body);
-  assert.equal(form.get('grant_type'), 'urn:ietf:params:oauth:grant-type:jwt-bearer');
-  const assertionParts = form.get('assertion').split('.');
-  const claims = JSON.parse(Buffer.from(assertionParts[1], 'base64url').toString());
-  assert.equal(claims.iss, googleCredentials.email);
-  assert.equal(claims.sub, googleCredentials.email);
-  assert.equal(claims.aud, 'https://oauth2.googleapis.com/token');
-  assert.equal(claims.target_audience, googleCredentials.audience);
-  assert.equal(claims.iat, 1_000);
-  assert.equal(claims.exp, 4_600);
-  assert.equal(result.token, idToken);
-  assert.equal(result.expiresAt, 4_600);
-});
-
-test('Google IDトークンは更新時期までキャッシュする', async t => {
-  const originalFetch = globalThis.fetch;
-  const privateKey = await generatePrivateKeyPem();
-  const credentials = { ...googleCredentials, privateKey };
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    return Response.json({ id_token: encodeTestJwt({ exp: calls === 1 ? 4_600 : 8_200 }) });
-  };
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    clearGoogleIdTokenCache();
-  });
-  clearGoogleIdTokenCache();
-
-  const first = await getGoogleIdToken(credentials, 1_000_000);
-  const cached = await getGoogleIdToken(credentials, 4_000_000);
-  const refreshed = await getGoogleIdToken(credentials, 4_301_000);
-
-  assert.equal(first, cached);
-  assert.notEqual(first, refreshed);
-  assert.equal(calls, 2);
 });
 
 test('APIプロキシはトークン交換に失敗するとオリジンを呼び出さず502を返す', async t => {
@@ -404,8 +316,7 @@ test('APIプロキシはトークン交換に失敗するとオリジンを呼�
   const response = await proxyApi(
     new Request('https://kippu-navi.com/api/fare'),
     'https://calculation-engine.example.com',
-    googleCredentials,
-    async () => { throw new Error('token exchange failed'); },
+    { fetch: async () => { throw new Error('認証失敗'); } },
   );
 
   assert.equal(response.status, 502);
@@ -535,7 +446,7 @@ test('staging検索はCDNキャッシュを使わずAPIのビルドSHAを保持�
     return Response.json({ results: [] }, { headers: { 'X-Deployment-Commit': 'actual-build', 'Cache-Control': 'public, s-maxage=2592000' } });
   };
   const response = await proxyApi(new Request('https://staging.kippu-navi.com/api/split/auto/ticket?from=東京&to=品川'),
-    googleCredentials.audience, googleCredentials, testTokenProvider, false);
+    apiOrigin, { fetch: globalThis.fetch }, false);
   assert.deepEqual(options.cf, { cacheTtl: 0, cacheEverything: false });
   assert.equal(response.headers.get('X-Deployment-Commit'), 'actual-build');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');

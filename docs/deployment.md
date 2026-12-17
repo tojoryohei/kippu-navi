@@ -77,24 +77,15 @@ gcloud run services add-iam-policy-binding calculation-engine-staging \
   --role='roles/run.invoker'
 ```
 
-環境ごとに鍵を一時ファイルへ作成し、Cloudflare Secretsへ登録します。`mktemp`が表示したパスを`KEY_FILE`へ指定し、登録後は秘密鍵ファイルを安全に削除してください。
+## Worker から Cloud Run への OIDC 認証
 
-```sh
-KEY_FILE=$(mktemp)
-INVOKER_ACCOUNT=cloudflare-api-invoker-stg
-WORKER_ENV=staging
-gcloud iam service-accounts keys create "$KEY_FILE" \
-  --iam-account="$INVOKER_ACCOUNT@$PROJECT_ID.iam.gserviceaccount.com" \
-  --project="$PROJECT_ID"
-jq -r '.client_email' "$KEY_FILE" | npx wrangler secret put GCP_SERVICE_ACCOUNT_EMAIL --env "$WORKER_ENV"
-jq -r '.private_key' "$KEY_FILE" | npx wrangler secret put GCP_SERVICE_ACCOUNT_PRIVATE_KEY --env "$WORKER_ENV"
-```
+Cloudflare の `CLOUD_RUN` バインディングが対象サービスの ID トークンを付けます。公開用の設定は `scripts/deploy/wrangler-settings.json`、手元の設定は `wrangler.jsonc` にあります。各環境の `target_url` は `API_ORIGIN` と同じ値にします。
 
-ステージングでは`cloudflare-api-invoker-stg`と`staging`、本番では`cloudflare-api-invoker`と`production`を使います。初回設定では、両環境のWorker Secrets登録とフロントエンドデプロイを先に完了し、その後APIをデプロイしてIAM認証を有効化します。
+Google Cloud の `cloudflare-workers` プールの `cloudflare` プロバイダでは、対象アカウントの `https://oidc.cloudflare.com/accounts/<ACCOUNT_ID>/federated` を発行元とし、`google.subject=assertion.sub` を設定します。`assertion.execution == 'deployed'` と本番・ステージングの Worker ID の両方で制限します。
 
-## 鍵のローテーション
+各サービスアカウントの `roles/iam.workloadIdentityUser` は、対応する環境の `principal://iam.googleapis.com/projects/198310540092/locations/global/workloadIdentityPools/cloudflare-workers/subject/worker:<WORKER_ID>` に限定します。Worker を作り直す場合は新しい ID を確認し、プロバイダの条件と対応する IAM バインディングを更新します。
 
-新しい鍵を作成して同じ2つのWorker Secretsを更新し、Cloudflare経由の疎通確認後に古い鍵を`gcloud iam service-accounts keys delete`で削除します。常に先に新しい鍵へ切り替え、障害時に戻せる状態で確認してください。
+認証方式を切り替える際はステージングから公開し、トークン更新後にも API が成功することを確認します。本番では同じ検索を繰り返してキャッシュと応答時間を比較します。旧鍵は両環境で新方式の動作を確認してから失効し、旧 Secrets を削除後に再度 API を確認します。
 
 ## Cloud Run認証の確認
 

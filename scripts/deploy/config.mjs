@@ -16,6 +16,7 @@ const config = {
   no_bundle: true,
   assets: { ...source.assets, directory: resolve(artifact, 'static') },
   vars: selected.vars,
+  federated_credentials: selected.federated_credentials,
   secrets: source.secrets,
   observability: source.observability,
 };
