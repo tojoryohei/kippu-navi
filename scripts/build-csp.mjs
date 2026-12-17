@@ -86,10 +86,10 @@ export function buildCsp(dist) {
   }
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' https://www.google-analytics.com https://www.googletagmanager.com https://static.cloudflareinsights.com https://us-assets.i.posthog.com ${[...hashes].sort().join(' ')}`,
+    `script-src 'self' 'wasm-unsafe-eval' https://www.google-analytics.com https://www.googletagmanager.com https://static.cloudflareinsights.com https://us-assets.i.posthog.com https://imp-adedge.i-mobile.co.jp https://spnativeapi-tls.i-mobile.co.jp ${[...hashes].sort().join(' ')}`,
     "script-src-attr 'none'", "style-src 'self'", "style-src-attr 'none'",
     "img-src 'self' data: blob: https:", "font-src 'self'",
-    "connect-src 'self' https://*.posthog.com https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+    "connect-src 'self' https://*.posthog.com https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://imp-bidapi.i-mobile.co.jp",
     "frame-src 'self' https://docs.google.com https://www.google.com", "worker-src 'self' blob:", "child-src 'self' blob:",
     "frame-ancestors 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
   ].join('; ') + ';';
