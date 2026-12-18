@@ -272,6 +272,16 @@ func (g *RailwayGraph) FindShortestPathWithFilter(startID, endID int, weightFunc
 	}, filterFunc)
 }
 
+type filteredSearchScratch struct {
+	dist      []domain.DeciKilo
+	secondary []domain.DeciKilo
+	prev      []int
+}
+
+var filteredSearchPool = sync.Pool{
+	New: func() any { return new(filteredSearchScratch) },
+}
+
 func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc func(fromID, toID int, edge *domain.Edge) (domain.DeciKilo, domain.DeciKilo), filterFunc func(edge *domain.Edge) bool) (*PathResult, error) {
 	if startID < 0 || startID >= len(g.IDToName) {
 		return nil, fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, startID)
@@ -286,16 +296,21 @@ func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc
 		return nil, fmt.Errorf("FindShortestPathWithFilter: %w", domain.ErrNoPathExists)
 	}
 
-	dist := make([]domain.DeciKilo, numStations)
+	scratch := filteredSearchPool.Get().(*filteredSearchScratch)
+	defer filteredSearchPool.Put(scratch)
+	if len(scratch.dist) < numStations {
+		scratch.dist = make([]domain.DeciKilo, numStations)
+		scratch.secondary = make([]domain.DeciKilo, numStations)
+		scratch.prev = make([]int, numStations)
+	}
+	dist := scratch.dist[:numStations]
+	secondary := scratch.secondary[:numStations]
+	prev := scratch.prev[:numStations]
 	for i := range dist {
 		dist[i] = -1 // 未到達を-1で表現
-	}
-
-	secondary := make([]domain.DeciKilo, numStations)
-	prev := make([]int, numStations)
-	for i := range prev {
 		prev[i] = -1
 	}
+	clear(secondary)
 
 	pq := make(priorityQueue, 0)
 	heap.Init(&pq)
