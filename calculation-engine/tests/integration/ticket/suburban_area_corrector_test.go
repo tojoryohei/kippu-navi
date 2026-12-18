@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 
 	"calculation-engine/internal/domain"
@@ -107,6 +108,35 @@ func TestSuburbanAreaCorrector_Integration(t *testing.T) {
 	}
 }
 
+func TestSuburbanEqualFareRoutes(t *testing.T) {
+	calculator, g := setupPricedRoute(t)
+	for _, tc := range []struct {
+		name, stations, via string
+		eigyo               int
+	}{
+		{"同距離なら八王子経由の入力を維持", "古淵 淵野辺 矢部 相模原 （横）橋本 相原 八王子みなみ野 片倉 八王子 豊田 日野 立川 国立 西国分寺 国分寺 武蔵小金井 東小金井 武蔵境 三鷹 吉祥寺 西荻窪 荻窪 阿佐ケ谷 高円寺 中野 東中野 （中）大久保 新宿 代々木 千駄ケ谷 信濃町 四ツ谷 市ケ谷", "横浜線・中央東", 585},
+		{"擬制キロが同じなら営業キロの短い高麗川経由に補正", "川越 南古谷 指扇 西大宮 （川）日進 大宮 北与野 与野本町 南与野 中浦和 武蔵浦和 西浦和 北朝霞 新座 東所沢 新秋津 新小平 西国分寺", "川越線・八高・青梅線・中央東", 473},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var path []int
+			for _, name := range strings.Fields(tc.stations) {
+				id, ok := g.GetID(name)
+				if !ok {
+					t.Fatalf("駅が見つかりません: %s", name)
+				}
+				path = append(path, id)
+			}
+			got, err := calculator.CalculateWithPricing(path, nil, "normal", usecase.TicketPricingOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.TotalEigyoKilo != tc.eigyo || strings.Join(got.PrintedViaLines, "・") != tc.via {
+				t.Errorf("営業キロ・経由 = %d %v、期待値 %d %s", got.TotalEigyoKilo, got.PrintedViaLines, tc.eigyo, tc.via)
+			}
+		})
+	}
+}
+
 func TestSuburbanLocalLineFare(t *testing.T) {
 	calculator, g := setupPricedRoute(t)
 	// 王寺経由より営業キロも擬制キロも長い桜井経由が、地方交通線のみの運賃で安くなる。
@@ -121,6 +151,9 @@ func TestSuburbanLocalLineFare(t *testing.T) {
 			got, err := calculator.CalculateWithPricing(path.StationIDs, nil, "normal", usecase.TicketPricingOptions{})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if destination == "紀伊小倉" && got.TotalEigyoKilo != 955 {
+				t.Errorf("桜井経由の営業キロ = %d、期待値 955", got.TotalEigyoKilo)
 			}
 			if got.Fare != 1880 {
 				t.Errorf("奈良→%sの運賃 = %d円、期待値 1880円", destination, got.Fare)

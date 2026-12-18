@@ -162,8 +162,8 @@ func TestSuburbanAreaCorrectorKeepsPrivateSectionAndChoosesCheapestPerJRSegment(
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("最安の実経路の期待値は%vですが、実際は%vでした", want, got)
 	}
-	if len(evaluated) != 4 {
-		t.Fatalf("区間別候補の評価回数は4回を期待しましたが、実際は%d回でした: %v", len(evaluated), evaluated)
+	if len(evaluated) != 6 {
+		t.Fatalf("区間別候補の評価回数は6回を期待しましたが、実際は%d回でした: %v", len(evaluated), evaluated)
 	}
 	if !reflect.DeepEqual(got[2:4], []int{2, 3}) {
 		t.Fatalf("会社線区間が維持されていません: %v", got)
@@ -207,11 +207,11 @@ func TestSuburbanAreaCorrectorEvaluatesEachJRSegmentIndependently(t *testing.T) 
 	if err != nil {
 		t.Fatalf("予期しないエラーが発生しました: %v", err)
 	}
-	if evaluated != 9 {
-		t.Fatalf("区間別候補の評価回数は9回を期待しましたが、実際は%d回でした", evaluated)
+	if evaluated != 12 {
+		t.Fatalf("区間別候補の評価回数は12回を期待しましたが、実際は%d回でした", evaluated)
 	}
-	if want := []int{1, 8, 2, 3, 9, 4, 5, 10, 7}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("同額の場合は最初の組合せを維持する必要があります: 実際%v、期待値%v", got, want)
+	if want := []int{1, 2, 3, 4, 5, 6, 7}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("同額・同距離の場合は入力経路を維持する必要があります: 実際%v、期待値%v", got, want)
 	}
 }
 
@@ -255,6 +255,9 @@ func TestSuburbanAreaCorrectorKeepsOriginalSegmentWhenNoCandidateExists(t *testi
 	}
 
 	c := NewSuburbanAreaCorrector(func(path []int) (int, error) {
+		if len(path) == 3 {
+			return 90, nil
+		}
 		return 100, nil
 	})
 	got, err := c.Correct([]int{1, 2, 3, 4}, g)
