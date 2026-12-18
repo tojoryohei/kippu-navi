@@ -47,7 +47,7 @@ func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error
 	selectedCandidates := firstCandidates(segmentCandidates)
 	if s.fareEval != nil {
 		for i, candidates := range segmentCandidates {
-			selectedCandidates[i] = s.selectCheapestCandidate(candidates)
+			selectedCandidates[i] = s.selectCheapestCandidate(candidates, g)
 		}
 	}
 	// 全体が一つのJR区間なら、元経路との結合は不要。
@@ -57,7 +57,7 @@ func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error
 	return combineSuburbanCandidates(path, segments, selectedCandidates), nil
 }
 
-func (s *SuburbanAreaCorrector) selectCheapestCandidate(candidates [][]int) []int {
+func (s *SuburbanAreaCorrector) selectCheapestCandidate(candidates [][]int, g graph.Graph) []int {
 	bestCandidate := candidates[0]
 	bestFare := 0
 	foundFare := false
@@ -66,13 +66,34 @@ func (s *SuburbanAreaCorrector) selectCheapestCandidate(candidates [][]int) []in
 		if err != nil {
 			continue
 		}
-		if !foundFare || fare < bestFare {
+		// 入力経路を先に評価し、運賃・擬制キロ・営業キロが同じなら維持する。
+		if !foundFare || fare < bestFare || (fare == bestFare && shorterSuburbanPath(candidate, bestCandidate, g)) {
 			bestCandidate = candidate
 			bestFare = fare
 			foundFare = true
 		}
 	}
 	return bestCandidate
+}
+
+func shorterSuburbanPath(candidate, best []int, g graph.Graph) bool {
+	distances := func(path []int) (gisei, eigyo domain.DeciKilo, ok bool) {
+		for i := 0; i+1 < len(path); i++ {
+			edge := edgeForPathStep(path, i, g)
+			if edge == nil {
+				return 0, 0, false
+			}
+			gisei += edge.GiseiKilo
+			eigyo += edge.EigyoKilo
+		}
+		return gisei, eigyo, true
+	}
+	cg, ce, ok := distances(candidate)
+	if !ok {
+		return false
+	}
+	bg, be, ok := distances(best)
+	return ok && (cg < bg || (cg == bg && ce < be))
 }
 
 func collectSuburbanJRSegments(path []int, g graph.Graph) (domain.SuburbanAreaID, []suburbanJRSegment, bool) {
@@ -158,8 +179,8 @@ func edgeForPathStep(path []int, index int, g graph.Graph) *domain.Edge {
 func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJRSegment, jrArea domain.SuburbanAreaID, g graph.Graph) [][]int {
 	startID := path[segment.startIndex]
 	endID := path[segment.endIndex]
-	original := append([]int(nil), path[segment.startIndex:segment.endIndex+1]...)
-	candidates := make([][]int, 0, 3)
+	original := path[segment.startIndex : segment.endIndex+1]
+	candidates := make([][]int, 0, 4)
 	appendCandidate := func(candidate []int) {
 		if len(candidate) == 0 {
 			return
@@ -172,6 +193,9 @@ func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJR
 		candidates = append(candidates, append([]int(nil), candidate...))
 	}
 
+	if s.fareEval != nil {
+		appendCandidate(original)
+	}
 	// 1. 最短擬制キロ経路
 	if result, err := s.findShortestPathGisei(startID, endID, jrArea, g); err == nil {
 		appendCandidate(result.StationIDs)
@@ -186,7 +210,7 @@ func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJR
 	}
 
 	if len(candidates) == 0 {
-		return [][]int{original}
+		appendCandidate(original)
 	}
 	return candidates
 }

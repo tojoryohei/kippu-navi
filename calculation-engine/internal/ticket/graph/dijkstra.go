@@ -237,35 +237,42 @@ func (g *RailwayGraph) getTieBreakerWeight(fromID, toID int) domain.DeciKilo {
 	return 0
 }
 
+func giseiFirst(_, _ int, e *domain.Edge) (domain.DeciKilo, domain.DeciKilo) {
+	return e.GiseiKilo, e.EigyoKilo
+}
+func eigyoFirst(_, _ int, e *domain.Edge) (domain.DeciKilo, domain.DeciKilo) {
+	return e.EigyoKilo, e.GiseiKilo
+}
+
 // FindShortestPathGiseiSuburban は対象の近郊区間に限定した最短擬制キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathGiseiSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
-	return g.FindShortestPathWithFilter(startID, endID, func(fromID, toID int, edge *domain.Edge) domain.DeciKilo {
-		return edge.GiseiKilo + g.getTieBreakerWeight(fromID, toID)
-	}, func(edge *domain.Edge) bool {
+	return g.findShortestPathWithFilter(startID, endID, giseiFirst, func(edge *domain.Edge) bool {
 		return edge.SuburbanArea == areaID
 	})
 }
 
 // FindShortestPathEigyoLocalSuburban は対象の近郊区間の地方交通線のみを通る最短営業キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathEigyoLocalSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
-	return g.FindShortestPathWithFilter(startID, endID, func(_, _ int, edge *domain.Edge) domain.DeciKilo {
-		return edge.EigyoKilo
-	}, func(edge *domain.Edge) bool {
+	return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
 		return edge.SuburbanArea == areaID && edge.IsLocal && edge.Company != domain.Other
 	})
 }
 
 // FindShortestPathEigyoTrainSpecific は電車特定区間に限定した最短営業キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathEigyoTrainSpecific(startID, endID int) (*PathResult, error) {
-	return g.FindShortestPathWithFilter(startID, endID, func(fromID, toID int, edge *domain.Edge) domain.DeciKilo {
-		return edge.EigyoKilo + g.getTieBreakerWeight(fromID, toID)
-	}, func(edge *domain.Edge) bool {
+	return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
 		return edge.IsTrainSpecificSection
 	})
 }
 
 // FindShortestPathWithFilter はフィルタ条件を満たすエッジのみを対象とし、指定された重み関数でダイクストラ探索を行います。
 func (g *RailwayGraph) FindShortestPathWithFilter(startID, endID int, weightFunc func(fromID, toID int, edge *domain.Edge) domain.DeciKilo, filterFunc func(edge *domain.Edge) bool) (*PathResult, error) {
+	return g.findShortestPathWithFilter(startID, endID, func(from, to int, e *domain.Edge) (domain.DeciKilo, domain.DeciKilo) {
+		return weightFunc(from, to, e), 0
+	}, filterFunc)
+}
+
+func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc func(fromID, toID int, edge *domain.Edge) (domain.DeciKilo, domain.DeciKilo), filterFunc func(edge *domain.Edge) bool) (*PathResult, error) {
 	if startID < 0 || startID >= len(g.IDToName) {
 		return nil, fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, startID)
 	}
@@ -284,6 +291,7 @@ func (g *RailwayGraph) FindShortestPathWithFilter(startID, endID int, weightFunc
 		dist[i] = -1 // 未到達を-1で表現
 	}
 
+	secondary := make([]domain.DeciKilo, numStations)
 	prev := make([]int, numStations)
 	for i := range prev {
 		prev[i] = -1
@@ -315,11 +323,18 @@ func (g *RailwayGraph) FindShortestPathWithFilter(startID, endID int, weightFunc
 			}
 
 			v := e.ToID
-			w := weightFunc(u.stationID, v, &e.Edge)
+			w, second := weightFunc(u.stationID, v, &e.Edge)
 			alt := dist[u.stationID] + w
-
+			next := secondary[u.stationID] + second
+			// 近郊区間の駅間距離は正なので、同距離の前駅はすべて v より先に確定する。
+			// 第2条件だけの改善ではキューへの再登録は不要。
+			if alt == dist[v] && next < secondary[v] {
+				secondary[v] = next
+				prev[v] = u.stationID
+			}
 			if dist[v] == -1 || alt < dist[v] {
 				dist[v] = alt
+				secondary[v] = next
 				prev[v] = u.stationID
 				heap.Push(&pq, &node{
 					stationID: v,
