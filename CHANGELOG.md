@@ -5,7 +5,7 @@
 
 ### Performance Improvements
 
-* 近郊区間の経路探索で作業用配列を再利用 ([#1405](https://github.com/tojoryohei/kippu-navi/issues/1405)) ([654fc1d](https://github.com/tojoryohei/kippu-navi/commit/654fc1da238ffa854fc4169cca9b822f76d5aa28))
+* 大都市近郊区間の経路探索で作業用配列を再利用 ([#1405](https://github.com/tojoryohei/kippu-navi/issues/1405)) ([654fc1d](https://github.com/tojoryohei/kippu-navi/commit/654fc1da238ffa854fc4169cca9b822f76d5aa28))
 
 ## [6.5.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.1...kippu-navi-v6.5.2) (2026-12-18)
 
