@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.1...kippu-navi-v6.5.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* 大都市近郊区間で運賃と距離が同じ場合に入力経路を維持する ([#1403](https://github.com/tojoryohei/kippu-navi/issues/1403)) ([c6daa71](https://github.com/tojoryohei/kippu-navi/commit/c6daa7150e2ad7a6dc090deac1a35505728905a8))
+
 ## [6.5.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.0...kippu-navi-v6.5.1) (2026-12-17)
 
 
