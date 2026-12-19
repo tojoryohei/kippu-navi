@@ -238,7 +238,8 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		return correctPathForModeWithPreShinkansenPath(path, g, corrector, "normal")
 	}
 
-	// 延長候補は、通常の経路補正を済ませた経路を基準に生成する。
+	// 都市延長には通常補正後の経路、第69条の延長には元の乗車経路を使う。
+	input := path
 	before := append([]int(nil), path...)
 	if corrector != nil {
 		var err error
@@ -264,18 +265,26 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		seen[key] = struct{}{}
 		candidates = append(candidates, append([]int(nil), candidate...))
 	}
-	addCandidate(path)
-
-	matched := false
-	if extensions != nil {
-		if extended, ok := extensions.MatchEither(path); ok {
+	addWithExtensions := func(base []int) {
+		addCandidate(base)
+		if extensions != nil {
+			if extended, ok := extensions.MatchEither(base); ok {
+				addCandidate(extended)
+				return
+			}
+		}
+		for _, extended := range sequentialRouteExtensions(base, g, zones) {
 			addCandidate(extended)
-			matched = true
 		}
 	}
-	if !matched && zones != nil {
-		for _, extended := range sequentialRouteExtensions(path, g, zones) {
-			addCandidate(extended)
+	addWithExtensions(path)
+	// 同額では既存候補を優先する。第69条の延長は補正前の乗車経路から作る。
+	if corrector != nil {
+		for _, extended := range rule69Extensions(input, g) {
+			corrected, _, err := correctPathForModeWithPreShinkansenPath(extended, g, corrector, "normal")
+			if err == nil && !hasDuplicateTicketStation(corrected, g) {
+				addWithExtensions(corrected)
+			}
 		}
 	}
 
@@ -299,6 +308,61 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 	}
 	// 延長候補を採用できなくても補正前の入力経路には戻さない。
 	return path, before, nil
+}
+
+// rule69Extensions は迂回経路の途中から乗る場合・途中で降りる場合に、
+// 分岐駅まで補った乗車経路を返す。片側だけでは特例が成立しなくても両側を試す。
+func rule69Extensions(path []int, g graph.Graph) [][]int {
+	if g == nil || len(path) < 2 {
+		return nil
+	}
+	rules := NewRule69Corrector()
+	// 端の駅から入力経路の内側へ進む向きで、不足する区間を分岐駅から順に求める。
+	missing := func(endpoint, adjacent int) []int {
+		name, next := g.GetName(endpoint), g.GetName(adjacent)
+		for _, rule := range rules.rules {
+			i := slices.Index(rule.from, name)
+			if i <= 0 || i == len(rule.from)-1 {
+				continue
+			}
+			switch next {
+			case rule.from[i+1]:
+				ids, _ := resolveExtensionPath(rule.from[:i], g)
+				return ids
+			case rule.from[i-1]:
+				ids, _ := resolveExtensionPath(rule.from[i+1:], g)
+				slices.Reverse(ids)
+				return ids
+			}
+		}
+		return nil
+	}
+	front := missing(path[0], path[1])
+	back := missing(path[len(path)-1], path[len(path)-2])
+	slices.Reverse(back)
+	var candidates [][]int
+	add := func(prefix, suffix []int) {
+		extended := slices.Concat(prefix, path, suffix)
+		// 両線にまたがる場合などを除き、延ばした端で実際に第69条が成立することを確認する。
+		projected, _, matches := rules.matchingSections(extended, g)
+		if len(matches) == 0 || len(prefix) > 0 && matches[0].start != 0 ||
+			len(suffix) > 0 && matches[len(matches)-1].end != len(projected)-1 {
+			return
+		}
+		if !hasDuplicateTicketStation(extended, g) {
+			candidates = append(candidates, extended)
+		}
+	}
+	if len(front) > 0 {
+		add(front, nil)
+	}
+	if len(back) > 0 {
+		add(nil, back)
+	}
+	if len(front) > 0 && len(back) > 0 {
+		add(front, back)
+	}
+	return candidates
 }
 
 func sequentialRouteExtensions(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) [][]int {
