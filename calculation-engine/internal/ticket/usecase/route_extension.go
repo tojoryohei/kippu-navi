@@ -238,7 +238,8 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		return correctPathForModeWithPreShinkansenPath(path, g, corrector, "normal")
 	}
 
-	// 延長候補は、通常の経路補正を済ませた経路を基準に生成する。
+	// 都市延長には通常補正後の経路、第69条の延長には元の乗車経路を使う。
+	input := path
 	before := append([]int(nil), path...)
 	if corrector != nil {
 		var err error
@@ -264,18 +265,26 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		seen[key] = struct{}{}
 		candidates = append(candidates, append([]int(nil), candidate...))
 	}
-	addCandidate(path)
-
-	matched := false
-	if extensions != nil {
-		if extended, ok := extensions.MatchEither(path); ok {
+	addWithExtensions := func(base []int) {
+		addCandidate(base)
+		if extensions != nil {
+			if extended, ok := extensions.MatchEither(base); ok {
+				addCandidate(extended)
+				return
+			}
+		}
+		for _, extended := range sequentialRouteExtensions(base, g, zones) {
 			addCandidate(extended)
-			matched = true
 		}
 	}
-	if !matched && zones != nil {
-		for _, extended := range sequentialRouteExtensions(path, g, zones) {
-			addCandidate(extended)
+	addWithExtensions(path)
+	// 同額では既存候補を優先する。第69条の延長は補正前の乗車経路から作る。
+	if corrector != nil {
+		for _, extended := range rule69Extensions(input, g) {
+			corrected, _, err := correctPathForModeWithPreShinkansenPath(extended, g, corrector, "normal")
+			if err == nil && !hasDuplicateTicketStation(corrected, g) {
+				addWithExtensions(corrected)
+			}
 		}
 	}
 
@@ -299,6 +308,61 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 	}
 	// 延長候補を採用できなくても補正前の入力経路には戻さない。
 	return path, before, nil
+}
+
+// rule69Extensions は迂回経路の途中から乗る場合・途中で降りる場合に、
+// 分岐駅まで補った乗車経路を返す。片側だけでは特例が成立しなくても両側を試す。
+func rule69Extensions(path []int, g graph.Graph) [][]int {
+	if g == nil || len(path) < 2 {
+		return nil
+	}
+	rules := NewRule69Corrector()
+	// 端の駅から入力経路の内側へ進む向きで、不足する区間を分岐駅から順に求める。
+	missing := func(endpoint, adjacent int) []int {
+		name, next := g.GetName(endpoint), g.GetName(adjacent)
+		for _, rule := range rules.rules {
+			i := slices.Index(rule.from, name)
+			if i <= 0 || i == len(rule.from)-1 {
+				continue
+			}
+			switch next {
+			case rule.from[i+1]:
+				ids, _ := resolveExtensionPath(rule.from[:i], g)
+				return ids
+			case rule.from[i-1]:
+				ids, _ := resolveExtensionPath(rule.from[i+1:], g)
+				slices.Reverse(ids)
+				return ids
+			}
+		}
+		return nil
+	}
+	front := missing(path[0], path[1])
+	back := missing(path[len(path)-1], path[len(path)-2])
+	slices.Reverse(back)
+	var candidates [][]int
+	add := func(prefix, suffix []int) {
+		extended := slices.Concat(prefix, path, suffix)
+		// 両線にまたがる場合などを除き、延ばした端で実際に第69条が成立することを確認する。
+		projected, _, matches := rules.matchingSections(extended, g)
+		if len(matches) == 0 || len(prefix) > 0 && matches[0].start != 0 ||
+			len(suffix) > 0 && matches[len(matches)-1].end != len(projected)-1 {
+			return
+		}
+		if !hasDuplicateTicketStation(extended, g) {
+			candidates = append(candidates, extended)
+		}
+	}
+	if len(front) > 0 {
+		add(front, nil)
+	}
+	if len(back) > 0 {
+		add(nil, back)
+	}
+	if len(front) > 0 && len(back) > 0 {
+		add(front, back)
+	}
+	return candidates
 }
 
 func sequentialRouteExtensions(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) [][]int {
@@ -354,15 +418,6 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 		return nil
 	}
 	physical := physicalGraphForExtensions(g)
-	endpoint := path[len(path)-1]
-	if spec.direction == extendOrigin {
-		endpoint = path[0]
-	}
-	initialDistance, ok := centerJREigyoKiloOnPathOrShortest(path, centerID, endpoint, physical, g)
-	if !ok || initialDistance > spec.zone.MinDistanceDeciKilo {
-		return nil
-	}
-
 	queue := []extensionSearchState{{path: append([]int(nil), path...)}}
 	var result [][]int
 	for len(queue) > 0 {
@@ -372,11 +427,16 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 		if spec.direction == extendOrigin {
 			currentEndpoint = state.path[0]
 		}
-		distance, ok := centerJREigyoKiloOnPathOrShortest(state.path, centerID, currentEndpoint, physical, g)
+		distance, upperBound, ok := centerJREigyoKiloOnPathOrShortest(state.path, centerID, currentEndpoint, physical, g)
 		if !ok {
 			continue
 		}
-		if len(state.path) > len(path) && distance > spec.zone.MinDistanceDeciKilo {
+		if len(state.path) == len(path) {
+			// 延長前に既に適用距離を超えているか、最大限延ばしても超えない場合は探索しない。
+			if distance > spec.zone.MinDistanceDeciKilo || upperBound <= spec.zone.MinDistanceDeciKilo {
+				return nil
+			}
+		} else if distance > spec.zone.MinDistanceDeciKilo {
 			result = append(result, append([]int(nil), state.path...))
 			continue
 		}
@@ -403,10 +463,10 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 	return result
 }
 
-// 市内特例の適用判定と同じく、連絡乗車券の私鉄区間は営業キロに含めない。
-func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pathGraph, fallbackGraph graph.Graph) (domain.DeciKilo, bool) {
+// 中心駅からのJR営業キロ（私鉄区間を除く）と、最大60km延長した場合の上限を返す。
+func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pathGraph, fallbackGraph graph.Graph) (domain.DeciKilo, domain.DeciKilo, bool) {
 	if centerID == endpointID {
-		return 0, true
+		return 0, maxRouteExtensionEigyoKilo, true
 	}
 	centerIndex := -1
 	endpointIndex := -1
@@ -428,26 +488,31 @@ func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pat
 		// 既存の仮想区間がある場合だけフルグラフへフォールバックします。
 		segment := path[start : end+1]
 		if distance, ok := pathJREigyoKiloStrict(pathGraph, segment); ok {
-			return distance, true
+			return distance, distance + maxRouteExtensionEigyoKilo, true
 		}
 		if fallbackGraph != nil {
 			if distance, ok := pathJREigyoKiloStrict(fallbackGraph, segment); ok {
-				return distance, true
+				return distance, distance + maxRouteExtensionEigyoKilo, true
 			}
 		}
 		// 既存の一時駅など、隣接駅間を物理ショートカットで表す入力は
 		// 従来の距離解決へ戻します。
 		if distance, ok := pathJREigyoKilo(pathGraph, segment); ok {
-			return distance, true
+			return distance, distance + maxRouteExtensionEigyoKilo, true
 		}
-		return 0, false
+		return 0, 0, false
 	}
 
 	shortest, err := pathGraph.FindShortestPathGisei(centerID, endpointID)
 	if err != nil || shortest == nil || len(shortest.StationIDs) == 0 {
-		return 0, false
+		return 0, 0, false
 	}
-	return pathJREigyoKilo(pathGraph, shortest.StationIDs)
+	// 中心駅を通らないと、延長先によって擬制キロ最短経路が変わり得る。
+	// edges.json の各物理区間は営業キロ ≦ 擬制キロ ≦ 営業キロの1.2倍
+	// （博労町〜富士見町は0.5kmに対し0.6km）。現在の最短経路に延長分を
+	// 足した擬制キロを、新しい最短経路のJR営業キロが超えることはない。
+	distance, ok := pathJREigyoKilo(pathGraph, shortest.StationIDs)
+	return distance, shortest.GiseiKilo + maxRouteExtensionEigyoKilo*6/5, ok
 }
 
 func pathJREigyoKilo(g graph.TopologyProvider, path []int) (domain.DeciKilo, bool) {

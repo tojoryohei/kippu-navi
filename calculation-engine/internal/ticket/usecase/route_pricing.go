@@ -93,6 +93,12 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 			}
 			consider(candidate)
 		}
+		// 距離条件を満たす延長とは別に、第69条で短くなる候補も比較する。
+		for _, extended := range rule69Extensions(path, c.graph) {
+			if candidate, err := evaluate(extended); err == nil {
+				consider(candidate)
+			}
+		}
 	} else {
 		// その他は既存の114条候補生成を利用する。割引後の運賃で比較し、
 		// 各候補はevaluateで全経路を再補正・検証する。
