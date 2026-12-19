@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/graphdata"
 	ticketdomain "calculation-engine/internal/ticket/domain"
 	"calculation-engine/internal/ticket/graph"
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
@@ -378,6 +379,59 @@ func TestSequentialRouteExtensionsTriesBothSidesWhenBothEndpointsAreInZones(t *t
 	candidates := sequentialRouteExtensions(input, g, zones)
 	if len(candidates) != 2 {
 		t.Fatalf("両端ゾーンの片側延長候補数が不正です: 実際=%v", candidates)
+	}
+}
+
+func TestRouteExtensionPhysicalDistanceBound(t *testing.T) {
+	g, err := (&ticketgraphio.JSONLoader{}).Load(graphdata.GetEdgesReader())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for from := 0; from < g.NumStations(); from++ {
+		for _, edge := range g.GetEdges(from) {
+			if edge.GiseiKilo < edge.EigyoKilo || edge.GiseiKilo*5 > edge.EigyoKilo*6 {
+				t.Fatalf("%s〜%s が延長探索の枝刈りの前提を満たしません: 営業キロ=%d、擬制キロ=%d", g.GetName(from), g.GetName(edge.ToID), edge.EigyoKilo, edge.GiseiKilo)
+			}
+		}
+	}
+}
+
+type extensionProbeGraph struct {
+	*graph.RailwayGraph
+	endpoint int
+	expanded bool
+}
+
+func (g *extensionProbeGraph) GetEdges(id int) []ticketdomain.TicketEdge {
+	if id == g.endpoint {
+		g.expanded = true
+	}
+	return g.RailwayGraph.GetEdges(id)
+}
+
+func TestRouteExtensionPrunesUnreachableThreshold(t *testing.T) {
+	g := graph.NewGraph(4)
+	addFareExtensionEdge(g, "東京", "A", 1000, domain.JREast)
+	addFareExtensionEdge(g, "A", "B", 280, domain.JREast)
+	addFareExtensionEdge(g, "B", "C", 600, domain.JREast)
+	b, c := g.GetOrAddID("B"), g.GetOrAddID("C")
+	// Bまでは東京→A→Bが最短。Cまで延ばすと東京→Cが最短になり、営業キロが60kmを超えて増える。
+	for _, id := range []int{b, c} {
+		for i, edge := range g.Edges[id] {
+			if edge.ToID == b || edge.ToID == c {
+				g.Edges[id][i].GiseiKilo = 720
+			}
+		}
+	}
+	addFareExtensionEdge(g, "東京", "C", 1999, domain.JREast)
+	input := []int{g.GetOrAddID("A"), b}
+	probe := &extensionProbeGraph{RailwayGraph: g, endpoint: b}
+	// 128km + 60km × 1.2 = 200km ちょうどなら、Bから先を探索しない。
+	if got := sequentialRouteExtensions(input, probe, extensionTestZones("A", 2000)); probe.expanded || len(got) != 0 {
+		t.Fatalf("上限が閾値と同じでも探索しました: %v", got)
+	}
+	if got := sequentialRouteExtensions(input, probe, extensionTestZones("A", 1998)); !reflect.DeepEqual(got, [][]int{{input[0], b, c}}) {
+		t.Fatalf("最短経路が変わる候補を除外しました: %v", got)
 	}
 }
 

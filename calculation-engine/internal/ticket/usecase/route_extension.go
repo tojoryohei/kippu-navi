@@ -418,15 +418,6 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 		return nil
 	}
 	physical := physicalGraphForExtensions(g)
-	endpoint := path[len(path)-1]
-	if spec.direction == extendOrigin {
-		endpoint = path[0]
-	}
-	initialDistance, ok := centerJREigyoKiloOnPathOrShortest(path, centerID, endpoint, physical, g)
-	if !ok || initialDistance > spec.zone.MinDistanceDeciKilo {
-		return nil
-	}
-
 	queue := []extensionSearchState{{path: append([]int(nil), path...)}}
 	var result [][]int
 	for len(queue) > 0 {
@@ -436,11 +427,16 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 		if spec.direction == extendOrigin {
 			currentEndpoint = state.path[0]
 		}
-		distance, ok := centerJREigyoKiloOnPathOrShortest(state.path, centerID, currentEndpoint, physical, g)
+		distance, upperBound, ok := centerJREigyoKiloOnPathOrShortest(state.path, centerID, currentEndpoint, physical, g)
 		if !ok {
 			continue
 		}
-		if len(state.path) > len(path) && distance > spec.zone.MinDistanceDeciKilo {
+		if len(state.path) == len(path) {
+			// 延長前に既に適用距離を超えているか、最大限延ばしても超えない場合は探索しない。
+			if distance > spec.zone.MinDistanceDeciKilo || upperBound <= spec.zone.MinDistanceDeciKilo {
+				return nil
+			}
+		} else if distance > spec.zone.MinDistanceDeciKilo {
 			result = append(result, append([]int(nil), state.path...))
 			continue
 		}
@@ -467,10 +463,10 @@ func searchRouteExtension(path []int, g graph.Graph, spec extensionSearchSpec) [
 	return result
 }
 
-// 市内特例の適用判定と同じく、連絡乗車券の私鉄区間は営業キロに含めない。
-func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pathGraph, fallbackGraph graph.Graph) (domain.DeciKilo, bool) {
+// 中心駅からのJR営業キロ（私鉄区間を除く）と、最大60km延長した場合の上限を返す。
+func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pathGraph, fallbackGraph graph.Graph) (domain.DeciKilo, domain.DeciKilo, bool) {
 	if centerID == endpointID {
-		return 0, true
+		return 0, maxRouteExtensionEigyoKilo, true
 	}
 	centerIndex := -1
 	endpointIndex := -1
@@ -492,26 +488,31 @@ func centerJREigyoKiloOnPathOrShortest(path []int, centerID, endpointID int, pat
 		// 既存の仮想区間がある場合だけフルグラフへフォールバックします。
 		segment := path[start : end+1]
 		if distance, ok := pathJREigyoKiloStrict(pathGraph, segment); ok {
-			return distance, true
+			return distance, distance + maxRouteExtensionEigyoKilo, true
 		}
 		if fallbackGraph != nil {
 			if distance, ok := pathJREigyoKiloStrict(fallbackGraph, segment); ok {
-				return distance, true
+				return distance, distance + maxRouteExtensionEigyoKilo, true
 			}
 		}
 		// 既存の一時駅など、隣接駅間を物理ショートカットで表す入力は
 		// 従来の距離解決へ戻します。
 		if distance, ok := pathJREigyoKilo(pathGraph, segment); ok {
-			return distance, true
+			return distance, distance + maxRouteExtensionEigyoKilo, true
 		}
-		return 0, false
+		return 0, 0, false
 	}
 
 	shortest, err := pathGraph.FindShortestPathGisei(centerID, endpointID)
 	if err != nil || shortest == nil || len(shortest.StationIDs) == 0 {
-		return 0, false
+		return 0, 0, false
 	}
-	return pathJREigyoKilo(pathGraph, shortest.StationIDs)
+	// 中心駅を通らないと、延長先によって擬制キロ最短経路が変わり得る。
+	// edges.json の各物理区間は営業キロ ≦ 擬制キロ ≦ 営業キロの1.2倍
+	// （博労町〜富士見町は0.5kmに対し0.6km）。現在の最短経路に延長分を
+	// 足した擬制キロを、新しい最短経路のJR営業キロが超えることはない。
+	distance, ok := pathJREigyoKilo(pathGraph, shortest.StationIDs)
+	return distance, shortest.GiseiKilo + maxRouteExtensionEigyoKilo*6/5, ok
 }
 
 func pathJREigyoKilo(g graph.TopologyProvider, path []int) (domain.DeciKilo, bool) {
