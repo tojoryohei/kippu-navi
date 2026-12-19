@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.3...kippu-navi-v6.5.4) (2026-12-19)
+
+
+### Performance Improvements
+
+* 乗車券の最安検索で不要な延長探索を省き、第69条の候補漏れを修正 ([#1417](https://github.com/tojoryohei/kippu-navi/issues/1417)) ([745e2ec](https://github.com/tojoryohei/kippu-navi/commit/745e2ec68ac8b1e3b9f3d24ba160f732e176b1f0))
+
 ## [6.5.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.2...kippu-navi-v6.5.3) (2026-12-18)
 
 
