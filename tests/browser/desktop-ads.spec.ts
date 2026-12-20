@@ -37,8 +37,22 @@ test("PC幅で左右のi-mobile広告を初期化し、狭い画面では読み�
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(slots).toHaveText(["1958106", "1958105"]);
   expect(loads).toBe(1);
+  // 広告が表示されても、ClientRouter のスクリプト実行が残っている場合がある。
+  await page.evaluate(() => {
+    document.addEventListener(
+      "astro:page-load",
+      () => {
+        document.body.dataset.pageLoaded = "true";
+      },
+      { once: true },
+    );
+  });
   await page.locator('header a[href="/"]').first().click();
   await expect(page).toHaveURL("https://kippu-navi.com/");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-page-loaded",
+    "true",
+  );
   await expect(slots).toHaveText(["1958106", "1958105"]);
   expect(loads).toBe(2);
   await page.setViewportSize({ width: 390, height: 844 });
