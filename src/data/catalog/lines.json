@@ -1707,7 +1707,6 @@
       { "station": "新大牟田", "eigyoDeciKm": 693, "giseiDeciKm": null, "administrativeCode": "930145", "kana": "しんおおむた", "kanaCode": "クマシム" },
       { "station": "新玉名", "eigyoDeciKm": 904, "giseiDeciKm": null, "administrativeCode": "930146", "kana": "しんたまな", "kanaCode": "クマシタ" },
       { "station": "熊本", "eigyoDeciKm": 1184, "giseiDeciKm": null, "administrativeCode": "930121", "kana": "くまもと", "kanaCode": "クマクマ" },
-      { "station": "宇土", "eigyoDeciKm": 1293, "giseiDeciKm": null, "administrativeCode": "930123", "kana": "うと", "kanaCode": "クマウト" },
       { "station": "新八代", "eigyoDeciKm": 1513, "giseiDeciKm": null, "administrativeCode": "930143", "kana": "しんやつしろ", "kanaCode": "クマヤロ" },
       { "station": "新水俣", "eigyoDeciKm": 1941, "giseiDeciKm": null, "administrativeCode": "930144", "kana": "しんみなまた", "kanaCode": "クマシミ" },
       { "station": "出水", "eigyoDeciKm": 2101, "giseiDeciKm": null, "administrativeCode": "940102", "kana": "いずみ", "kanaCode": "カコシス" },
@@ -2702,7 +2701,6 @@
       { "station": "上毛高原", "eigyoDeciKm": 1516, "giseiDeciKm": null, "administrativeCode": "411231", "kana": "じょうもうこうげん", "kanaCode": "タカコケ" },
       { "station": "越後湯沢", "eigyoDeciKm": 1992, "giseiDeciKm": null, "administrativeCode": "301209", "kana": "えちごゆざわ", "kanaCode": "ニイユワ" },
       { "station": "浦佐", "eigyoDeciKm": 2289, "giseiDeciKm": null, "administrativeCode": "301215", "kana": "うらさ", "kanaCode": "ニイウラ" },
-      { "station": "宮内", "eigyoDeciKm": 2676, "giseiDeciKm": null, "administrativeCode": "301129", "kana": "みやうち", "kanaCode": "ニイミチ" },
       { "station": "長岡", "eigyoDeciKm": 2706, "giseiDeciKm": null, "administrativeCode": "301131", "kana": "ながおか", "kanaCode": "ニイナカ" },
       { "station": "燕三条", "eigyoDeciKm": 2938, "giseiDeciKm": null, "administrativeCode": "301185", "kana": "つばめさんじょう", "kanaCode": "ニイハサ" },
       { "station": "新潟", "eigyoDeciKm": 3339, "giseiDeciKm": null, "administrativeCode": "301150", "kana": "にいがた", "kanaCode": "ニイニイ" }
@@ -4587,7 +4585,6 @@
       { "station": "嬉野温泉", "eigyoDeciKm": 109, "giseiDeciKm": null, "administrativeCode": "912046", "kana": "うれしのおんせん", "kanaCode": "モシウレ" },
       { "station": "新大村", "eigyoDeciKm": 322, "giseiDeciKm": null, "administrativeCode": "912813", "kana": "しんおおむら", "kanaCode": "モシシラ" },
       { "station": "諫早", "eigyoDeciKm": 447, "giseiDeciKm": null, "administrativeCode": "912024", "kana": "いさはや", "kanaCode": "モシイハ" },
-      { "station": "浦上", "eigyoDeciKm": 680, "giseiDeciKm": null, "administrativeCode": "912031", "kana": "うらかみ", "kanaCode": "モシウラ" },
       { "station": "長崎", "eigyoDeciKm": 696, "giseiDeciKm": null, "administrativeCode": "912032", "kana": "ながさき", "kanaCode": "モシサキ" }
     ]
   },
