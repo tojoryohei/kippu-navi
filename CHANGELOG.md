@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.4...kippu-navi-v6.5.5) (2026-12-20)
+
+
+### Bug Fixes
+
+* 画面遷移時のi-mobile広告の二重読み込みを防ぐ ([#1420](https://github.com/tojoryohei/kippu-navi/issues/1420)) ([b6b0351](https://github.com/tojoryohei/kippu-navi/commit/b6b035125edf4816d70a06b49683521bc55b9d59))
+
 ## [6.5.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.3...kippu-navi-v6.5.4) (2026-12-19)
 
 
