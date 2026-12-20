@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.5...kippu-navi-v6.5.6) (2026-12-20)
+
+
+### Bug Fixes
+
+* データ一覧の新幹線停車駅を修正 ([#1423](https://github.com/tojoryohei/kippu-navi/issues/1423)) ([a06e05a](https://github.com/tojoryohei/kippu-navi/commit/a06e05a1396f9aa9f3eff14694a773b0dc17f5be))
+
 ## [6.5.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.4...kippu-navi-v6.5.5) (2026-12-20)
 
 
