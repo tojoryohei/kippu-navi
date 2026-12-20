@@ -47,6 +47,8 @@
         elementid: slot.id,
       }));
       const script = document.createElement("script");
+      // DOM への追加で実行されるため、ClientRouter による遷移後の再実行を防ぐ。
+      script.dataset.astroExec = "";
       script.async = true;
       script.src =
         "https://imp-adedge.i-mobile.co.jp/script/v1/spot.js?20220104";
