@@ -418,6 +418,7 @@ type viaSections struct {
 	article70Entry        map[string]bool
 	article70Omitted      map[string]bool
 	specialVia            map[string]string
+	skipYamashinaKyoto    bool
 }
 
 func appendViaReplacement(printer *viaPrinter, codes []string) {
@@ -441,9 +442,9 @@ func rule69ViaCodes(index int, reverse bool) []string {
 	return codes
 }
 
-func rule157ViaCodes(index int, reverse bool) []string {
+func rule157ViaCodesForEdition(index int, reverse bool, edition2028 bool) []string {
 	loadViaData()
-	names := append([]string(nil), NewRule157Corrector().rules[index].to...)
+	names := append([]string(nil), rule157CorrectorFor(edition2028).rules[index].to...)
 	if reverse {
 		for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
 			names[i], names[j] = names[j], names[i]
@@ -481,7 +482,13 @@ func findRule69ViaSections(names []string) []ruleViaSection {
 }
 
 func findRule157ViaSections(names []string) []ruleViaSection {
-	return findRuleViaSections(names, NewRule157Corrector(), rule157ViaCodes)
+	return findRule157ViaSectionsForEdition(names, false)
+}
+
+func findRule157ViaSectionsForEdition(names []string, edition2028 bool) []ruleViaSection {
+	return findRuleViaSections(names, rule157CorrectorFor(edition2028), func(index int, reverse bool) []string {
+		return rule157ViaCodesForEdition(index, reverse, edition2028)
+	})
 }
 
 func findRule69ViaSectionsForPath(names []string, g graph.Graph) []ruleViaSection {
@@ -664,6 +671,7 @@ var overlapViaBranches = []overlapViaRule{
 	{branch: []string{"宝積寺", "岡本", "宇都宮"}, shinkansenNeighbor: "那須塩原", conventionalNeighbors: []string{"下野花岡"}},
 	{branch: []string{"神田", "東京"}, shinkansenNeighbor: "上野", conventionalNeighbors: []string{"御茶ノ水"}},
 	{branch: []string{"（中）金山", "尾頭橋", "名古屋"}, shinkansenNeighbor: "三河安城", conventionalNeighbors: []string{"鶴舞"}},
+	// 2028年版では山科〜京都の折り返し特例を使わない。現行版だけ残す。
 	{branch: []string{"山科", "京都"}, shinkansenNeighbor: "米原", conventionalNeighbors: []string{"大津京"}},
 	{branch: []string{"東岡山", "高島", "西川原", "岡山"}, shinkansenNeighbor: "相生", conventionalNeighbors: []string{"大多羅"}},
 	{branch: []string{"倉敷", "中庄", "庭瀬", "北長瀬", "岡山"}, shinkansenNeighbor: "新倉敷", conventionalNeighbors: []string{"清音"}},
@@ -684,12 +692,12 @@ func containsStation(stations []string, station string) bool {
 }
 
 func removeOverlapVia(path []ViaStep) []ViaStep {
-	result, _ := removeOverlapViaWithSuppression(path)
-	return result
+	return removeOverlapViaForEdition(path, false)
 }
 
-func removeOverlapViaWithSuppression(path []ViaStep) ([]ViaStep, map[string]bool) {
-	return removeOverlapViaWithSections(path, viaSections{})
+func removeOverlapViaForEdition(path []ViaStep, edition2028 bool) []ViaStep {
+	result, _ := removeOverlapViaWithSections(path, viaSections{skipYamashinaKyoto: edition2028})
+	return result
 }
 
 func removeOverlapViaWithSections(path []ViaStep, sections viaSections) ([]ViaStep, map[string]bool) {
@@ -698,6 +706,9 @@ func removeOverlapViaWithSections(path []ViaStep, sections viaSections) ([]ViaSt
 	suppressedStations := make(map[string]bool)
 	for i := 0; i < len(path); i++ {
 		for _, rule := range overlapViaBranches {
+			if sections.skipYamashinaKyoto && len(rule.branch) == 2 && rule.branch[0] == "山科" && rule.branch[1] == "京都" {
+				continue
+			}
 			branch := rule.branch
 			if len(branch) > len(path)-i || i == 0 || i+len(branch) >= len(path) {
 				continue
@@ -762,21 +773,21 @@ func removeOverlapViaWithSections(path []ViaStep, sections viaSections) ([]ViaSt
 // GetFareViaForResult は計算結果に適用された特例ゾーン内の入力区間を省いて印字します。
 // FinalPath はゾーン判定と境界駅の特定にだけ使い、路線コードは入力経路から取得します。
 func GetFareViaForResult(path []ViaStep, finalPath []int, g graph.StationProvider, zones *graphio.SpecialZoneRegistry) []string {
-	return getFareViaForResult(path, finalPath, g, zones, nil)
+	return getFareViaForResult(path, finalPath, g, zones, nil, false)
 }
 
 // GetFareViaForResultWithSections は通常モードの第69条・第70条の省略と第157条の置換を反映します。
 func GetFareViaForResultWithSections(path []ViaStep, finalPath []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
-	return getFareViaForResult(path, finalPath, g, zones, g)
+	return getFareViaForResult(path, finalPath, g, zones, g, false)
 }
 
-func getFareViaForResult(path []ViaStep, finalPath []int, g graph.StationProvider, zones *graphio.SpecialZoneRegistry, sectionGraph graph.Graph) []string {
+func getFareViaForResult(path []ViaStep, finalPath []int, g graph.StationProvider, zones *graphio.SpecialZoneRegistry, sectionGraph graph.Graph, edition2028 bool) []string {
 	if len(path) < 2 || len(finalPath) < 2 {
 		return getFareVia(path, true, true, nil)
 	}
 
 	// 特殊経由線の判定を最初に行い、その後に第70条などの印字処理を適用する。
-	selected := inputSpecialViaOverrides(removeOverlapVia(path))
+	selected := inputSpecialViaOverrides(removeOverlapViaForEdition(path, edition2028))
 	sourceNames := viaStepNames(path)
 	if sectionGraph != nil {
 		path = article70FareViaPath(path, sectionGraph)
@@ -805,7 +816,7 @@ func getFareViaForResult(path []ViaStep, finalPath []int, g graph.StationProvide
 	if sectionGraph != nil {
 		// 方面条件は市内区間の省略前に判定する。第88条の切り詰めで
 		// 第157条(26)の大阪駅を失う場合は、置換区間を表示対象に残す。
-		rule157Sections = findRule157ViaSections(sourceNames)
+		rule157Sections = findRule157ViaSectionsForEdition(sourceNames, edition2028)
 		for _, rule := range rule157Sections {
 			if startZoneName == "大阪・新大阪" && rule.start == "大阪" && rule.startIndex < start && start <= rule.endIndex {
 				start = rule.startIndex
@@ -819,11 +830,12 @@ func getFareViaForResult(path []ViaStep, finalPath []int, g graph.StationProvide
 		return getFareVia(path, true, true, nil)
 	}
 	trimmed := path[start : end+1]
-	sections := viaSections{specialVia: selected}
+	sections := viaSections{specialVia: selected, skipYamashinaKyoto: edition2028}
 	if sectionGraph != nil {
 		names := viaStepNames(trimmed)
 		sections = sectionsForPath(names, names, sectionGraph, selected, rule157Sections)
 		sections.specialVia = selected
+		sections.skipYamashinaKyoto = edition2028
 	}
 	printPath, suppressedStations := removeOverlapViaWithSections(trimmed, sections)
 	return getZoneFareVia(printPath, !isTokyoZone(startZoneName), !isTokyoZone(endZoneName), suppressedStations, sections, start > 0, end < len(path)-1)
@@ -941,23 +953,31 @@ func fareViaBoundary(path []ViaStep, zone *ticketdomain.SpecialZone, resultBound
 
 // GetCalculatedFareVia は近郊区間内完結時の通常・最安を同じ駅列印字へ振り分けます。
 func GetCalculatedFareVia(mode string, input []ViaStep, sourcePath, printPath, finalPath []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
+	return getCalculatedFareVia(mode, input, sourcePath, printPath, finalPath, g, zones, false)
+}
+
+func getCalculatedFareVia(mode string, input []ViaStep, sourcePath, printPath, finalPath []int, g graph.Graph, zones *graphio.SpecialZoneRegistry, edition2028 bool) []string {
 	if mode != "uncorrect" && IsSuburbanAreaComplete(sourcePath, g) {
-		return GetAutomaticFareViaForResult(g, printPath, finalPath)
+		return getAutomaticFareViaForResult(g, printPath, finalPath, edition2028)
 	}
 	switch mode {
 	case "cheapest":
-		return GetAutomaticFareViaForResult(g, printPath, finalPath)
+		return getAutomaticFareViaForResult(g, printPath, finalPath, edition2028)
 	case "uncorrect":
-		return GetFareViaForResult(input, finalPath, g, zones)
+		return getFareViaForResult(input, finalPath, g, zones, nil, edition2028)
 	default:
-		return GetFareViaForResultWithSections(input, finalPath, g, zones)
+		return getFareViaForResult(input, finalPath, g, zones, g, edition2028)
 	}
 }
 
 // カナコードの出力は運賃計算だけが明示的に呼ぶ。経由印字の生成自体はログを出さない。
 func logCalculatedFareViaKanas(mode string, input []ViaStep, sourcePath, printPath []int, g graph.Graph) {
+	logCalculatedFareViaKanasForEdition(mode, input, sourcePath, printPath, g, false)
+}
+
+func logCalculatedFareViaKanasForEdition(mode string, input []ViaStep, sourcePath, printPath []int, g graph.Graph, edition2028 bool) {
 	if mode == "cheapest" {
-		LogAutomaticViaKanas(g, printPath)
+		logViaKanas(automaticViaKanasForEdition(g, printPath, edition2028))
 	} else if mode != "uncorrect" && IsSuburbanAreaComplete(sourcePath, g) {
 		logViaKanas(automaticViaKanasForSteps(cheapestViaSteps(g, suburbanPrivateZoneViaPath(g, printPath))))
 	} else {
@@ -966,8 +986,12 @@ func logCalculatedFareViaKanas(mode string, input []ViaStep, sourcePath, printPa
 }
 
 func automaticViaKanas(g graph.Graph, path []int) []string {
+	return automaticViaKanasForEdition(g, path, false)
+}
+
+func automaticViaKanasForEdition(g graph.Graph, path []int, edition2028 bool) []string {
 	path = suburbanPrivateZoneViaPath(g, path)
-	return automaticViaKanasForSteps(conventionalThroughVia(cheapestViaSteps(g, path)))
+	return automaticViaKanasForSteps(conventionalThroughViaForEdition(cheapestViaSteps(g, path), edition2028))
 }
 
 func automaticViaKanasForSteps(steps []ViaStep) []string {
@@ -1085,8 +1109,12 @@ func suburbanPrivateZoneViaPath(g graph.Graph, path []int) []int {
 
 // GetAutomaticFareViaForResult は計算済みの駅列だけから経路自動案内の印字を生成します。
 func GetAutomaticFareViaForResult(g graph.Graph, printPath, finalPath []int) []string {
+	return getAutomaticFareViaForResult(g, printPath, finalPath, false)
+}
+
+func getAutomaticFareViaForResult(g graph.Graph, printPath, finalPath []int, edition2028 bool) []string {
 	printPath = suburbanPrivateZoneViaPath(g, printPath)
-	steps := conventionalThroughVia(cheapestViaSteps(g, printPath))
+	steps := conventionalThroughViaForEdition(cheapestViaSteps(g, printPath), edition2028)
 	names := viaStepNames(steps)
 	start, end := osakaShinOsakaViaBounds(names, finalPath, g)
 	if start > end {
@@ -1105,7 +1133,7 @@ func GetAutomaticFareViaForResult(g graph.Graph, printPath, finalPath []int) []s
 	}
 	names = viaStepNames(steps)
 	selected := automaticSpecialViaOverrides(steps, steps)
-	sections := sectionsForPath(names, names, g, selected, findRule157ViaSections(names))
+	sections := sectionsForPath(names, names, g, selected, findRule157ViaSectionsForEdition(names, edition2028))
 	sections.specialVia = selected
 	printStart, printEnd := true, true
 	if len(finalPath) > 0 {

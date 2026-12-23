@@ -104,13 +104,19 @@ type specificSectionRule struct {
 type SpecificSectionCorrector struct {
 	// 特定区間の一致判定に限り新幹線の対応する駅列を参照する。
 	projectShinkansen bool
+	overlap           *ShinkansenOverlapCorrector
 	// From -> To の置換ルール (駅名の配列)
 	rules []specificSectionRule
 }
 
 func NewRule69Corrector() *SpecificSectionCorrector {
+	return newRule69Corrector(NewShinkansenOverlapCorrector())
+}
+
+func newRule69Corrector(overlap *ShinkansenOverlapCorrector) *SpecificSectionCorrector {
 	return &SpecificSectionCorrector{
 		projectShinkansen: true,
+		overlap:           overlap,
 		rules: []specificSectionRule{
 			// 旅客営業規則 第69条 特定区間における旅客運賃・料金計算の営業キロ又は運賃計算キロ
 			{
@@ -348,7 +354,11 @@ type sectionMatch struct {
 // matchingPath は規則の判定に使う駅列と元の辺への対応を返す。
 func (c *SpecificSectionCorrector) matchingPath(path []int, g graph.Graph) ([]int, []int) {
 	if c.projectShinkansen {
-		return NewShinkansenOverlapCorrector().expand(path, g)
+		overlap := c.overlap
+		if overlap == nil {
+			overlap = NewShinkansenOverlapCorrector()
+		}
+		return overlap.expand(path, g)
 	}
 	origins := make([]int, len(path))
 	for i := range origins {
@@ -427,6 +437,8 @@ type ShinkansenOverlapCorrector struct {
 
 	// 控除する重複区間のルール
 	overlapDeductions [][]string
+
+	edition2028 bool
 }
 
 // 新幹線の乗車区間と、それに対応する在来線の駅列。どちらも両端を含む。
@@ -705,8 +717,32 @@ func cheapestPathCorrector(c PathCorrector) PathCorrector {
 }
 
 // 補正禁止モードでも適用する二つの特例。
-func newUncorrectPathCorrector() PathCorrector {
-	return NewPipelineCorrector(NewShinkansenOverlapCorrector(), NewRule43_2Corrector())
+func newUncorrectPathCorrectorFrom(corrector PathCorrector) PathCorrector {
+	overlap := overlapFromCorrector(corrector)
+	if overlap == nil {
+		overlap = NewShinkansenOverlapCorrector()
+	}
+	return NewPipelineCorrector(overlap, NewRule43_2Corrector())
+}
+
+func overlapFromCorrector(c PathCorrector) *ShinkansenOverlapCorrector {
+	switch v := c.(type) {
+	case *PipelineCorrector:
+		for _, child := range v.correctors {
+			if overlap := overlapFromCorrector(child); overlap != nil {
+				return overlap
+			}
+		}
+	case *ShinkansenOverlapCorrector:
+		return v
+	case *conventionalPathCorrector:
+		return v.ShinkansenOverlapCorrector
+	case *SpecificSectionCorrector:
+		return v.overlap
+	case *Article70Corrector:
+		return v.overlap
+	}
+	return nil
 }
 
 // CorrectPathForMode はモードに応じて経路補正パイプラインを選択します。
@@ -717,7 +753,7 @@ func CorrectPathForMode(path []int, g graph.Graph, corrector PathCorrector, mode
 		corrector = cheapestPathCorrector(corrector)
 	}
 	if mode == "uncorrect" {
-		return newUncorrectPathCorrector().Correct(path, g)
+		return newUncorrectPathCorrectorFrom(corrector).Correct(path, g)
 	}
 	return corrector.Correct(path, g)
 }
@@ -729,7 +765,7 @@ func correctPathForModeWithPreShinkansenPath(path []int, g graph.Graph, correcto
 		corrector = cheapestPathCorrector(corrector)
 	}
 	if mode == "uncorrect" {
-		corrected, err = newUncorrectPathCorrector().Correct(path, g)
+		corrected, err = newUncorrectPathCorrectorFrom(corrector).Correct(path, g)
 		return corrected, append([]int(nil), path...), err
 	}
 

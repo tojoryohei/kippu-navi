@@ -32,3 +32,13 @@ func CalculateBarrierFreeFee(months int) (int, error) {
 		return 0, fmt.Errorf("CalculateBarrierFreeFee: %w", domain.ErrInvalidMonths)
 	}
 }
+
+// UsesTrainSpecificSection は指定区間に電車特定区間が含まれるかを判定します。
+func UsesTrainSpecificSection(edges []*domain.Edge) bool {
+	for _, e := range edges {
+		if e != nil && e.IsTrainSpecificSection {
+			return true
+		}
+	}
+	return false
+}

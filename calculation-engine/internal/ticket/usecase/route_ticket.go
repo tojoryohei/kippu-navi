@@ -11,15 +11,20 @@ import (
 // RouteTicketCalculator は、運賃計算ページと経路指定分割で乗車券の計算を共用します。
 // 分割候補の準備時には、最安モードの経路延長を行いません。
 type RouteTicketCalculator struct {
-	graph      graph.Graph
-	corrector  PathCorrector
-	evaluator  *TicketSegmentEvaluator
-	extensions *RouteExtensionMatcher
-	zones      *graphio.SpecialZoneRegistry
+	graph       graph.Graph
+	corrector   PathCorrector
+	evaluator   *TicketSegmentEvaluator
+	extensions  *RouteExtensionMatcher
+	zones       *graphio.SpecialZoneRegistry
+	edition2028 bool
 }
 
 func NewRouteTicketCalculator(g graph.Graph, c PathCorrector, e *TicketSegmentEvaluator, extensions *RouteExtensionMatcher, zones *graphio.SpecialZoneRegistry) *RouteTicketCalculator {
-	return &RouteTicketCalculator{g, c, e, extensions, zones}
+	return &RouteTicketCalculator{graph: g, corrector: c, evaluator: e, extensions: extensions, zones: zones}
+}
+
+func (c *RouteTicketCalculator) SetEdition2028(enabled bool) {
+	c.edition2028 = enabled
 }
 
 // RouteCorrectionError は、経路補正のエラーを呼び出し元で識別できるよう保持します。
@@ -98,7 +103,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	}
 	if presentationMode == "cheapest" {
 		// 最安の券面で在来線へ置換する区間は、入力時の新幹線ではなく採用経路で判定する。
-		suburban = cheapestSuburbanPath(corrected, c.graph)
+		suburban = cheapestSuburbanPathForEdition(corrected, c.graph, c.edition2028)
 	}
 	res, transformed, err := c.evaluator.ExecuteWithOptions(corrected, 0, evaluationMode, singleStationOptions(options))
 	if err != nil {
@@ -113,7 +118,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
 	via := res.printedVia(presentationMode, steps, path, transformed, c.graph, c.zones)
 	if logKanaCodes {
-		logCalculatedFareViaKanas(presentationMode, steps, path, transformed, c.graph)
+		logCalculatedFareViaKanasForEdition(presentationMode, steps, path, transformed, c.graph, c.edition2028)
 	}
 	if via == nil {
 		via = []string{}

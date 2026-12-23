@@ -75,3 +75,37 @@ func TestTrainSpecificSectionCalculator_Calculate(t *testing.T) {
 		})
 	}
 }
+
+func TestTrainSpecificSectionCalculator_Calculate2028(t *testing.T) {
+	calc := New2028TrainSpecificSectionCalculator()
+
+	tests := []struct {
+		name    string
+		params  ticketdomain.TicketFareParams
+		want    int
+		wantErr bool
+	}{
+		{
+			name: "電車特定区間 3km以下",
+			params: ticketdomain.TicketFareParams{
+				LineType:  domain.LineTypeTrunkOnly,
+				GiseiKilo: domain.DeciKilo(30),
+			},
+			want:    170,
+			wantErr: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := calc.Calculate(tt.params)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("Calculate() エラー = %v, エラー発生の期待値 %v", err, tt.wantErr)
+				return
+			}
+			if got != tt.want {
+				t.Errorf("Calculate() = %v, 期待値 %v", got, tt.want)
+			}
+		})
+	}
+}

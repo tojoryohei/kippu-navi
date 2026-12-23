@@ -79,11 +79,24 @@ type TicketSegmentEvaluator struct {
 	zones           *graphio.SpecialZoneRegistry
 	calculation     *TicketCalculationUseCase
 	graph           graph.Graph
+	edition2028     bool
 }
 
 // NewTicketSegmentEvaluator は新しい TicketSegmentEvaluator を作成します。
 func NewTicketSegmentEvaluator(calc *CalculateAmount, applier *SpecialZoneApplier, postZoneCorrector PathCorrector, reg *graphio.SpecialZoneRegistry, g graph.Graph) *TicketSegmentEvaluator {
 	resolver := NewSpecialFareRuleResolver(applier, postZoneCorrector, reg, g)
+	return newTicketSegmentEvaluator(calc, resolver, reg, g)
+}
+
+func New2028TicketSegmentEvaluator(calc *CalculateAmount, applier *SpecialZoneApplier, postZoneCorrector PathCorrector, reg *graphio.SpecialZoneRegistry, g graph.Graph) *TicketSegmentEvaluator {
+	resolver := NewSpecialFareRuleResolver(applier, postZoneCorrector, reg, g)
+	resolver.disableArticle88 = true
+	evaluator := newTicketSegmentEvaluator(calc, resolver, reg, g)
+	evaluator.edition2028 = true
+	return evaluator
+}
+
+func newTicketSegmentEvaluator(calc *CalculateAmount, resolver *SpecialFareRuleResolver, reg *graphio.SpecialZoneRegistry, g graph.Graph) *TicketSegmentEvaluator {
 	return &TicketSegmentEvaluator{
 		calculation: NewTicketCalculationUseCase(calc, resolver),
 		zones:       reg,
@@ -111,7 +124,7 @@ func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int, months int) (*Calcu
 	}
 	var best *CalculationResult
 	selected, err := SelectCheapestPathWithRouteExtensions(append([]int(nil), path...), e.graph, e.splitCorrector, e.splitExtensions, e.zones, func(candidate []int) (int, error) {
-		if err := validateTicketOverlap(candidate, e.graph); err != nil {
+		if err := validateTicketOverlapForEdition(candidate, e.graph, e.edition2028); err != nil {
 			return 0, err
 		}
 		res, _, err := e.ExecuteWithMode(candidate, months, "normal")
@@ -130,7 +143,7 @@ func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int, months int) (*Calcu
 		return best, best.FinalPath, nil
 	}
 	// 近郊区間内など、延長候補の比較を経ずに補正経路が確定した場合。
-	if err := validateTicketOverlap(selected, e.graph); err != nil {
+	if err := validateTicketOverlapForEdition(selected, e.graph, e.edition2028); err != nil {
 		return nil, nil, err
 	}
 	return e.ExecuteWithMode(selected, months, "normal")

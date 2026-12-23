@@ -51,6 +51,12 @@ func (c *kyushuCalculator) Calculate(params ticketdomain.TicketFareParams) (int,
 	return CalculateKyushuFare(params)
 }
 
+type west2028Calculator struct{}
+
+func (c *west2028Calculator) Calculate(params ticketdomain.TicketFareParams) (int, error) {
+	return CalculateWest2028Fare(params)
+}
+
 // NewRegistry はデフォルトの Calculator を登録した Registry を作成します
 func NewRegistry() *Registry {
 	r := &Registry{
@@ -63,6 +69,15 @@ func NewRegistry() *Registry {
 	r.Register(domain.JRShikoku, &shikokuCalculator{})
 	r.Register(domain.JRKyushu, &kyushuCalculator{})
 	return r
+}
+
+func (r *Registry) westUsesStandardFare() bool {
+	calc, ok := r.calcs[domain.JRWest]
+	if !ok {
+		return false
+	}
+	_, standard := calc.(*standardCalculator)
+	return standard
 }
 
 // Register は会社IDに対応する Calculator を登録します

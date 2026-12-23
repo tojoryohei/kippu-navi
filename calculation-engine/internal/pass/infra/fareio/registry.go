@@ -80,6 +80,10 @@ type Calculators struct {
 // InitRegistryWithOptions は JSON データをデコードし、全ての運賃計算機を初期化して返します。
 // ignoreMissing が true の場合、特定運賃等の ID 解決エラーを無視してスキップします（モックテスト用）。
 func InitRegistryWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
+	return initRegistryWithOptions(g, ignoreMissing)
+}
+
+func initRegistryWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
 	eastTrunk, err := loadFareTable(eastTrunkFaresJSON)
 	if err != nil {
 		return nil, fmt.Errorf("eastTrunkFaresの読み込みに失敗: %w", err)

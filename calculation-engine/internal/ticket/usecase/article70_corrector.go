@@ -8,10 +8,15 @@ import (
 
 type Article70Corrector struct {
 	article70Routes *ticketdomain.Article70Routes
+	overlap         *ShinkansenOverlapCorrector
 }
 
 func NewArticle70Corrector(routes *ticketdomain.Article70Routes) *Article70Corrector {
-	return &Article70Corrector{article70Routes: routes}
+	return &Article70Corrector{article70Routes: routes, overlap: NewShinkansenOverlapCorrector()}
+}
+
+func New2028Article70Corrector(routes *ticketdomain.Article70Routes) *Article70Corrector {
+	return &Article70Corrector{article70Routes: routes, overlap: New2028ShinkansenOverlapCorrector()}
 }
 
 // Correct は、第70条の太線区間を通過するか区間の内外をまたぐ経路について、
@@ -27,7 +32,11 @@ func (u *Article70Corrector) correctWithSource(path, source []int, g graph.Graph
 
 	// 太線区間の境界が新幹線エッジの途中にある場合も判定する。
 	original := path
-	path, origins := NewShinkansenOverlapCorrector().expand(path, g)
+	overlap := u.overlap
+	if overlap == nil {
+		overlap = NewShinkansenOverlapCorrector()
+	}
+	path, origins := overlap.expand(path, g)
 	segments := article70Segments(path, g)
 	if len(segments) == 0 {
 		return original, nil

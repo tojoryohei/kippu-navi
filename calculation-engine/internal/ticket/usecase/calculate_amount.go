@@ -48,13 +48,15 @@ type CalculationResult struct {
 	DiscountApplied    bool                `json:"-"`
 	Fare               int
 	BarrierFreeFee     int
+	AddonFee           int
+	edition2028        bool
 	TotalEigyoKilo     domain.DeciKilo // 中心駅の距離控除を反映したJRの合計（表示・閾値判定用）
 	TotalPathEigyoKilo domain.DeciKilo // 中心駅の距離控除を反映した全経路の合計（有効日数計算用）
 	FinalPath          []int
 }
 
 func (c *CalculationResult) TotalAmount() int {
-	return c.Fare + c.BarrierFreeFee
+	return c.Fare + c.BarrierFreeFee + c.AddonFee
 }
 
 type CalculateAmount struct {
@@ -66,6 +68,7 @@ type CalculateAmount struct {
 	privateFareReg          *fareio.PrivateFareRegistry
 	graph                   graph.Graph
 	zoneRoutes              ticketdomain.ZoneRoutes
+	edition2028             bool
 }
 
 func NewCalculateAmount(
@@ -88,6 +91,11 @@ func NewCalculateAmount(
 		graph:                   graph,
 		zoneRoutes:              zoneRoutes,
 	}
+}
+
+// Enable2028 は2028年版向けに、バリアフリー料金を加算運賃へ切り替えます。
+func (u *CalculateAmount) Enable2028() {
+	u.edition2028 = true
 }
 
 type routeSummary struct {
@@ -214,6 +222,7 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 
 	var totalFare int
 	var barrierFreeFee int
+	var addonFee int
 
 	// JR運賃の計算に使う区間を抽出する。
 	var jrEdges []*domain.Edge
@@ -225,7 +234,7 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 
 	// 通過連絡で他社線を挟む場合は、JRの対象区間内で完結しない。
 	// JR区間が片側だけの連絡券は evaluateConnection が切り出して計算する。
-	if len(jrEdges) == len(summary.edges) && fare.IsAllBarrierFreeFeeApplicable(jrEdges) {
+	if !u.edition2028 && len(jrEdges) == len(summary.edges) && fare.IsAllBarrierFreeFeeApplicable(jrEdges) {
 		barrierFreeFee = fare.CalculateBarrierFreeFee()
 	}
 
@@ -246,6 +255,9 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 	if totalFare == 0 {
 		// 電車特定区間
 		isTrainSpecific := len(jrEdges) > 0 && fare.IsAllTrainSpecificApplicable(jrEdges)
+		if u.edition2028 {
+			isTrainSpecific = allConventionalTrainSpecific(summary.edges)
+		}
 		if isTrainSpecific {
 			params := ticketdomain.TicketFareParams{
 				LineType:  domain.LineTypeTrunkOnly, // ドメインルール: 電車特定区間は幹線のみ
@@ -307,6 +319,9 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 			totalFare += a
 		}
 	}
+	if u.edition2028 && usesConventionalTrainSpecificSection(summary.edges) {
+		addonFee = 10
+	}
 
 	jrFare := totalFare
 	var privateAmounts []PrivateFareAmount
@@ -340,6 +355,8 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 		JRFare:    jrFare, PrivateFareAmounts: privateAmounts, JRCompanies: companies,
 		Fare:               totalFare,
 		BarrierFreeFee:     barrierFreeFee,
+		AddonFee:           addonFee,
+		edition2028:        u.edition2028,
 		TotalEigyoKilo:     physicalSummary.totalEigyo,
 		TotalPathEigyoKilo: physicalSummary.totalPathEigyo,
 		FinalPath:          path,
@@ -498,4 +515,25 @@ func (u *CalculateAmount) applyKitashinchiReplacement(path []int) []int {
 	}
 
 	return path
+}
+
+func usesConventionalTrainSpecificSection(edges []*ticketdomain.TicketEdge) bool {
+	for _, edge := range edges {
+		if edge != nil && edge.IsTrainSpecificSection && !shinkansenLines[edge.Line] {
+			return true
+		}
+	}
+	return false
+}
+
+func allConventionalTrainSpecific(edges []*ticketdomain.TicketEdge) bool {
+	if len(edges) == 0 {
+		return false
+	}
+	for _, edge := range edges {
+		if edge == nil || edge.Company == domain.Other || !edge.IsTrainSpecificSection || shinkansenLines[edge.Line] {
+			return false
+		}
+	}
+	return true
 }

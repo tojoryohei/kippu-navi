@@ -94,7 +94,7 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 			consider(candidate)
 		}
 		// 距離条件を満たす延長とは別に、第69条・第157条で短くなる候補も比較する。
-		for _, extended := range specificSectionExtensions(path, c.graph, c.zones) {
+		for _, extended := range specificSectionExtensionsForEdition(path, c.graph, c.zones, c.edition2028) {
 			if candidate, err := evaluate(extended); err == nil {
 				consider(candidate)
 			}
@@ -130,7 +130,9 @@ func pricingCorrector(corrector PathCorrector, evaluate func([]int) (int, error)
 		}
 		return NewPipelineCorrector(children...)
 	case *SuburbanAreaCorrector:
-		return NewSuburbanAreaCorrector(evaluate)
+		next := NewSuburbanAreaCorrector(evaluate)
+		next.edition2028 = value.edition2028
+		return next
 	default:
 		return corrector
 	}

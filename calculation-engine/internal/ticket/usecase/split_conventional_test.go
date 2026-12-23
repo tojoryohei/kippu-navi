@@ -65,6 +65,31 @@ func TestSplitRollbackTracksNormalCorrection(t *testing.T) {
 	}
 }
 
+func Test2028SplitConventionalCorridorsSplitTokaidoSanyo(t *testing.T) {
+	names := map[string]splitConventionalRule{}
+	for _, rule := range splitConventionalRules2028 {
+		names[rule.Name] = rule
+	}
+	if _, ok := names["東海道・山陽"]; ok {
+		t.Fatal("2028年版に東海道・山陽の通し区間が残っています")
+	}
+	east, west := names["東海道・山陽（東）"], names["東海道・山陽（西）"]
+	if east.Name == "" || west.Name == "" {
+		t.Fatal("2028年版の東海道・山陽（東）または（西）がありません")
+	}
+	if east.Shinkansen[0] != "熱海" || east.Shinkansen[len(east.Shinkansen)-1] != "米原" {
+		t.Fatalf("東海道・山陽（東）の新幹線区間 = %v", east.Shinkansen)
+	}
+	if west.Shinkansen[0] != "相生" || west.Shinkansen[len(west.Shinkansen)-1] != "新下関" {
+		t.Fatalf("東海道・山陽（西）の新幹線区間 = %v", west.Shinkansen)
+	}
+	for _, station := range []string{"京都", "新大阪", "新神戸", "西明石", "姫路"} {
+		if slices.Contains(east.Shinkansen, station) || slices.Contains(west.Shinkansen, station) {
+			t.Fatalf("米原・相生間の%sが2028年の置換区間に残っています", station)
+		}
+	}
+}
+
 func TestSplitReplacementMissingDataIsError(t *testing.T) {
 	g := graph.NewGraph(3)
 	for _, name := range []string{"三島", "（東）新富士", "静岡"} {

@@ -2,10 +2,12 @@ package ticket_test
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/graphdata"
 	"calculation-engine/internal/split"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"calculation-engine/internal/ticket/usecase"
 	"errors"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -109,6 +111,60 @@ func TestRouteTicketAllowsNagoyaLoopBeforeShinkansen(t *testing.T) {
 	}
 	if _, err := calculator.CalculateWithPricing(path, steps, "normal", usecase.TicketPricingOptions{}); err != nil {
 		t.Fatalf("城北線を回ってから新幹線に乗り継ぐ経路が計算できません: %v", err)
+	}
+}
+
+func Test2028MaibaraAioiDoesNotTreatShinkansenAndConventionalAsSameLine(t *testing.T) {
+	calc, g := setupTicketAmount(t)
+	zones, err := graphio.LoadSpecialZones()
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
+	current := usecase.NewRouteTicketCalculator(g, usecase.NewPipelineCorrector(usecase.NewSuburbanAreaCorrector(nil), usecase.NewShinkansenOverlapCorrector()), evaluator, nil, zones)
+	_, g2028, err := (&graphio.JSONLoader{}).LoadSeparatedGraphs(
+		[]io.Reader{graphdata.GetEdges2028Reader()},
+		graphdata.GetFareGraphEdgeReaders2028(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, z := range zones.Zones {
+		g2028.GetOrAddID(z.Name)
+	}
+	revisedEval := usecase.New2028TicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g2028, zones), usecase.NewPostZoneCleanupCorrector(), zones, g2028)
+	revised := usecase.NewRouteTicketCalculator(g2028, usecase.NewPipelineCorrector(usecase.New2028SuburbanAreaCorrector(nil), usecase.New2028ShinkansenOverlapCorrector()), revisedEval, nil, zones)
+	revised.SetEdition2028(true)
+
+	for _, names := range [][]string{
+		{"新大阪", "京都", "米原", "彦根"},
+		{"姫路", "相生", "竜野"},
+		{"西明石", "姫路", "東姫路"},
+	} {
+		path := make([]int, len(names))
+		steps := make([]usecase.ViaStep, len(names))
+		for i, name := range names {
+			id, ok := g.GetID(name)
+			if !ok {
+				t.Fatal(name)
+			}
+			path[i], steps[i].StationName = id, name
+		}
+		if _, err := current.ResolvePath(steps); err != nil {
+			t.Fatal(err)
+		}
+		revisedPath, err := revised.ResolvePath(steps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
+			if _, _, err := current.Calculate(path, steps, mode); !errors.Is(err, domain.ErrDuplicateRoute) {
+				t.Fatalf("%v (%s): 現行版は経路重複を期待しましたが、実際は%vでした", names, mode, err)
+			}
+			if _, _, err := revised.Calculate(revisedPath, steps, mode); err != nil {
+				t.Fatalf("%v (%s): 2028年版は米原・相生間の新幹線と在来線を別線として扱う必要があります: %v", names, mode, err)
+			}
+		}
 	}
 }
 

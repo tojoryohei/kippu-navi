@@ -162,6 +162,7 @@ interface WorkerGlobalScope {
     months: number,
     isIc: boolean,
     calculationMode: string,
+    fareEdition?: string,
   ): string;
   calculateRouteTicket(jsonStr: string): string;
   calculateRouteSplitTicket(
@@ -542,6 +543,7 @@ onmessage = async (e: MessageEvent) => {
               months,
               isIc,
               calculationMode || "normal",
+              payload.fareEdition || "2026",
             );
       const result = JSON.parse(resultJsonStr);
       if (result.error) {
@@ -582,6 +584,7 @@ onmessage = async (e: MessageEvent) => {
           ? {
               departureSingleStation: payload.departureSingleStation,
               arrivalSingleStation: payload.arrivalSingleStation,
+              fareEdition: payload.fareEdition,
             }
           : {}),
         maxSplits: payload.maxSplits,

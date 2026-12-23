@@ -9,7 +9,8 @@ import (
 // SuburbanAreaCorrector は大都市近郊区間内完結の場合に、最安経路へ補正する機能を提供します。
 // fareEval には、特例適用後の運賃を返す評価関数を指定します。
 type SuburbanAreaCorrector struct {
-	fareEval func(path []int) (int, error)
+	fareEval    func(path []int) (int, error)
+	edition2028 bool
 }
 
 type suburbanJRSegment struct {
@@ -19,6 +20,10 @@ type suburbanJRSegment struct {
 
 func NewSuburbanAreaCorrector(fareEval func(path []int) (int, error)) *SuburbanAreaCorrector {
 	return &SuburbanAreaCorrector{fareEval: fareEval}
+}
+
+func New2028SuburbanAreaCorrector(fareEval func(path []int) (int, error)) *SuburbanAreaCorrector {
+	return &SuburbanAreaCorrector{fareEval: fareEval, edition2028: true}
 }
 
 func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error) {
@@ -32,7 +37,7 @@ func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error
 		return path, nil
 	}
 	// 最安経路への置換で、入力経路の折り返しが消える前に検査する。
-	if err := validateTicketOverlap(path, g); err != nil {
+	if err := validateTicketOverlapForEdition(path, g, s.edition2028); err != nil {
 		return nil, err
 	}
 	if path[0] == path[len(path)-1] {

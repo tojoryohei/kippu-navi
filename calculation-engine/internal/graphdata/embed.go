@@ -9,6 +9,9 @@ import (
 //go:embed edges.json
 var edgesJSON []byte
 
+//go:embed edges-2028.json
+var edges2028JSON []byte
+
 //go:embed printings.json
 var printingsJSON []byte
 
@@ -22,6 +25,9 @@ func GetPrivateViaReader() *bytes.Reader {
 //go:embed shinkansen_edges.json
 var shinkansenEdgesJSON []byte
 
+//go:embed shinkansen_edges-2028.json
+var shinkansenEdges2028JSON []byte
+
 //go:embed connecting_edges.json
 var connectingEdgesJSON []byte
 
@@ -31,9 +37,17 @@ var specialZonesJSON []byte
 //go:embed zone_routes.json
 var zoneRoutesJSON []byte
 
+//go:embed zone_routes-2028.json
+var zoneRoutes2028JSON []byte
+
 // GetEdgesReader はグラフデータ(edges.json)のReaderを返すゲッターメソッドです。
 func GetEdgesReader() *bytes.Reader {
 	return bytes.NewReader(edgesJSON)
+}
+
+// GetEdges2028Reader は2028年版のグラフデータ(edges-2028.json)のReaderを返します。
+func GetEdges2028Reader() *bytes.Reader {
+	return bytes.NewReader(edges2028JSON)
 }
 
 // GetPrintingsReader はカナコードから経由印字への対応表を返します。
@@ -46,6 +60,11 @@ func GetShinkansenEdgesReader() *bytes.Reader {
 	return bytes.NewReader(shinkansenEdgesJSON)
 }
 
+// GetShinkansenEdges2028Reader は2028年版の新幹線エッジデータ(shinkansen_edges-2028.json)のReaderを返します。
+func GetShinkansenEdges2028Reader() *bytes.Reader {
+	return bytes.NewReader(shinkansenEdges2028JSON)
+}
+
 // GetConnectingEdgesReader は連絡会社線・私鉄の運賃計算用エッジデータ(connecting_edges.json)のReaderを返します。
 func GetConnectingEdgesReader() *bytes.Reader {
 	return bytes.NewReader(connectingEdgesJSON)
@@ -56,6 +75,11 @@ func GetFareGraphEdgeReaders() []io.Reader {
 	return []io.Reader{GetShinkansenEdgesReader(), GetConnectingEdgesReader()}
 }
 
+// GetFareGraphEdgeReaders2028 は2028年版の運賃計算用フルグラフへ追加するエッジを返します。
+func GetFareGraphEdgeReaders2028() []io.Reader {
+	return []io.Reader{GetShinkansenEdges2028Reader(), GetConnectingEdgesReader()}
+}
+
 // GetSpecialZonesReader は特定都区市内データ(special_zones.json)のReaderを返すゲッターメソッドです。
 func GetSpecialZonesReader() *bytes.Reader {
 	return bytes.NewReader(specialZonesJSON)
@@ -64,6 +88,11 @@ func GetSpecialZonesReader() *bytes.Reader {
 // GetZoneRoutesReader は特定都区市内などのルートデータ(zone_routes.json)のReaderを返すゲッターメソッドです。
 func GetZoneRoutesReader() *bytes.Reader {
 	return bytes.NewReader(zoneRoutesJSON)
+}
+
+// GetZoneRoutes2028Reader は2028年版の特定都区市内ルートデータ(zone_routes-2028.json)のReaderを返します。
+func GetZoneRoutes2028Reader() *bytes.Reader {
+	return bytes.NewReader(zoneRoutes2028JSON)
 }
 
 //go:embed article70_routes.json
