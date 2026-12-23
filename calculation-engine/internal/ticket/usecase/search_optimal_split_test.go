@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -260,6 +261,11 @@ func TestCityCenterDetourFindsCheaperSplitInBothDirections(t *testing.T) {
 }
 
 func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
+	old := extraRegistry
+	extraRegistry = func() []ExtraPair {
+		return []ExtraPair{{From: "A", To: "新茂原"}}
+	}
+	t.Cleanup(func() { extraRegistry = old })
 	g := graph.NewGraph(5)
 	addFareExtensionEdge(g, "A", "新茂原", 1000, domain.JREast)
 	addFareExtensionEdge(g, "A", "X", 500, domain.JREast)
@@ -278,6 +284,7 @@ func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	calculator.extensions = extensions
+	calculator.evaluator.SetSplitCorrector(calculator.corrector, extensions)
 	search := NewSearchOptimalSplit(g, calculator.evaluator, calculator.zones)
 	a, _ := g.GetID("A")
 
@@ -290,7 +297,150 @@ func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
 	}
 
 	segments, err := search.GetCheapestTicketSegments(a, b)
-	if err != nil || len(segments) != 1 || segments[0].Result.TotalAmount() != 500 {
+	if err != nil || len(segments) != 1 || segments[0].Result.TotalAmount() != 400 {
 		t.Fatalf("分割区間の評価 = %+v, %v", segments, err)
+	}
+}
+
+func TestRule69CandidateConnections(t *testing.T) {
+	g := graph.NewGraph(12)
+	for _, name := range []string{"函館", "別経路", "上限", "範囲外", "大沼", "鹿部", "渡島沼尻", "渡島砂原", "掛澗", "尾白内", "東森", "森"} {
+		g.GetOrAddID(name)
+	}
+	connect := func(a, b int, distance domain.DeciKilo) {
+		for _, pair := range [][2]int{{a, b}, {b, a}} {
+			g.AddEdge(ticketdomain.TicketEdge{Edge: domain.Edge{FromID: pair[0], ToID: pair[1], EigyoKilo: distance, GiseiKilo: distance}})
+		}
+	}
+	// 森経由の短い経路と、大沼から鹿部を通る長い経路。
+	connect(0, 11, 495)
+	connect(11, 10, 18)
+	for i := 4; i < 10; i++ {
+		connect(i, i+1, 56)
+	}
+	connect(0, 4, 270)
+	for i, distance := range []domain.DeciKilo{280, 345, 346} {
+		connect(0, i+1, 100)
+		connect(i+1, 4, distance-100)
+	}
+	search := NewSearchOptimalSplit(g, nil, nil)
+	want := [][]int{
+		{0, 11, 10},
+		{0, 4, 5, 6, 7, 8, 9, 10},
+		{0, 1, 4, 5, 6, 7, 8, 9, 10},
+		{0, 2, 4, 5, 6, 7, 8, 9, 10},
+	}
+	for _, ends := range [][2]int{{0, 10}, {10, 0}} {
+		got, err := search.candidatePaths(ends[0], ends[1])
+		if err != nil || len(got) != len(want) {
+			t.Fatalf("候補=%v, err=%v", got, err)
+		}
+		// 再検証のために本番調査でYen法を呼ばず、境界値を含む小さなグラフで比較する。
+		c := search.candidates()
+		var dfs [][]int
+		collect := func(path []int) {
+			if !containsPath(dfs, path) {
+				dfs = append(dfs, slices.Clone(path))
+			}
+		}
+		c.bounded(ends[0], ends[1], collect)
+		c.detours.connections(ends[0], ends[1], c.bounded, collect)
+		if len(dfs) != len(got) {
+			t.Fatalf("DFS=%v Yen=%v", dfs, got)
+		}
+		for _, path := range want {
+			if !containsPath(dfs, path) {
+				t.Fatalf("DFS候補%vに%vがありません", dfs, path)
+			}
+			if !containsPath(got, path) {
+				t.Fatalf("候補%vに%vがありません", got, path)
+			}
+			slices.Reverse(path)
+		}
+	}
+	// 別経路と鹿部の両方で分けた場合のみ購入できる運賃表で、DPに渡る駅列を確認する。
+	n := g.NumStations()
+	fares := unavailableFares(n)
+	fares[1], fares[n+5], fares[5*n+10] = 100, 100, 100
+	search.SetPrecomputedFares(fares)
+	for _, limit := range []int{0, 3} {
+		got, err := search.Execute(0, 10, limit)
+		if err != nil || !reflect.DeepEqual(got, [][]int{{0, 1, 5, 10}}) {
+			t.Fatalf("分割結果=%v, err=%v", got, err)
+		}
+	}
+}
+
+// 片側だけを固定すると、もう片側の迂回経路が距離上限を超える仮想グラフ。
+func TestRule69CandidateBothEndpoints(t *testing.T) {
+	g := graph.NewGraph(4)
+	start := g.GetOrAddID("尾久")
+	a := g.GetOrAddID("日暮里")
+	b := g.GetOrAddID("鶴見")
+	end := g.GetOrAddID("新川崎")
+	for _, pair := range [][2]int{{start, a}, {a, b}, {b, end}, {start, b}, {a, end}} {
+		g.AddEdge(ticketdomain.TicketEdge{Edge: domain.Edge{FromID: pair[0], ToID: pair[1], EigyoKilo: 100, GiseiKilo: 100}})
+	}
+	paths, err := NewSearchOptimalSplit(g, nil, nil).candidatePaths(start, end)
+	if err != nil || len(paths) != 3 || !containsPath(paths, []int{start, a, b, end}) {
+		t.Fatalf("両端の迂回経路を含む3経路を期待、候補=%v, err=%v", paths, err)
+	}
+}
+
+func TestLazyFareFindsDetourFromMoriPath(t *testing.T) {
+	g := graph.NewGraph(14)
+	viaMori := []string{"函館", "新函館北斗", "大沼", "大沼公園", "赤井川", "駒ケ岳", "森", "東森"}
+	viaShikabe := []string{"大沼", "鹿部", "渡島沼尻", "渡島砂原", "掛澗", "尾白内", "東森"}
+	for _, names := range [][]string{viaMori, viaShikabe} {
+		for i := 1; i < len(names); i++ {
+			addFareExtensionEdge(g, names[i-1], names[i], 100, domain.JRHokkaido)
+		}
+	}
+	calculator := pricingTestCalculator(t, g, map[string]int{
+		"函館 新函館北斗 大沼 大沼公園 赤井川 駒ケ岳 森 東森":      1380,
+		"函館 新函館北斗 大沼 鹿部 渡島沼尻 渡島砂原 掛澗 尾白内 東森": 1590,
+		"函館 新函館北斗 大沼 大沼公園 赤井川 駒ケ岳 森":         1210,
+	})
+	calculator.evaluator.SetSplitCorrector(NewRule69Corrector(), nil)
+	search := NewSearchOptimalSplit(g, calculator.evaluator, calculator.zones)
+	// DPに森経由だけが渡っても、遅延評価で鹿部経由の延長額を比較する。
+	path, err := resolveExtensionPath(viaMori, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fare, ok := search.lazySegmentFare()(path); !ok || fare != 1210 {
+		t.Fatalf("遅延評価 = %d, ok=%v", fare, ok)
+	}
+}
+
+func TestUnregisteredEqualFareDetourRestoredOnlyForDisplay(t *testing.T) {
+	g := graph.NewGraph(3)
+	addFareExtensionEdge(g, "A", "B", 100, domain.JRCentral)
+	addFareExtensionEdge(g, "A", "X", 70, domain.JRCentral)
+	addFareExtensionEdge(g, "X", "B", 105, domain.JRCentral)
+	calc := pricingTestCalculator(t, g, map[string]int{"A B": 500, "A X B": 500})
+	search := NewSearchOptimalSplit(g, calc.evaluator, calc.zones)
+	a, _ := g.GetID("A")
+	b, _ := g.GetID("B")
+	w := search.NewFareBatch().Worker()
+	mode, amt := w.Survey(a, b)
+	if mode != NoExtra || amt != 500 {
+		t.Fatalf("区分=%q 金額=%d", mode, amt)
+	}
+	old := extraRegistry
+	extraRegistry = func() []ExtraPair {
+		return []ExtraPair{}
+	}
+	t.Cleanup(func() { extraRegistry = old })
+	before := w.DFSPaths()
+	if v, ok := w.Fare(a, b); !ok || v != 500 {
+		t.Fatalf("事前計算=%d", v)
+	}
+	if w.DFSPaths() != before {
+		t.Fatal("同額の別経路を事前計算で探索しました")
+	}
+	segments, err := search.GetCheapestTicketSegments(a, b)
+	if err != nil || len(segments) != 2 {
+		t.Fatalf("経路数=%d err=%v", len(segments), err)
 	}
 }

@@ -93,8 +93,8 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 			}
 			consider(candidate)
 		}
-		// 距離条件を満たす延長とは別に、第69条で短くなる候補も比較する。
-		for _, extended := range rule69Extensions(path, c.graph) {
+		// 距離条件を満たす延長とは別に、第69条・第157条で短くなる候補も比較する。
+		for _, extended := range specificSectionExtensions(path, c.graph, c.zones) {
 			if candidate, err := evaluate(extended); err == nil {
 				consider(candidate)
 			}

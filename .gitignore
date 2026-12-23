@@ -39,6 +39,7 @@ public/wasm/
 
 # calculation-engine large precomputed data
 calculation-engine/data/precomputed/*.bin
+calculation-engine/data/precomputed/ticket-survey/
 
 # TypeScript build info cache
 tsconfig.tsbuildinfo

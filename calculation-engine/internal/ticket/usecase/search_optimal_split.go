@@ -6,7 +6,7 @@ import (
 	"calculation-engine/internal/ticket/infra/graphio"
 	"fmt"
 	"math"
-	"slices"
+	"sync"
 )
 
 // ticketCandidateDetour は分割探索と分割前の運賃比較に共通の最小迂回許容距離です。
@@ -24,10 +24,14 @@ type TicketSplitSegment struct {
 
 // SearchOptimalSplit は乗車券の最適分割を探索するユースケースです。
 type SearchOptimalSplit struct {
-	graph     graph.Graph
-	evaluator *TicketSegmentEvaluator
-	zones     *graphio.SpecialZoneRegistry
-	fares     []int32
+	graph      graph.Graph
+	evaluator  *TicketSegmentEvaluator
+	zones      *graphio.SpecialZoneRegistry
+	fares      []int32
+	detours    *Rule69Detours
+	sections   map[int][]sectionStop
+	initRoutes sync.Once
+	routes     *graph.TicketRoutes
 }
 
 // NewSearchOptimalSplit は新しい SearchOptimalSplit を作成します。
@@ -38,6 +42,8 @@ func NewSearchOptimalSplit(
 ) *SearchOptimalSplit {
 	return &SearchOptimalSplit{
 		graph:     g,
+		detours:   NewRule69Detours(g),
+		sections:  indexTicketSections(g),
 		zones:     zones,
 		evaluator: evaluator,
 	}
@@ -72,28 +78,10 @@ func (u *SearchOptimalSplit) ExecuteWithOptions(startID, endID, maxSections int,
 	var enumerators []func(func([]int))
 
 	segmentFare := u.segmentFare
-	if u.fares == nil && len(pathsResult) > 1 {
-		// 複数の候補に共通する部分経路は一度だけ評価する。発着駅が同じ別経路は駅列全体で区別する。
-		type fareEntry struct {
-			path  []int
-			cost  int
-			valid bool
-		}
-		costs := make(map[[2]int][]fareEntry)
-		segmentFare = func(path []int) (int, bool) {
-			key := [2]int{path[0], path[len(path)-1]}
-			for _, entry := range costs[key] {
-				if slices.Equal(entry.path, path) {
-					return entry.cost, entry.valid
-				}
-			}
-			cost, ok := u.segmentFare(path)
-			costs[key] = append(costs[key], fareEntry{path, cost, ok})
-			return cost, ok
-		}
+	if u.fares == nil {
+		segmentFare = u.lazySegmentFare()
 	}
-	for _, pr := range pathsResult {
-		path := pr.StationIDs
+	for _, path := range pathsResult {
 		n := len(path)
 		if maxSections <= 0 {
 			minCostToEnd, enumerate := u.prepareUnlimitedSplit(path, locked, segmentFare)
@@ -346,8 +334,22 @@ func (u *SearchOptimalSplit) segmentFare(path []int) (int, bool) {
 	return res.TotalAmount(), true
 }
 
-// candidatePaths は発着駅それぞれの市内中心駅までの距離を迂回許容距離に反映します。
-func (u *SearchOptimalSplit) candidatePaths(start, end int) ([]*graph.PathResult, error) {
+// candidatePaths は通常の探索結果に、第69条の迂回経路を実際に乗る駅列を加える。
+// 分割駅は実乗区間から選ぶため、券面の延長や短絡経路への補正はここでは行わない。
+func (u *SearchOptimalSplit) candidatePaths(start, end int) ([][]int, error) {
+	paths, err := u.ordinaryPaths(start, end)
+	if err != nil {
+		return nil, err
+	}
+	return u.detours.add(paths, start, end, func(from, to int) [][]int {
+		// 接続できない分岐駅は飛ばし、通常候補は残す。
+		connections, _ := u.ordinaryPaths(from, to)
+		return connections
+	}), nil
+}
+
+// ordinaryPaths は発着駅それぞれの市内中心駅までの距離を迂回許容距離に反映する。
+func (u *SearchOptimalSplit) ordinaryPaths(start, end int) ([][]int, error) {
 	shortest, err := u.graph.FindShortestPathGisei(start, end)
 	if err != nil {
 		return nil, err
@@ -367,89 +369,31 @@ func (u *SearchOptimalSplit) candidatePaths(start, end int) ([]*graph.PathResult
 			}
 		}
 	}
-	return u.graph.FindUnboundedKShortestPathsGisei(start, end, shortest.GiseiKilo+detour)
+	results, err := u.graph.FindUnboundedKShortestPathsGisei(start, end, shortest.GiseiKilo+detour)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([][]int, len(results))
+	for i, p := range results {
+		paths[i] = p.StationIDs
+	}
+	return paths, nil
 }
 
 // CalculateUnsplitTicket は分割前の候補経路を最安モードで評価し、最も安い券面と運賃を返します。
 func (u *SearchOptimalSplit) CalculateUnsplitTicket(start, end int, calculator *RouteTicketCalculator) (RouteTicketFare, *CalculationResult, error) {
-	paths, err := u.candidatePaths(start, end)
+	segments, err := u.candidates().evaluate(start, end, registered(u.graph.GetName(start), u.graph.GetName(end))).result()
 	if err != nil {
 		return RouteTicketFare{}, nil, err
 	}
-
-	var bestFare RouteTicketFare
-	var bestResult *CalculationResult
-	var firstErr error
-	for _, path := range paths {
-		fare, result, err := calculator.calculate(path.StationIDs, nil, "cheapest", false)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		if bestResult == nil || fare.Fare < bestFare.Fare {
-			bestFare, bestResult = fare, result
-		}
-	}
-	if bestResult == nil {
-		if firstErr != nil {
-			return RouteTicketFare{}, nil, firstErr
-		}
-		return RouteTicketFare{}, nil, domain.ErrInvalidPath
-	}
-	return bestFare, bestResult, nil
+	seg := segments[0]
+	return calculator.present(seg.SourcePath, nil, "cheapest", false, cheapestSuburbanPath(seg.Path, calculator.graph), seg.Result, seg.Path)
 }
 
-// GetCheapestTicketSegments は2駅間の最も安い乗車券経路（分割なし）を取得します。
 func (u *SearchOptimalSplit) GetCheapestTicketSegments(start, end int) ([]TicketSplitSegment, error) {
-	pathsResult, err := u.candidatePaths(start, end)
-	if err != nil {
-		return nil, err
-	}
-
-	minFare := math.MaxInt
-	var bestPaths [][]int
-	var bestResults []*CalculationResult
-	var bestSourcePaths [][]int
-
-	for _, pr := range pathsResult {
-		path := pr.StationIDs
-		res, transformedPath, err := u.evaluator.ExecuteForSplit(path, 0)
-		if err != nil {
-			continue
-		}
-		fare := res.TotalAmount()
-		if fare < minFare {
-			minFare = fare
-			bestPaths = [][]int{transformedPath}
-			bestResults = []*CalculationResult{res}
-			bestSourcePaths = [][]int{path}
-		} else if fare == minFare {
-			if !containsPath(bestPaths, transformedPath) {
-				bestPaths = append(bestPaths, transformedPath)
-				bestResults = append(bestResults, res)
-				bestSourcePaths = append(bestSourcePaths, path)
-			}
-		}
-	}
-
-	if minFare == math.MaxInt {
-		return nil, domain.ErrInvalidPath
-	}
-
-	var segs []TicketSplitSegment
-	for i, path := range bestPaths {
-		segs = append(segs, TicketSplitSegment{
-			Path:           path,
-			SourcePath:     bestSourcePaths[i],
-			Result:         bestResults[i],
-			StartStationID: start,
-			EndStationID:   end,
-		})
-	}
-
-	return segs, nil
+	c := u.candidates()
+	best, paths := c.base(start, end, true)
+	return c.extend(start, end, best, paths).result()
 }
 
 func containsPath(paths [][]int, path []int) bool {

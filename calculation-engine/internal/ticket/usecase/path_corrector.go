@@ -94,27 +94,24 @@ func (p *PipelineCorrector) CorrectWithPreShinkansenPath(path []int, g graph.Gra
 
 // --- SpecificSectionCorrector ---
 
+type specificSectionRule struct {
+	from, to                []string
+	validBefore, validAfter []string
+	// 第157条の在来線で、下車時に区間変更を要しないもの。第53号は基準規程第148条第1項で前途無効。
+	allowDestinationExtension bool
+}
+
 type SpecificSectionCorrector struct {
 	// 特定区間の一致判定に限り新幹線の対応する駅列を参照する。
 	projectShinkansen bool
 	// From -> To の置換ルール (駅名の配列)
-	rules []struct {
-		from        []string
-		to          []string
-		validBefore []string // from[0] の外側に接続してよい駅名リスト（空なら制限なし）
-		validAfter  []string // from[末尾] の外側に接続してよい駅名リスト（空なら制限なし）
-	}
+	rules []specificSectionRule
 }
 
 func NewRule69Corrector() *SpecificSectionCorrector {
 	return &SpecificSectionCorrector{
 		projectShinkansen: true,
-		rules: []struct {
-			from        []string
-			to          []string
-			validBefore []string
-			validAfter  []string
-		}{
+		rules: []specificSectionRule{
 			// 旅客営業規則 第69条 特定区間における旅客運賃・料金計算の営業キロ又は運賃計算キロ
 			{
 				// （1）大沼以遠（新函館北斗方面）の各駅と、森以遠（石倉方面）の各駅との相互間
@@ -185,12 +182,7 @@ func NewRule69Corrector() *SpecificSectionCorrector {
 
 func NewRule157Corrector() *SpecificSectionCorrector {
 	return &SpecificSectionCorrector{
-		rules: []struct {
-			from        []string
-			to          []string
-			validBefore []string
-			validAfter  []string
-		}{
+		rules: []specificSectionRule{
 			// 旅客営業規則 第157条 選択乗車
 			{
 				// （19）辰野以遠（宮木方面）の各駅と塩尻以遠（洗馬又は広丘方面）の各駅との相互間（小野経由、岡谷経由）
@@ -208,87 +200,99 @@ func NewRule157Corrector() *SpecificSectionCorrector {
 			},
 			{
 				// （30）相生以遠（竜野方面）の各駅と東岡山以遠（高島方面）の各駅との相互間（山陽本線経由、赤穂線経由）
-				from:        []string{"相生", "西相生", "坂越", "播州赤穂", "天和", "備前福河", "寒河", "日生", "伊里", "備前片上", "西片上", "伊部", "香登", "長船", "邑久", "大富", "西大寺", "大多羅", "東岡山"},
-				to:          []string{"相生", "有年", "上郡", "三石", "吉永", "和気", "熊山", "万富", "瀬戸", "（陽）上道", "東岡山"},
-				validBefore: []string{"竜野"},
-				validAfter:  []string{"高島"},
+				allowDestinationExtension: true,
+				from:                      []string{"相生", "西相生", "坂越", "播州赤穂", "天和", "備前福河", "寒河", "日生", "伊里", "備前片上", "西片上", "伊部", "香登", "長船", "邑久", "大富", "西大寺", "大多羅", "東岡山"},
+				to:                        []string{"相生", "有年", "上郡", "三石", "吉永", "和気", "熊山", "万富", "瀬戸", "（陽）上道", "東岡山"},
+				validBefore:               []string{"竜野"},
+				validAfter:                []string{"高島"},
 			},
 			{
 				// （31）向井原以遠（伊予市方面）の各駅と伊予大洲以遠（西大洲方面）の各駅との相互間（伊予長浜経由、内子経由）
-				from:        []string{"向井原", "高野川", "伊予上灘", "下灘", "串", "喜多灘", "伊予長浜", "伊予出石", "伊予白滝", "八多喜", "春賀", "五郎", "伊予大洲"},
-				to:          []string{"向井原", "伊予大平", "伊予中山", "伊予立川", "内子", "五十崎", "喜多山", "新谷", "伊予大洲"},
-				validBefore: []string{"伊予市"},
-				validAfter:  []string{"西大洲"},
+				allowDestinationExtension: true,
+				from:                      []string{"向井原", "高野川", "伊予上灘", "下灘", "串", "喜多灘", "伊予長浜", "伊予出石", "伊予白滝", "八多喜", "春賀", "五郎", "伊予大洲"},
+				to:                        []string{"向井原", "伊予大平", "伊予中山", "伊予立川", "内子", "五十崎", "喜多山", "新谷", "伊予大洲"},
+				validBefore:               []string{"伊予市"},
+				validAfter:                []string{"西大洲"},
 			},
 			{
 				// （41）居能以遠（宇部新川方面）の各駅と、小野田以遠（厚狭方面）の各駅との相互間（宇部線及び山陽本線経由、小野田線経由）
-				from:        []string{"居能", "妻崎", "長門長沢", "雀田", "小野田港", "南小野田", "南中川", "目出", "小野田"},
-				to:          []string{"居能", "岩鼻", "宇部", "小野田"},
-				validBefore: []string{"宇部新川"},
-				validAfter:  []string{"厚狭"},
+				allowDestinationExtension: true,
+				from:                      []string{"居能", "妻崎", "長門長沢", "雀田", "小野田港", "南小野田", "南中川", "目出", "小野田"},
+				to:                        []string{"居能", "岩鼻", "宇部", "小野田"},
+				validBefore:               []string{"宇部新川"},
+				validAfter:                []string{"厚狭"},
 			},
 			{
 				// （42）新山口以遠（四辻又は周防下郷方面）の各駅と、宇部以遠（小野田方面）の各駅との相互間（山陽本線経由、宇部線経由）
-				from:        []string{"新山口", "上嘉川", "深溝", "周防佐山", "岩倉", "阿知須", "岐波", "丸尾", "床波", "常盤", "草江", "宇部岬", "東新川", "琴芝", "宇部新川", "居能", "岩鼻", "宇部"},
-				to:          []string{"新山口", "嘉川", "本由良", "厚東", "宇部"},
-				validBefore: []string{"四辻", "周防下郷"},
-				validAfter:  []string{"小野田"},
+				allowDestinationExtension: true,
+				from:                      []string{"新山口", "上嘉川", "深溝", "周防佐山", "岩倉", "阿知須", "岐波", "丸尾", "床波", "常盤", "草江", "宇部岬", "東新川", "琴芝", "宇部新川", "居能", "岩鼻", "宇部"},
+				to:                        []string{"新山口", "嘉川", "本由良", "厚東", "宇部"},
+				validBefore:               []string{"四辻", "周防下郷"},
+				validAfter:                []string{"小野田"},
 			},
 			{
 				// （52）喜々津以遠（西諫早方面）の各駅と、浦上又は長崎駅との相互間（現川経由、本川内経由）
-				from:        []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
-				to:          []string{"喜々津", "市布", "肥前古賀", "現川", "浦上"},
-				validBefore: []string{"西諫早"},
-				validAfter:  []string{"長崎"},
+				allowDestinationExtension: true,
+				from:                      []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
+				to:                        []string{"喜々津", "市布", "肥前古賀", "現川", "浦上"},
+				validBefore:               []string{"西諫早"},
+				validAfter:                []string{"長崎"},
 			},
 			{
 				// （53）喜々津以遠（西諫早方面）の各駅と、長与駅との相互間（現川経由、本川内経由）
-				from:        []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾", "（長）高田", "長与"},
-				to:          []string{"喜々津", "東園", "大草", "本川内", "長与"},
-				validBefore: []string{"西諫早"},
-				validAfter:  []string{},
+				allowDestinationExtension: true,
+				from:                      []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾", "（長）高田", "長与"},
+				to:                        []string{"喜々津", "東園", "大草", "本川内", "長与"},
+				validBefore:               []string{"西諫早"},
+				validAfter:                []string{},
 			},
 			{
 				// （53）喜々津以遠（西諫早方面）の各駅と、高田駅との相互間（現川経由、本川内経由）
-				from:        []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾", "（長）高田"},
-				to:          []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田"},
-				validBefore: []string{"西諫早"},
-				validAfter:  []string{},
+				allowDestinationExtension: true,
+				from:                      []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾", "（長）高田"},
+				to:                        []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田"},
+				validBefore:               []string{"西諫早"},
+				validAfter:                []string{},
 			},
 			{
 				// （53）喜々津以遠（西諫早方面）の各駅と、道ノ尾駅との相互間（現川経由、本川内経由）
-				from:        []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾"},
-				to:          []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾"},
-				validBefore: []string{"西諫早"},
-				validAfter:  []string{},
+				allowDestinationExtension: true,
+				from:                      []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾"},
+				to:                        []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾"},
+				validBefore:               []string{"西諫早"},
+				validAfter:                []string{},
 			},
 			{
 				// （53）喜々津以遠（西諫早方面）の各駅と、西浦上駅との相互間（現川経由、本川内経由）
-				from:        []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上"},
-				to:          []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上"},
-				validBefore: []string{"西諫早"},
-				validAfter:  []string{},
+				allowDestinationExtension: true,
+				from:                      []string{"喜々津", "東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上"},
+				to:                        []string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上"},
+				validBefore:               []string{"西諫早"},
+				validAfter:                []string{},
 			},
 			{
 				// （54）東園駅と、浦上又は長崎駅との相互間（長与経由、現川経由）
-				from:        []string{"東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
-				to:          []string{"東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
-				validBefore: []string{},
-				validAfter:  []string{"長崎"},
+				allowDestinationExtension: true,
+				from:                      []string{"東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
+				to:                        []string{"東園", "大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
+				validBefore:               []string{},
+				validAfter:                []string{"長崎"},
 			},
 			{
 				// （54）大草駅と、浦上又は長崎駅との相互間（長与経由、現川経由）
-				from:        []string{"大草", "東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
-				to:          []string{"大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
-				validBefore: []string{},
-				validAfter:  []string{"長崎"},
+				allowDestinationExtension: true,
+				from:                      []string{"大草", "東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
+				to:                        []string{"大草", "本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
+				validBefore:               []string{},
+				validAfter:                []string{"長崎"},
 			},
 			{
 				// （54）本川内駅と、浦上又は長崎駅との相互間（長与経由、現川経由）
-				from:        []string{"本川内", "大草", "東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
-				to:          []string{"本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
-				validBefore: []string{},
-				validAfter:  []string{"長崎"},
+				allowDestinationExtension: true,
+				from:                      []string{"本川内", "大草", "東園", "喜々津", "市布", "肥前古賀", "現川", "浦上"},
+				to:                        []string{"本川内", "長与", "（長）高田", "道ノ尾", "西浦上", "浦上"},
+				validBefore:               []string{},
+				validAfter:                []string{"長崎"},
 			},
 		},
 	}
@@ -296,12 +300,7 @@ func NewRule157Corrector() *SpecificSectionCorrector {
 
 func NewRule43_2Corrector() *SpecificSectionCorrector {
 	return &SpecificSectionCorrector{
-		rules: []struct {
-			from        []string
-			to          []string
-			validBefore []string
-			validAfter  []string
-		}{
+		rules: []specificSectionRule{
 			// 旅客営業取扱基準規程 第43条の2 西小倉・小倉間及び、吉塚・博多間の区間外乗車に係わる片道乗車券等の発売方の特例
 			{
 				from:        []string{"南小倉", "西小倉", "小倉", "博多", "吉塚", "柚須"},
@@ -328,12 +327,7 @@ func NewRule43_2Corrector() *SpecificSectionCorrector {
 // NewPostZoneCleanupCorrector は、特定都区市内などの適用後に発生する不要な経由駅を消去するための事後補正ルールです。
 func NewPostZoneCleanupCorrector() *SpecificSectionCorrector {
 	return &SpecificSectionCorrector{
-		rules: []struct {
-			from        []string
-			to          []string
-			validBefore []string
-			validAfter  []string
-		}{
+		rules: []specificSectionRule{
 			// 北九州市内適用後の事後補正（出口駅の西小倉を消去して新幹線計算に乗せる）
 			{
 				from:        []string{"北九州市内", "小倉", "西小倉"},

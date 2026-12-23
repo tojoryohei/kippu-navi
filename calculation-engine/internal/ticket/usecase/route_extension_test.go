@@ -8,6 +8,7 @@ import (
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -587,5 +588,70 @@ func TestCheapestCorrectsBeforeExtendingAndKeepsCorrectedBase(t *testing.T) {
 		if extensionFare >= 100 && !reflect.DeepEqual(before, input) {
 			t.Fatalf("展開前経路が失われました: %v", before)
 		}
+	}
+}
+
+func TestSpecificSectionExtensions(t *testing.T) {
+	g, err := (&ticketgraphio.JSONLoader{}).Load(graphdata.GetEdgesReader())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path []string
+		want string
+	}{
+		{[]string{"居能", "妻崎", "長門長沢", "雀田", "小野田港", "南小野田", "南中川"}, "小野田"},
+		{[]string{"喜々津", "市布", "肥前古賀", "現川", "浦上", "西浦上", "道ノ尾", "（長）高田"}, "長与"},
+		{[]string{"西大寺", "大多羅", "東岡山"}, ""},
+		{[]string{"南中川", "南小野田", "小野田港", "雀田", "長門長沢", "妻崎", "居能"}, ""},
+		{[]string{"日暮里", "尾久"}, ""},
+		{[]string{"大沼", "鹿部"}, ""},
+		{[]string{"鹿部", "渡島沼尻", "渡島砂原", "掛澗", "尾白内", "東森", "森", "駒ケ岳"}, ""},
+		{[]string{"辰野", "川岸", "岡谷"}, ""},
+		{[]string{"大阪", "新大阪"}, ""},
+	} {
+		p, err := resolveExtensionPath(tc.path, g)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := specificSectionExtensions(p, g, nil)
+		if tc.want == "" {
+			if len(got) != 0 {
+				t.Errorf("%v を延長しました: %v", tc.path, got)
+			}
+			continue
+		}
+		if len(got) != 1 || g.GetName(got[0][len(got[0])-1]) != tc.want {
+			t.Errorf("%v の延長先は %s のはずです: %v", tc.path, tc.want, got)
+			continue
+		}
+		corrected, err := NewRule157Corrector().Correct(got[0], g)
+		if err != nil || reflect.DeepEqual(corrected, got[0]) {
+			t.Errorf("%v が選択経路に補正されません: %v", tc.path, err)
+		}
+	}
+}
+
+func TestNoExtensionWhenPartialRouteIsShorter(t *testing.T) {
+	g, err := (&ticketgraphio.JSONLoader{}).Load(graphdata.GetEdgesReader())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 赤穂線は乗り通すと山陽本線より擬制キロが長いが、最後の途中駅までなら両方向とも短い。
+	names := []string{"相生", "西相生", "坂越", "播州赤穂", "天和", "備前福河", "寒河", "日生", "伊里", "備前片上", "西片上", "伊部", "香登", "長船", "邑久", "大富", "西大寺", "大多羅", "東岡山"}
+	p, err := resolveExtensionPath(names, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reverse := slices.Clone(p[1:])
+	slices.Reverse(reverse)
+	for _, path := range [][]int{p[:len(p)-1], reverse} {
+		if got := specificSectionExtensions(path, g, nil); len(got) != 0 {
+			t.Errorf("赤穂線の途中駅までの経路に延長候補 %v", got)
+		}
+	}
+	corrected, err := NewRule157Corrector().Correct(p, g)
+	if err != nil || reflect.DeepEqual(corrected, p) {
+		t.Errorf("赤穂線を乗り通す経路が補正されません: %v", err)
 	}
 }

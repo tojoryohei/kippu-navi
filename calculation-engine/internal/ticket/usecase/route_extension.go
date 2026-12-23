@@ -278,9 +278,9 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		}
 	}
 	addWithExtensions(path)
-	// 同額では既存候補を優先する。第69条の延長は補正前の乗車経路から作る。
+	// 同額では既存候補を優先する。第69条・第157条の延長は補正前の乗車経路から作る。
 	if corrector != nil {
-		for _, extended := range rule69Extensions(input, g) {
+		for _, extended := range specificSectionExtensions(input, g, zones) {
 			corrected, _, err := correctPathForModeWithPreShinkansenPath(extended, g, corrector, "normal")
 			if err == nil && !hasDuplicateTicketStation(corrected, g) {
 				addWithExtensions(corrected)
@@ -310,59 +310,128 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 	return path, before, nil
 }
 
-// rule69Extensions は迂回経路の途中から乗る場合・途中で降りる場合に、
-// 分岐駅まで補った乗車経路を返す。片側だけでは特例が成立しなくても両側を試す。
-func rule69Extensions(path []int, g graph.Graph) [][]int {
+// specificSectionExtensions は第69条の特定区間と第157条の選択乗車区間で、
+// 分岐駅まで延長すると運賃計算上の距離が短くなり得る実乗経路を返す。
+func specificSectionExtensions(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) [][]int {
 	if g == nil || len(path) < 2 {
 		return nil
 	}
-	rules := NewRule69Corrector()
-	// 端の駅から入力経路の内側へ進む向きで、不足する区間を分岐駅から順に求める。
-	missing := func(endpoint, adjacent int) []int {
-		name, next := g.GetName(endpoint), g.GetName(adjacent)
-		for _, rule := range rules.rules {
-			i := slices.Index(rule.from, name)
-			if i <= 0 || i == len(rule.from)-1 {
+	var candidates [][]int
+	origin, next := g.GetName(path[0]), g.GetName(path[1])
+	destination, prev := g.GetName(path[len(path)-1]), g.GetName(path[len(path)-2])
+	for _, section := range extensionSections {
+		rules := section.rules
+		// 第157条では券面外からの内方乗車を想定せず、着駅側だけを補う。
+		var front []int
+		if section.allowOrigin {
+			for _, r := range rules.rules {
+				if front = sectionPrefix(r.from, origin, next, g); len(front) > 0 {
+					break
+				}
+			}
+		}
+		add := func(prefix, suffix []int, index int) {
+			extended := slices.Concat(prefix, path, suffix)
+			projected, _, matches := rules.matchingSections(extended, g)
+			if len(matches) == 0 {
+				return
+			}
+			first, last := matches[0], matches[len(matches)-1]
+			shorter := func(m sectionMatch) bool {
+				// 同じ区間の両端を補った場合も、入力に含まれる部分だけを比較する。
+				start, end := max(m.start, len(prefix)), min(m.end, len(projected)-1-len(suffix))
+				if start >= end {
+					return false
+				}
+				to, err := resolveExtensionPath(rules.rules[m.index].to, g)
+				if err != nil {
+					return false
+				}
+				original, ok := sectionGiseiKilo(projected[start:end+1], g)
+				corrected, valid := sectionGiseiKilo(to, g)
+				return ok && valid && corrected < original
+			}
+			// 尾久から日暮里まで補うと東京山手線内が適用可能になる。
+			// この場合は区間単独の距離が増えても中心駅基準では短くなり得る。
+			newZone := func(before string, after int) bool {
+				if zones == nil || !section.allowOrigin {
+					return false
+				}
+				for _, z := range zones.FindZonesByStation(g.GetName(after)) {
+					if !slices.ContainsFunc(zones.FindZonesByStation(before), func(old ticketdomain.SpecialZone) bool { return old.Name == z.Name }) {
+						return true
+					}
+				}
+				return false
+			}
+			if len(prefix) > 0 && (first.start != 0 || (!shorter(first) && !newZone(origin, extended[0]))) {
+				return
+			}
+			if len(suffix) > 0 && (last.end != len(projected)-1 || last.index != index || (!shorter(last) && !newZone(destination, extended[len(extended)-1]))) {
+				return
+			}
+			if !hasDuplicateTicketStation(extended, g) {
+				candidates = append(candidates, extended)
+			}
+		}
+		if len(front) > 0 {
+			add(front, nil, -1)
+		}
+		// 長崎本線では複数の号に同じ途中駅が現れるため全候補を確認する。
+		for index, r := range rules.rules {
+			if !section.allowOrigin && !r.allowDestinationExtension {
 				continue
 			}
-			switch next {
-			case rule.from[i+1]:
-				ids, _ := resolveExtensionPath(rule.from[:i], g)
-				return ids
-			case rule.from[i-1]:
-				ids, _ := resolveExtensionPath(rule.from[i+1:], g)
-				slices.Reverse(ids)
-				return ids
+			back := sectionPrefix(r.from, destination, prev, g)
+			if len(back) == 0 {
+				continue
+			}
+			slices.Reverse(back)
+			add(nil, back, index)
+			if len(front) > 0 {
+				add(front, back, index)
 			}
 		}
-		return nil
-	}
-	front := missing(path[0], path[1])
-	back := missing(path[len(path)-1], path[len(path)-2])
-	slices.Reverse(back)
-	var candidates [][]int
-	add := func(prefix, suffix []int) {
-		extended := slices.Concat(prefix, path, suffix)
-		// 両線にまたがる場合などを除き、延ばした端で実際に第69条が成立することを確認する。
-		projected, _, matches := rules.matchingSections(extended, g)
-		if len(matches) == 0 || len(prefix) > 0 && matches[0].start != 0 ||
-			len(suffix) > 0 && matches[len(matches)-1].end != len(projected)-1 {
-			return
-		}
-		if !hasDuplicateTicketStation(extended, g) {
-			candidates = append(candidates, extended)
-		}
-	}
-	if len(front) > 0 {
-		add(front, nil)
-	}
-	if len(back) > 0 {
-		add(nil, back)
-	}
-	if len(front) > 0 && len(back) > 0 {
-		add(front, back)
 	}
 	return candidates
+}
+
+// 延長判定では規則を読み取るだけなので、駅対ごとに作り直さない。
+var extensionSections = []struct {
+	rules       *SpecificSectionCorrector
+	allowOrigin bool
+}{{NewRule69Corrector(), true}, {NewRule157Corrector(), false}}
+
+func sectionPrefix(names []string, endpoint, next string, g graph.Graph) []int {
+	i := slices.Index(names, endpoint)
+	if i <= 0 || i >= len(names)-1 {
+		return nil
+	}
+	switch next {
+	case names[i+1]:
+		ids, _ := resolveExtensionPath(names[:i], g)
+		return ids
+	case names[i-1]:
+		ids, _ := resolveExtensionPath(names[i+1:], g)
+		slices.Reverse(ids)
+		return ids
+	}
+	return nil
+}
+
+func sectionGiseiKilo(path []int, g graph.Graph) (domain.DeciKilo, bool) {
+	var total domain.DeciKilo
+steps:
+	for i, v := range path[1:] {
+		for _, e := range g.GetEdges(path[i]) {
+			if e.ToID == v {
+				total += e.GiseiKilo
+				continue steps
+			}
+		}
+		return 0, false
+	}
+	return total, true
 }
 
 func sequentialRouteExtensions(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) [][]int {

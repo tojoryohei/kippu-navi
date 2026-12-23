@@ -1,0 +1,218 @@
+package usecase
+
+import (
+	"calculation-engine/internal/domain"
+	"calculation-engine/internal/ticket/graph"
+	"calculation-engine/internal/ticket/infra/graphio"
+	"slices"
+	"sync"
+	"sync/atomic"
+)
+
+type treeKey struct {
+	end     int
+	exclude domain.CompanyID
+	eigyo   bool
+	zone    string
+	section *ticketSection
+}
+
+// 探索中の可変データはワーカーごとに持ち、バッチ処理だけで最短経路木を共有する。
+type ticketCandidates struct {
+	*SearchOptimalSplit
+	routes   *graph.TicketRoutes
+	trees    map[treeKey]graph.DestinationTree
+	shared   *sync.Map
+	scratch  graph.TreeScratch
+	centers  map[int][]int
+	visited  []bool
+	dfsPaths atomic.Uint64
+}
+
+func (u *SearchOptimalSplit) candidates() *ticketCandidates {
+	c := &ticketCandidates{
+		SearchOptimalSplit: u,
+		trees:              make(map[treeKey]graph.DestinationTree),
+		centers:            make(map[int][]int),
+		visited:            make([]bool, u.graph.NumStations()),
+	}
+	u.initRoutes.Do(func() { u.routes = graph.NewTicketRoutes(u.graph) })
+	c.routes = u.routes
+	return c
+}
+
+func (c *ticketCandidates) tree(end int, exclude domain.CompanyID, eigyo bool) graph.DestinationTree {
+	return c.routeTree(treeKey{end: end, exclude: exclude, eigyo: eigyo})
+}
+
+func (c *ticketCandidates) routeTree(k treeKey) graph.DestinationTree {
+	t, ok := c.trees[k]
+	if !ok {
+		build := func() graph.DestinationTree {
+			var inside func(int) bool
+			if k.section != nil {
+				inside = func(id int) bool { return !slices.Contains(k.section.path[1:], id) }
+			} else if k.zone != "" {
+				inside = func(id int) bool { return c.inZone(id, k.zone) }
+			}
+			return c.routes.To(k.end, k.exclude, k.eigyo, &c.scratch, inside)
+		}
+		if c.shared == nil {
+			t = build()
+		} else {
+			// ワーカー間で公開するのは完成した木のみ。作業配列は共有しない。
+			if cached, ok := c.shared.Load(k); ok {
+				t = cached.(graph.DestinationTree)
+			} else {
+				cached, _ := c.shared.LoadOrStore(k, build())
+				t = cached.(graph.DestinationTree)
+			}
+		}
+		c.trees[k] = t
+	}
+	return t
+}
+
+func (c *ticketCandidates) city(id int) []int {
+	if ids, ok := c.centers[id]; ok {
+		return ids
+	}
+	var ids []int
+	if c.zones != nil {
+		for _, zone := range c.zones.StationToZones[c.graph.GetName(id)] {
+			if center, ok := c.graph.GetID(graphio.ZoneCenterStations[zone.Name]); ok && center != id && !slices.Contains(ids, center) {
+				ids = append(ids, center)
+			}
+		}
+	}
+	c.centers[id] = ids
+	return ids
+}
+
+func (c *ticketCandidates) bounded(start, end int, emit func([]int)) {
+	if start == end {
+		emit([]int{start})
+		return
+	}
+	d := c.tree(end, domain.Other, false).Distance
+	if d[start] < 0 {
+		return
+	}
+	limit := c.limit(start, end)
+	var visit func([]int, int, domain.DeciKilo)
+	visit = func(prefix []int, u int, left domain.DeciKilo) {
+		path := append(prefix, u)
+		if u == end {
+			c.dfsPaths.Add(1)
+			emit(path)
+			return
+		}
+		c.visited[u] = true
+		for _, e := range c.routes.PhysicalEdges(u) {
+			v := e.ToID
+			if !c.visited[v] && d[v] >= 0 && e.GiseiKilo+d[v] <= left {
+				visit(path, v, left-e.GiseiKilo)
+			}
+		}
+		c.visited[u] = false
+	}
+	visit(nil, start, limit)
+}
+
+func (c *ticketCandidates) shortest(start, end int, exclude domain.CompanyID) [][]int {
+	return c.legs(start, end, exclude, "")
+}
+
+func (c *ticketCandidates) legs(start, end int, exclude domain.CompanyID, zone string) [][]int {
+	return c.legsTo(start, treeKey{end: end, exclude: exclude, zone: zone})
+}
+
+func (c *ticketCandidates) legsTo(start int, key treeKey) [][]int {
+	end := key.end
+	var paths [][]int
+	for _, eigyo := range []bool{false, true} {
+		key.eigyo = eigyo
+		t := c.routeTree(key)
+		if start != end && t.Next[start] == 0 {
+			continue
+		}
+		path := []int{start}
+		for x := start; x != end; {
+			x = int(t.Next[x]) - 1
+			path = append(path, x)
+		}
+		if !containsPath(paths, path) {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, sources *[]string) [][]int {
+	add := func(p []int, kind string) {
+		if !containsPath(paths, p) && !hasDuplicateTicketStation(p, c.graph) && validatePhysicalPath(c.graph, p) == nil {
+			paths = append(paths, p)
+			if sources != nil {
+				*sources = append(*sources, kind)
+			}
+		}
+	}
+	// 中心駅経由での制度の適用可否は運賃評価に委ねる。
+	var join func([]int, []int)
+	join = func(path, remaining []int) {
+		if len(remaining) == 0 {
+			add(path, "中心駅経由")
+			return
+		}
+		from, to := path[len(path)-1], remaining[0]
+		if slices.Contains(path, to) {
+			return
+		}
+		for _, leg := range c.shortest(from, to, domain.Other) {
+			join(slices.Concat(path, leg[1:]), remaining[1:])
+		}
+	}
+	for _, a := range c.city(start) {
+		join([]int{start}, []int{a, end})
+		for _, b := range c.city(end) {
+			join([]int{start}, []int{a, b, end})
+		}
+	}
+	for _, b := range c.city(end) {
+		join([]int{start}, []int{b, end})
+	}
+
+	// 通常の最短経路が会社を通らなければ、除外してもその経路をそのまま利用できる。
+	var used [domain.CompanyCount]bool
+	for _, p := range c.shortest(start, end, domain.Other) {
+		for i, x := range p[1:] {
+			for _, edge := range c.routes.PhysicalEdges(p[i]) {
+				if edge.ToID == x {
+					used[edge.Company] = true
+					break
+				}
+			}
+		}
+	}
+	for _, company := range graph.SurchargeCompanies {
+		groups := c.routes.Groups[company]
+		if !used[company] || groups[start] != groups[end] {
+			continue
+		}
+		for _, p := range c.shortest(start, end, company) {
+			add(p, "会社加算回避")
+		}
+	}
+	c.detourCandidates(start, end, paths, add)
+	return paths
+}
+
+func (c *ticketCandidates) limit(start, end int) domain.DeciKilo {
+	width := ticketCandidateDetour
+	for _, id := range []int{start, end} {
+		for _, center := range c.city(id) {
+			width = max(width, c.tree(center, domain.Other, false).Distance[id])
+		}
+	}
+	return c.tree(end, domain.Other, false).Distance[start] + width
+}

@@ -74,9 +74,11 @@ func (u *TicketCalculationUseCase) evaluateCandidates(path []int, mode string, o
 // TicketSegmentEvaluator は分割探索から利用される乗車券評価器です。
 // 実際の特例解決と運賃計算はTicketCalculationUseCaseへ委譲します。
 type TicketSegmentEvaluator struct {
-	splitCorrector PathCorrector
-	calculation    *TicketCalculationUseCase
-	graph          graph.Graph
+	splitCorrector  PathCorrector
+	splitExtensions *RouteExtensionMatcher
+	zones           *graphio.SpecialZoneRegistry
+	calculation     *TicketCalculationUseCase
+	graph           graph.Graph
 }
 
 // NewTicketSegmentEvaluator は新しい TicketSegmentEvaluator を作成します。
@@ -84,6 +86,7 @@ func NewTicketSegmentEvaluator(calc *CalculateAmount, applier *SpecialZoneApplie
 	resolver := NewSpecialFareRuleResolver(applier, postZoneCorrector, reg, g)
 	return &TicketSegmentEvaluator{
 		calculation: NewTicketCalculationUseCase(calc, resolver),
+		zones:       reg,
 		graph:       g,
 	}
 }
@@ -94,22 +97,43 @@ func (e *TicketSegmentEvaluator) Execute(path []int, months int) (*CalculationRe
 	return e.calculation.Execute(path, months)
 }
 
-// SetSplitCorrector は分割後の各乗車券に使う通常モードの補正器を設定します。
-func (e *TicketSegmentEvaluator) SetSplitCorrector(corrector PathCorrector) {
-	e.splitCorrector = corrector
+// SetSplitCorrector は自動検索の各券に使う最安モードの補正器を設定する。
+func (e *TicketSegmentEvaluator) SetSplitCorrector(corrector PathCorrector, extensions *RouteExtensionMatcher) {
+	e.splitCorrector = cheapestPathCorrector(corrector)
+	e.splitExtensions = extensions
 }
 
-// ExecuteForSplit は候補全体ではなく、分割後の各乗車券に通常の経路補正を適用します。
-// 候補比較は ExecuteWithMode を直接使い、補正の再帰を避けます。
+// ExecuteForSplit は分割なしを含む各区間で、実乗経路を保持したまま最安の券面を選ぶ。
+// 延長候補そのものは通常モードで評価し、延長探索の再帰を防ぐ。
 func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int, months int) (*CalculationResult, []int, error) {
-	if e.splitCorrector != nil {
-		var err error
-		path, err = CorrectPathForMode(append([]int(nil), path...), e.graph, e.splitCorrector, "normal")
-		if err != nil {
-			return nil, nil, err
-		}
+	if e.splitCorrector == nil {
+		return e.ExecuteWithMode(path, months, "normal")
 	}
-	return e.ExecuteWithMode(path, months, "normal")
+	var best *CalculationResult
+	selected, err := SelectCheapestPathWithRouteExtensions(append([]int(nil), path...), e.graph, e.splitCorrector, e.splitExtensions, e.zones, func(candidate []int) (int, error) {
+		if err := validateTicketOverlap(candidate, e.graph); err != nil {
+			return 0, err
+		}
+		res, _, err := e.ExecuteWithMode(candidate, months, "normal")
+		if err != nil {
+			return 0, err
+		}
+		if best == nil || res.TotalAmount() < best.TotalAmount() {
+			best = res
+		}
+		return res.TotalAmount(), nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if best != nil {
+		return best, best.FinalPath, nil
+	}
+	// 近郊区間内など、延長候補の比較を経ずに補正経路が確定した場合。
+	if err := validateTicketOverlap(selected, e.graph); err != nil {
+		return nil, nil, err
+	}
+	return e.ExecuteWithMode(selected, months, "normal")
 }
 
 // ExecuteWithMode は通常または補正禁止の運賃評価モードで経路を評価します。
