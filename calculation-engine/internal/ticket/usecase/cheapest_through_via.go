@@ -7,14 +7,22 @@ import (
 
 // 最安の経由印字は、有効日数・途中下車制限と同じ在来線置換を使います。
 func conventionalThroughVia(steps []ViaStep) []ViaStep {
-	printed, _ := conventionalThroughViaAndPath(steps)
+	return conventionalThroughViaForEdition(steps, false)
+}
+
+func conventionalThroughViaForEdition(steps []ViaStep, edition2028 bool) []ViaStep {
+	printed, _ := conventionalThroughViaAndPathForEdition(steps, edition2028)
 	return printed
 }
 
 // 最安で採用した物理経路を、経由印字と同じ在来線置換で近郊区間判定へ渡します。
 // 運賃計算用の仮想ゾーンを含めず、単独駅発着や重複によって残る新幹線は維持します。
 func cheapestSuburbanPath(path []int, g graph.Graph) []int {
-	_, names := conventionalThroughViaAndPath(cheapestViaSteps(g, path))
+	return cheapestSuburbanPathForEdition(path, g, false)
+}
+
+func cheapestSuburbanPathForEdition(path []int, g graph.Graph, edition2028 bool) []int {
+	_, names := conventionalThroughViaAndPathForEdition(cheapestViaSteps(g, path), edition2028)
 	result := make([]int, len(names))
 	for i, name := range names {
 		id, ok := g.GetID(name)
@@ -27,7 +35,7 @@ func cheapestSuburbanPath(path []int, g graph.Graph) []int {
 }
 
 // 単独駅を通過する完全な駅列だけを置換し、印字用の経由と省略前の全駅列を返します。
-func conventionalThroughViaAndPath(steps []ViaStep) ([]ViaStep, []string) {
+func conventionalThroughViaAndPathForEdition(steps []ViaStep, edition2028 bool) ([]ViaStep, []string) {
 	rules := []struct {
 		stations []string
 		code     string
@@ -91,7 +99,7 @@ func conventionalThroughViaAndPath(steps []ViaStep) ([]ViaStep, []string) {
 				}
 				// 分割候補と同じ在来線駅列を使い、接続駅間を一つの置換単位にします。
 				var names []string
-				for _, corridor := range splitConventionalRules {
+				for _, corridor := range splitConventionalRulesFor(edition2028) {
 					if !slices.Contains(corridor.LineCodes, rule.code) {
 						continue
 					}

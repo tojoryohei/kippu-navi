@@ -1,6 +1,9 @@
 package graph
 
 import (
+	"maps"
+	"slices"
+
 	"calculation-engine/internal/domain"
 	ticketdomain "calculation-engine/internal/ticket/domain"
 )
@@ -52,6 +55,29 @@ type RailwayGraph struct {
 	physicalEdgesOnly bool
 	GroupIDs          []int // 連結成分ごとのグループID
 	DistGisei         []uint16
+}
+
+// Clone は駅対応と辺を複製した独立グラフを返します。年版ごとに辺属性を変えるときに使います。
+func (g *RailwayGraph) Clone() *RailwayGraph {
+	if g == nil {
+		return nil
+	}
+	edges := make([][]ticketdomain.TicketEdge, len(g.Edges))
+	for i, list := range g.Edges {
+		edges[i] = slices.Clone(list)
+	}
+	return &RailwayGraph{
+		FastGraph: &FastGraph{
+			Edges:              edges,
+			PhysicalEdgeCounts: slices.Clone(g.PhysicalEdgeCounts),
+		},
+		StationNameIDMapper: &StationNameIDMapper{
+			NameToID: maps.Clone(g.NameToID),
+			IDToName: slices.Clone(g.IDToName),
+		},
+		GroupIDs:  slices.Clone(g.GroupIDs),
+		DistGisei: slices.Clone(g.DistGisei),
+	}
 }
 
 // NewPhysicalGraphView はグラフ本体を共有し、物理エッジだけを返す探索用ビューを作成します。

@@ -20,12 +20,16 @@ type Registry struct {
 
 // NewRegistry initializes and returns a new Registry with loaded JSON data.
 func NewRegistry() (*Registry, error) {
-	sf, err := loadPathAndFare(specificFaresJSON)
+	return newRegistry(specificFaresJSON, adjustedFaresJSON)
+}
+
+func newRegistry(specificJSON, adjustedJSON []byte) (*Registry, error) {
+	sf, err := loadPathAndFare(specificJSON)
 	if err != nil {
 		return nil, fmt.Errorf("特定区間運賃の読み込みに失敗しました: %w", err)
 	}
 
-	af, err := loadPathAndFare(adjustedFaresJSON)
+	af, err := loadPathAndFare(adjustedJSON)
 	if err != nil {
 		return nil, fmt.Errorf("調整区間運賃の読み込みに失敗しました: %w", err)
 	}

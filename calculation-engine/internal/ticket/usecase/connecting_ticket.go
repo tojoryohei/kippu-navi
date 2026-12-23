@@ -80,7 +80,7 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 	fare := ordinaryTransferFare(path, section, u.graph, res)
 	res.connection = &connectingTicket{jrSection: section, jrFarePath: res.FinalPath, ordinaryFare: fare}
 	if fare.adult > 0 {
-		res.Fare = fare.adult - res.BarrierFreeFee
+		res.Fare = fare.adult - res.BarrierFreeFee - res.AddonFee
 	}
 	res.FinalPath = path
 	return res, nil
@@ -102,7 +102,7 @@ func (r *CalculationResult) ticketEndpoints() (int, int) {
 func (r *CalculationResult) printedVia(mode string, steps []ViaStep, source, printed []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
 	c := r.connection
 	if c == nil {
-		return GetCalculatedFareVia(mode, steps, source, printed, r.FinalPath, g, zones)
+		return getCalculatedFareVia(mode, steps, source, printed, r.FinalPath, g, zones, r.edition2028)
 	}
 	kind, section := classifyTransport(source, g)
 	if kind != connectingTransport || len(steps) != len(source) {
@@ -110,7 +110,7 @@ func (r *CalculationResult) printedVia(mode string, steps []ViaStep, source, pri
 		section = c.jrSection
 		steps = cheapestViaSteps(g, source)
 	}
-	jrVia := GetCalculatedFareVia(mode, steps[section.start:section.end+1], source[section.start:section.end+1], c.jrFarePath, c.jrFarePath, g, zones)
+	jrVia := getCalculatedFareVia(mode, steps[section.start:section.end+1], source[section.start:section.end+1], c.jrFarePath, c.jrFarePath, g, zones, r.edition2028)
 	var via []string
 	loadViaData()
 	if section.start > 0 {

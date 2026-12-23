@@ -37,8 +37,8 @@ func CalculateJointFare(r *Registry, totalEigyo, totalGisei domain.DeciKilo, tot
 
 	// 2. 他社差額の加算
 	for _, comp := range components {
-		// 本州2社（東海・西日本）は加算額が発生しないためスキップ
-		if comp.CompanyID == domain.JRCentral || comp.CompanyID == domain.JRWest {
+		// JR東海は基準運賃と同じため加算しない。JR西日本は現行運賃のときだけ同じ扱いとする。
+		if comp.CompanyID == domain.JRCentral || (comp.CompanyID == domain.JRWest && r.westUsesStandardFare()) {
 			continue
 		}
 

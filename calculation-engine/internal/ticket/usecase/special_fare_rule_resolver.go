@@ -22,6 +22,7 @@ type SpecialFareRuleResolver struct {
 	postZoneCorrector PathCorrector
 	zoneRegistry      *graphio.SpecialZoneRegistry
 	graph             graph.Graph
+	disableArticle88  bool
 }
 
 type zoneCandidate struct {
@@ -77,6 +78,14 @@ func (r *SpecialFareRuleResolver) resolveNormal(path []int, opts SingleStationOp
 	}
 	resolved = append(resolved, r.applyNormalZoneCandidates(path, opts, suburban)...)
 
+	if r.disableArticle88 {
+		fallback, err := r.applyPostZoneCleanup(path)
+		if err != nil {
+			return nil, err
+		}
+		return append(resolved, FarePathCandidate{Path: fallback}), nil
+	}
+
 	// 第88条特例の候補と、不適用時の経路を追加します。
 	osakaCandidates, err := r.applyArticle88Candidates(path, opts)
 	if err != nil {
@@ -113,6 +122,10 @@ func (r *SpecialFareRuleResolver) applySuburbanZoneCandidate(path []int, areaID 
 func (r *SpecialFareRuleResolver) resolveUncorrect(path []int, opts SingleStationOptions) []FarePathCandidate {
 	// 1. 特定都区市内・東京山手線内（第86条・第87条）
 	resolved := r.applyUncorrectZoneCandidates(path, opts)
+
+	if r.disableArticle88 {
+		return append(resolved, FarePathCandidate{Path: path})
+	}
 
 	// 2. 大阪・新大阪特例（第88条）の候補と入力経路を平坦な配列で追加します。
 	return append(resolved, applyArticle88UncorrectCandidates(path, r.graph, opts)...)

@@ -9,12 +9,15 @@ import (
 // newInputPathCorrector は、重複判定だけに使う補正を構成します。
 // 第43条の2の接続条件は、検証用の展開で駅列が変わる前に判定します。
 func newInputPathCorrector() PathCorrector {
-	overlap := NewShinkansenOverlapCorrector()
+	return newInputPathCorrectorWith(NewShinkansenOverlapCorrector(), newOverlapMappings(), addArticle16_2Mappings)
+}
+
+func newInputPathCorrectorWith(overlap *ShinkansenOverlapCorrector, mappings overlapMappings, addMappings func(overlapMappings)) PathCorrector {
 	sanyo := sanyoShinShimonosekiToKokura()
 	kagoshima := kagoshimaKokuraToHakata()
 
 	// 運賃計算・経由印字・分割候補用の置換には追加しません。
-	overlap.mappings = newOverlapMappings()
+	overlap.mappings = mappings
 	overlap.mappings.addAdjacent(
 		sanyo,
 		kagoshima,
@@ -24,7 +27,7 @@ func newInputPathCorrector() PathCorrector {
 		section(kagoshima, "西小倉", "博多"),
 		section(kagoshima, "西小倉", "吉塚"),
 	)
-	addArticle16_2Mappings(overlap.mappings)
+	addMappings(overlap.mappings)
 	return NewPipelineCorrector(NewRule43_2Corrector(), &conventionalPathCorrector{overlap})
 }
 
@@ -41,15 +44,29 @@ func section(stations []string, from, to string) []string {
 var ticketOverlapCorrector = newInputPathCorrector()
 
 func (c *RouteTicketCalculator) validateInputPath(path []int) error {
+	if c.edition2028 {
+		return validateTicketOverlap2028(path, c.graph)
+	}
 	return validateTicketOverlap(path, c.graph)
 }
 
 // 新幹線と在来線の重複は、特例を反映した展開後の駅列でも検証する。
 func validateTicketOverlap(path []int, g graph.Graph) error {
+	return validateTicketOverlapWith(path, g, ticketOverlapCorrector)
+}
+
+func validateTicketOverlapForEdition(path []int, g graph.Graph, edition2028 bool) error {
+	if edition2028 {
+		return validateTicketOverlap2028(path, g)
+	}
+	return validateTicketOverlap(path, g)
+}
+
+func validateTicketOverlapWith(path []int, g graph.Graph, corrector PathCorrector) error {
 	if hasDuplicateTicketStation(path, g) {
 		return domain.ErrDuplicateRoute
 	}
-	expanded, err := ticketOverlapCorrector.Correct(append([]int(nil), path...), g)
+	expanded, err := corrector.Correct(append([]int(nil), path...), g)
 	if err != nil {
 		return err
 	}

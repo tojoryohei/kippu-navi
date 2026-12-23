@@ -134,6 +134,51 @@ func TestPipelineCorrectorCapturesPathBeforeShinkansenExpansion(t *testing.T) {
 	}
 }
 
+func Test2028Rule157OmitsOsakaNishiAkashi(t *testing.T) {
+	names := []string{"天満", "大阪", "新大阪", "新神戸", "西明石", "（陽）大久保"}
+	g := graph.NewGraph(40)
+	current := NewRule157Corrector()
+	revised := New2028Rule157Corrector()
+	for _, rule := range current.rules {
+		for _, name := range append(append([]string{}, rule.from...), rule.to...) {
+			g.GetOrAddID(name)
+		}
+	}
+	for _, name := range names {
+		g.GetOrAddID(name)
+	}
+	path := make([]int, len(names))
+	for i, name := range names {
+		path[i], _ = g.GetID(name)
+	}
+	corrected, err := current.Correct(path, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reflect.DeepEqual(path, corrected) {
+		t.Fatal("現行の第157条（26）が大阪・西明石間を置換していません")
+	}
+	kept, err := revised.Correct(path, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(path, kept) {
+		t.Fatalf("2028年版は第157条（26）を適用してはいけません: %v", kept)
+	}
+	if sections := findRule157ViaSectionsForEdition(names, true); len(sections) != 0 {
+		t.Fatalf("2028年版の経由表示に第157条（26）が残っています: %v", sections)
+	}
+	ako := []string{"竜野", "相生", "西相生", "坂越", "播州赤穂", "天和", "備前福河", "寒河", "日生", "伊里", "備前片上", "西片上", "伊部", "香登", "長船", "邑久", "大富", "西大寺", "大多羅", "東岡山", "高島"}
+	akoPath := make([]int, len(ako))
+	for i, name := range ako {
+		akoPath[i] = g.GetOrAddID(name)
+	}
+	akoCorrected, err := revised.Correct(akoPath, g)
+	if err != nil || reflect.DeepEqual(akoPath, akoCorrected) {
+		t.Fatalf("2028年版でも赤穂線の選択乗車は維持する必要があります: %v %v", akoCorrected, err)
+	}
+}
+
 func TestRule157ShinOsakaDirections(t *testing.T) {
 	for _, tt := range []struct {
 		before, after string

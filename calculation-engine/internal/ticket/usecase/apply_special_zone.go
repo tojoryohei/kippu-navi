@@ -15,8 +15,9 @@ type AppliedZoneInfo struct {
 
 // SpecialZoneApplier は経路に対して特定都区市内などの特例を適用する役割を担います。
 type SpecialZoneApplier struct {
-	graph        graph.Graph
-	zoneRegistry *graphio.SpecialZoneRegistry
+	graph               graph.Graph
+	zoneRegistry        *graphio.SpecialZoneRegistry
+	unifyOsakaCityRules bool
 }
 
 // NewSpecialZoneApplier は新しい SpecialZoneApplier を作成します。
@@ -43,7 +44,15 @@ func (s *SpecialZoneApplier) Apply(path []int, originZone, destZone *ticketdomai
 
 // ApplyUncorrect は補正禁止モードの発着ゾーンを適用します。
 func (s *SpecialZoneApplier) ApplyUncorrect(path []int, originZone, destZone *ticketdomain.SpecialZone) (*AppliedZoneInfo, bool) {
+	if s.unifyOsakaCityRules {
+		return s.apply(path, originZone, destZone, s.zoneChangesWithOsakaPassage)
+	}
 	return s.apply(path, originZone, destZone, s.zoneChangesWithoutOsakaPassage)
+}
+
+// UnifyOsakaCityRules は2028年版で、大阪市内の適用条件を通常モードと補正禁止モードで揃えます。
+func (s *SpecialZoneApplier) UnifyOsakaCityRules() {
+	s.unifyOsakaCityRules = true
 }
 
 // applySuburban は、純粋なJR近郊区間内完結経路に対して、中心駅までの

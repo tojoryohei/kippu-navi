@@ -280,7 +280,7 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 	addWithExtensions(path)
 	// 同額では既存候補を優先する。第69条・第157条の延長は補正前の乗車経路から作る。
 	if corrector != nil {
-		for _, extended := range specificSectionExtensions(input, g, zones) {
+		for _, extended := range specificSectionExtensionsForEdition(input, g, zones, uses2028Overlap(corrector)) {
 			corrected, _, err := correctPathForModeWithPreShinkansenPath(extended, g, corrector, "normal")
 			if err == nil && !hasDuplicateTicketStation(corrected, g) {
 				addWithExtensions(corrected)
@@ -313,13 +313,17 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 // specificSectionExtensions は第69条の特定区間と第157条の選択乗車区間で、
 // 分岐駅まで延長すると運賃計算上の距離が短くなり得る実乗経路を返す。
 func specificSectionExtensions(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) [][]int {
+	return specificSectionExtensionsForEdition(path, g, zones, false)
+}
+
+func specificSectionExtensionsForEdition(path []int, g graph.Graph, zones *graphio.SpecialZoneRegistry, edition2028 bool) [][]int {
 	if g == nil || len(path) < 2 {
 		return nil
 	}
 	var candidates [][]int
 	origin, next := g.GetName(path[0]), g.GetName(path[1])
 	destination, prev := g.GetName(path[len(path)-1]), g.GetName(path[len(path)-2])
-	for _, section := range extensionSections {
+	for _, section := range extensionSectionsFor(edition2028) {
 		rules := section.rules
 		// 第157条では券面外からの内方乗車を想定せず、着駅側だけを補う。
 		var front []int
@@ -401,6 +405,21 @@ var extensionSections = []struct {
 	rules       *SpecificSectionCorrector
 	allowOrigin bool
 }{{NewRule69Corrector(), true}, {NewRule157Corrector(), false}}
+
+var extensionSections2028 = []struct {
+	rules       *SpecificSectionCorrector
+	allowOrigin bool
+}{{New2028Rule69Corrector(), true}, {New2028Rule157Corrector(), false}}
+
+func extensionSectionsFor(edition2028 bool) []struct {
+	rules       *SpecificSectionCorrector
+	allowOrigin bool
+} {
+	if edition2028 {
+		return extensionSections2028
+	}
+	return extensionSections
+}
 
 func sectionPrefix(names []string, endpoint, next string, g graph.Graph) []int {
 	i := slices.Index(names, endpoint)

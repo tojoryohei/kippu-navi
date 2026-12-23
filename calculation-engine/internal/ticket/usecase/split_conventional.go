@@ -15,6 +15,9 @@ import (
 //go:embed split_conventional_routes.json
 var splitConventionalData []byte
 
+//go:embed split_conventional_routes-2028.json
+var splitConventionalData2028 []byte
+
 type splitConventionalRule struct {
 	Name         string   `json:"name"`
 	LineCodes    []string `json:"lineCodes"`
@@ -24,13 +27,23 @@ type splitConventionalRule struct {
 	Eligibility  string   `json:"eligibility"`
 }
 
-var splitConventionalRules = func() []splitConventionalRule {
+var splitConventionalRules = loadSplitConventionalRules(splitConventionalData)
+var splitConventionalRules2028 = loadSplitConventionalRules(splitConventionalData2028)
+
+func loadSplitConventionalRules(data []byte) []splitConventionalRule {
 	var rules []splitConventionalRule
-	if err := json.Unmarshal(splitConventionalData, &rules); err != nil {
+	if err := json.Unmarshal(data, &rules); err != nil {
 		panic(err)
 	}
 	return rules
-}()
+}
+
+func splitConventionalRulesFor(edition2028 bool) []splitConventionalRule {
+	if edition2028 {
+		return splitConventionalRules2028
+	}
+	return splitConventionalRules
+}
 
 type splitReplacement struct {
 	start, end int
@@ -62,7 +75,11 @@ func splitPreparationCorrector(c PathCorrector) PathCorrector {
 }
 
 func replacementAt(steps []ViaStep, start int, g graph.Graph) (*splitReplacement, error) {
-	for _, rule := range splitConventionalRules {
+	return replacementAtForEdition(steps, start, g, false)
+}
+
+func replacementAtForEdition(steps []ViaStep, start int, g graph.Graph, edition2028 bool) (*splitReplacement, error) {
+	for _, rule := range splitConventionalRulesFor(edition2028) {
 		from := slices.Index(rule.Shinkansen, steps[start].StationName)
 		conventionalStart := slices.Index(rule.Conventional, steps[start].StationName)
 		if from < 0 || conventionalStart < 0 || !slices.Contains(rule.LineCodes, steps[start].LineName) {
@@ -134,7 +151,7 @@ func replacementAt(steps []ViaStep, start int, g graph.Graph) (*splitReplacement
 func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, original []int) ([]int, []split.RouteReplacement, error) {
 	blocks := []*splitReplacement{}
 	for i := 0; i < len(steps)-1; {
-		block, err := replacementAt(steps, i, c.graph)
+		block, err := replacementAtForEdition(steps, i, c.graph, c.edition2028)
 		if err != nil {
 			return nil, nil, err
 		}

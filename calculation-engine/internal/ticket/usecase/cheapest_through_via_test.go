@@ -34,3 +34,15 @@ func TestConventionalThroughViaBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func Test2028ConventionalThroughViaKeepsMaibaraAioiShinkansen(t *testing.T) {
+	keep := []ViaStep{{"新大阪", "シンカ"}, {"新神戸", "シンカ"}, {"西明石", ""}}
+	if got := conventionalThroughViaForEdition(keep, true); !reflect.DeepEqual(got, keep) {
+		t.Fatalf("2028年版は米原・相生間の新幹線を在来線へ置換してはいけません: %v", got)
+	}
+	replace := []ViaStep{{"名古屋", "シンカ"}, {"岐阜羽島", "シンカ"}, {"米原", ""}}
+	want := []ViaStep{{"名古屋", "トウカ"}, {"米原", ""}}
+	if got := conventionalThroughViaForEdition(replace, true); !reflect.DeepEqual(got, want) {
+		t.Fatalf("2028年版の東海道・山陽（東）置換 = %v", got)
+	}
+}

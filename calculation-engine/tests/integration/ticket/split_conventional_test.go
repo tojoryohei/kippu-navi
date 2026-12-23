@@ -2,11 +2,13 @@ package ticket_test
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/graphdata"
 	"calculation-engine/internal/split"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"calculation-engine/internal/ticket/usecase"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"testing"
@@ -60,6 +62,44 @@ func TestSplitConventionalCorridors(t *testing.T) {
 					t.Fatalf("モード%sで経路が変化しました: %v %v", mode, p, err)
 				}
 			}
+		}
+	}
+}
+
+func Test2028SplitConventionalKeepsMaibaraAioiShinkansen(t *testing.T) {
+	_, g, err := (&graphio.JSONLoader{}).LoadSeparatedGraphs(
+		[]io.Reader{graphdata.GetEdges2028Reader()},
+		graphdata.GetFareGraphEdgeReaders2028(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calculator := usecase.NewRouteTicketCalculator(g, usecase.NewPipelineCorrector(usecase.New2028ShinkansenOverlapCorrector()), nil, nil, nil)
+	calculator.SetEdition2028(true)
+	cases := []struct {
+		input              []string
+		includes, excludes string
+		replaced           bool
+	}{
+		{[]string{"名古屋", "岐阜羽島", "米原"}, "岐阜", "岐阜羽島", true},
+		{[]string{"新大阪", "新神戸", "西明石"}, "新神戸", "神戸", false},
+		{[]string{"米原", "京都", "新大阪"}, "京都", "山科", false},
+		{[]string{"広島", "新岩国", "徳山"}, "玖珂", "新岩国", true},
+	}
+	for _, tc := range cases {
+		steps := make([]usecase.ViaStep, len(tc.input))
+		for i, name := range tc.input {
+			steps[i] = usecase.ViaStep{StationName: name, LineName: "シンカ"}
+		}
+		got, err := calculator.SplitCandidateDetails(steps, "cheapest")
+		if err != nil {
+			t.Fatalf("%v: %v", tc.input, err)
+		}
+		if !slices.Contains(got.Names, tc.includes) || slices.Contains(got.Names, tc.excludes) {
+			t.Fatalf("%v => %v", tc.input, got)
+		}
+		if tc.replaced != (len(got.Replacements) > 0) {
+			t.Fatalf("%v の置換結果 = %+v", tc.input, got.Replacements)
 		}
 	}
 }
