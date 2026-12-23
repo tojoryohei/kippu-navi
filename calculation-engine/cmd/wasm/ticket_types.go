@@ -15,6 +15,7 @@ type RouteRequest struct {
 	ticketusecase.SingleStationOptions
 	FullPath        []PathStep `json:"fullPath"`
 	CalculationMode string     `json:"calculationMode"`
+	FareEdition     string     `json:"fareEdition"`
 }
 
 // ViaSteps は入力経路のカナコードを経由印字用に渡します。
