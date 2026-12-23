@@ -22,6 +22,7 @@ type CalculateAmount struct {
 	adjustedFarePathMatcher *fare.PathMatcher
 	privateFareReg          *fareio.PrivateFareRegistry
 	minimumRates            func() ([3]FareRate, error)
+	edition2028             bool
 }
 
 // NewCalculateAmount は新しい CalculateAmount を作成します。
@@ -47,6 +48,11 @@ func NewCalculateAmount(
 	}
 	calc.minimumRates = sync.OnceValues(calc.computeMinimumRates)
 	return calc
+}
+
+// Enable2028 は2028年版向けに、バリアフリー料金を電車特定区間の加算運賃へ切り替えます。
+func (u *CalculateAmount) Enable2028() {
+	u.edition2028 = true
 }
 
 type companyStats struct {
@@ -153,28 +159,9 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 	var limitedExpressCharge int
 
 	// 鉄道バリアフリー料金
-	val, err := fare.CalculateBarrierFreeFee(months)
+	barrierFreeFee, err := fare.CalculateBarrierFreeFee(months)
 	if err != nil {
 		return nil, fmt.Errorf("鉄道バリアフリー料金の計算に失敗しました: %w", err)
-	}
-	barrierFreeFee = val
-
-	// 調整運賃のチェック
-	if f, ok := u.adjustedFarePathMatcher.Search(path); ok {
-		val, err := f.GetByMonths(months)
-		// 調整運賃が設定されていない月は、0が返る。
-		if err != nil {
-			return nil, fmt.Errorf("調整運賃の取得に失敗しました: %w", err)
-		}
-		if val > 0 {
-			// ドメインルール: 調整運賃適用時は、バリアフリー料金が必ずかかり特急料金は発生しない
-			return &CalculationResult{
-				Fare:           val,
-				BarrierFreeFee: barrierFreeFee,
-				Charge:         0,
-				TotalEigyoKilo: summary.totalEigyo,
-			}, nil
-		}
 	}
 
 	// JRの区間のみを抽出 (他会社線と連絡する場合はJRのみで判定)
@@ -185,9 +172,45 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 		}
 	}
 
+	addon2028 := 0
+	if u.edition2028 {
+		barrierFreeFee = 0
+		if fare.UsesTrainSpecificSection(jrEdges) {
+			addon2028, err = fare.CalculateTrainSpecificSectionAddon2028(months)
+			if err != nil {
+				return nil, fmt.Errorf("電車特定区間の加算運賃の計算に失敗しました: %w", err)
+			}
+		}
+	}
+
+	// 調整運賃のチェック
+	if f, ok := u.adjustedFarePathMatcher.Search(path); ok {
+		adjustedFare, err := f.GetByMonths(months)
+		// 調整運賃が設定されていない月は、0が返る。
+		if err != nil {
+			return nil, fmt.Errorf("調整運賃の取得に失敗しました: %w", err)
+		}
+		if adjustedFare > 0 {
+			adjustedBarrierFree := barrierFreeFee
+			if !u.edition2028 {
+				// ドメインルール: 調整運賃適用時は、バリアフリー料金が必ずかかり特急料金は発生しない
+				adjustedBarrierFree, err = fare.CalculateBarrierFreeFee(months)
+				if err != nil {
+					return nil, fmt.Errorf("鉄道バリアフリー料金の計算に失敗しました: %w", err)
+				}
+			}
+			return &CalculationResult{
+				Fare:           adjustedFare + addon2028,
+				BarrierFreeFee: adjustedBarrierFree,
+				Charge:         0,
+				TotalEigyoKilo: summary.totalEigyo,
+			}, nil
+		}
+	}
+
 	// 鉄道バリアフリー料金の適用判定
 	isBarrierFree := len(jrEdges) > 0 && fare.IsAllBarrierFreeFeeApplicable(jrEdges)
-	if !isBarrierFree {
+	if !u.edition2028 && !isBarrierFree {
 		barrierFreeFee = 0
 	}
 
@@ -199,7 +222,7 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 		}
 		// ドメインルール: 特例運賃適用時は、特急料金は発生しない
 		return &CalculationResult{
-			Fare:           val,
+			Fare:           val + addon2028,
 			BarrierFreeFee: barrierFreeFee,
 			Charge:         0,
 			TotalEigyoKilo: summary.totalEigyo,
@@ -229,7 +252,7 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 			return nil, fmt.Errorf("電車特定区間の運賃計算に失敗しました: %w", err)
 		}
 		// ドメインルール: 電車特定区間内は、JR西日本完結であり特急料金は発生しない
-		totalFare += fareVal
+		totalFare += fareVal + addon2028
 		return &CalculationResult{
 			Fare:           totalFare,
 			BarrierFreeFee: barrierFreeFee,
@@ -265,7 +288,7 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 	if err != nil {
 		return nil, fmt.Errorf("会社跨ぎの加算額の計算に失敗しました: %w", err)
 	}
-	totalFare += fareVal
+	totalFare += fareVal + addon2028
 
 	// 特急料金の集計
 	addonCharges := u.addonChargeReg.GetApplicableAddons(path)

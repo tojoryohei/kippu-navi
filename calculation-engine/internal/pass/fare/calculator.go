@@ -19,14 +19,25 @@ type Calculator interface {
 // Registry は会社IDとCalculatorの対応を管理します。
 // グローバル状態を持たないため、複数インスタンスの生成やテストでの差し替えが可能です。
 type Registry struct {
-	calcs map[domain.CompanyID]Calculator
+	calcs        map[domain.CompanyID]Calculator
+	westStandard bool
 }
 
 // NewRegistry は空の Registry を作成します
 func NewRegistry() *Registry {
 	return &Registry{
-		calcs: make(map[domain.CompanyID]Calculator),
+		calcs:        make(map[domain.CompanyID]Calculator),
+		westStandard: true,
 	}
+}
+
+// SetWestUsesStandardFare はJR西日本が幹線・地方交通線の標準運賃表を使うかを設定します。
+func (r *Registry) SetWestUsesStandardFare(usesStandard bool) {
+	r.westStandard = usesStandard
+}
+
+func (r *Registry) westUsesStandardFare() bool {
+	return r.westStandard
 }
 
 // Register は会社IDに対応する Calculator を登録します
