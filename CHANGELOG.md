@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.7...kippu-navi-v6.6.0) (2026-12-23)
+
+
+### Features
+
+* 2028年3月運賃改定版の運賃計算を追加 ([#1460](https://github.com/tojoryohei/kippu-navi/issues/1460)) ([637c0a6](https://github.com/tojoryohei/kippu-navi/commit/637c0a6ad1d0a3ea9906620de1a65609e2a4a84a))
+
 ## [6.5.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.6...kippu-navi-v6.5.7) (2026-12-23)
 
 
