@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.5.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.6...kippu-navi-v6.5.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* 経路自動検索で乗車券1枚の最安運賃を事前計算と復元で共通化する ([#1456](https://github.com/tojoryohei/kippu-navi/issues/1456)) ([e22384a](https://github.com/tojoryohei/kippu-navi/commit/e22384a60f20a826e82c736c21788149caf9129b))
+
 ## [6.5.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.5...kippu-navi-v6.5.6) (2026-12-20)
 
 
