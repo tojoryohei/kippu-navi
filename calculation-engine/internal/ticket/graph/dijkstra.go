@@ -4,6 +4,7 @@ import (
 	"calculation-engine/internal/domain"
 	"container/heap"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 )
@@ -51,6 +52,10 @@ func (pq *priorityQueue) Pop() interface{} {
 
 // FindShortestPathGisei はダイクストラ法を用いて最短擬制キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathGisei(startID, endID int) (*PathResult, error) {
+	return g.cached(pathKey{from: startID, to: endID}, func() (*PathResult, error) { return g.shortestGisei(startID, endID) })
+}
+
+func (g *RailwayGraph) shortestGisei(startID, endID int) (*PathResult, error) {
 	if startID < 0 || startID >= len(g.IDToName) {
 		return nil, fmt.Errorf("FindShortestPathGisei: %w: ID %d", domain.ErrStationNotFound, startID)
 	}
@@ -124,9 +129,10 @@ func (g *RailwayGraph) FindShortestPathGisei(startID, endID int) (*PathResult, e
 	path := make([]int, 0)
 	curr := endID
 	for curr != -1 {
-		path = append([]int{curr}, path...)
+		path = append(path, curr)
 		curr = prev[curr]
 	}
+	slices.Reverse(path)
 
 	return &PathResult{
 		StationIDs: path,
@@ -246,22 +252,28 @@ func eigyoFirst(_, _ int, e *domain.Edge) (domain.DeciKilo, domain.DeciKilo) {
 
 // FindShortestPathGiseiSuburban は対象の近郊区間に限定した最短擬制キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathGiseiSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
-	return g.findShortestPathWithFilter(startID, endID, giseiFirst, func(edge *domain.Edge) bool {
-		return edge.SuburbanArea == areaID
+	return g.cached(pathKey{startID, endID, areaID, 1}, func() (*PathResult, error) {
+		return g.findShortestPathWithFilter(startID, endID, giseiFirst, func(edge *domain.Edge) bool {
+			return edge.SuburbanArea == areaID
+		})
 	})
 }
 
 // FindShortestPathEigyoLocalSuburban は対象の近郊区間の地方交通線のみを通る最短営業キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathEigyoLocalSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
-	return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
-		return edge.SuburbanArea == areaID && edge.IsLocal && edge.Company != domain.Other
+	return g.cached(pathKey{startID, endID, areaID, 2}, func() (*PathResult, error) {
+		return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
+			return edge.SuburbanArea == areaID && edge.IsLocal && edge.Company != domain.Other
+		})
 	})
 }
 
 // FindShortestPathEigyoTrainSpecific は電車特定区間に限定した最短営業キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathEigyoTrainSpecific(startID, endID int) (*PathResult, error) {
-	return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
-		return edge.IsTrainSpecificSection
+	return g.cached(pathKey{startID, endID, 0, 3}, func() (*PathResult, error) {
+		return g.findShortestPathWithFilter(startID, endID, eigyoFirst, func(edge *domain.Edge) bool {
+			return edge.IsTrainSpecificSection
+		})
 	})
 }
 
@@ -366,9 +378,10 @@ func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc
 	path := make([]int, 0)
 	curr := endID
 	for curr != -1 {
-		path = append([]int{curr}, path...)
+		path = append(path, curr)
 		curr = prev[curr]
 	}
+	slices.Reverse(path)
 
 	// 実際の EigyoKilo と GiseiKilo は後続の運賃計算で算出するため、ここでは 0 を返す
 	return &PathResult{

@@ -107,6 +107,10 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	if res == nil || len(res.FinalPath) < 2 {
 		return fare, nil, fmt.Errorf("乗車券運賃計算結果の経路が不正です")
 	}
+	return c.present(path, steps, presentationMode, logKanaCodes, suburban, res, transformed)
+}
+
+func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
 	via := res.printedVia(presentationMode, steps, path, transformed, c.graph, c.zones)
 	if logKanaCodes {
 		logCalculatedFareViaKanas(presentationMode, steps, path, transformed, c.graph)
@@ -115,7 +119,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 		via = []string{}
 	}
 	departure, arrival := res.ticketEndpoints()
-	fare = RouteTicketFare{
+	fare := RouteTicketFare{
 		TotalEigyoKilo:   int(res.TotalPathEigyoKilo),
 		DepartureStation: c.graph.GetName(departure),
 		ArrivalStation:   c.graph.GetName(arrival),

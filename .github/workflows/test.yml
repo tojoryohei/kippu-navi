@@ -209,6 +209,10 @@ jobs:
       - name: Setup Takumi Guard for Go
         uses: flatt-security/setup-takumi-guard-golang@02545d3425218766aac4dca114dcc3f6eaa0df4a # v1
 
+      - name: Check ticket route registry
+        working-directory: calculation-engine
+        run: go run ./cmd/precompute-ticket-fares --check-registry
+
       - name: Run Go Test
         working-directory: calculation-engine
         run: go test -v -race ./...

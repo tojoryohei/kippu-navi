@@ -24,19 +24,28 @@ func main() {
 	if err := run(os.Args); err != nil {
 		log.Fatalf("エラーが発生しました: %v", err)
 	}
-	log.Println("事前計算が完了しました。")
+	log.Println("処理が完了しました。")
 }
 
 func run(args []string) (runErr error) {
-	if len(args) < 2 {
-		return fmt.Errorf("使用法: precompute-ticket-fares <出力SERVER_BIN>")
+	compare := len(args) > 1 && args[1] == "--compare-saved"
+	resume := len(args) > 1 && args[1] == "--resume-survey"
+	wantArgs := 2
+	if compare || resume {
+		wantArgs++
+	}
+	if len(args) != wantArgs {
+		return fmt.Errorf("使用法: precompute-ticket-fares <出力SERVER_BIN> | --survey | --resume-survey <調査ディレクトリ> | --compare-saved <調査ディレクトリ> | --check-registry")
 	}
 
 	outputServerBin := args[1]
 	if outputServerBin == "--help" || outputServerBin == "-h" {
-		return fmt.Errorf("使用法: precompute-ticket-fares <出力SERVER_BIN>")
+		return fmt.Errorf("使用法: precompute-ticket-fares <出力SERVER_BIN> | --survey | --resume-survey <調査ディレクトリ> | --compare-saved <調査ディレクトリ> | --check-registry")
 	}
 
+	if outputServerBin == "--check-registry" {
+		return checkRegistry()
+	}
 	log.Printf("乗車券グラフを読み込んでいます...")
 	ticketLoader := &ticketgraphio.JSONLoader{}
 	ticketSearchGraph, ticketFullGraph, err := ticketLoader.LoadSeparatedGraphs(
@@ -67,28 +76,6 @@ func run(args []string) (runErr error) {
 	log.Printf("駅数 = %d (ゾーン含む)", numStations)
 
 	ticketFareReg := ticketfare.NewRegistry()
-
-	// Create O(1) map for stationID -> centerStationID
-	stationToCenterID := make([]int, numStations)
-	for i := range stationToCenterID {
-		stationToCenterID[i] = -1 // -1 means no special zone / center station
-	}
-	for _, z := range ticketZoneReg.Zones {
-		centerName, ok := ticketgraphio.ZoneCenterStations[z.Name]
-		if !ok {
-			continue
-		}
-		centerID, ok := ticketFullGraph.GetID(centerName)
-		if !ok {
-			continue
-		}
-		for _, stationName := range z.Stations {
-			stationID, ok := ticketFullGraph.GetID(stationName)
-			if ok {
-				stationToCenterID[stationID] = centerID
-			}
-		}
-	}
 
 	ticketFareioReg, err := ticketfareio.NewRegistry()
 	if err != nil {
@@ -192,25 +179,26 @@ func run(args []string) (runErr error) {
 		ticketusecase.NewArticle70Corrector(article70Routes),
 	)
 
-	// 事前計算は最安運賃だけを保存し、補正後の経路も候補に含まれるため、
-	// 各候補の通常経路補正は省略する。近郊区間内完結の補正は従来どおり適用する。
-	evaluatePrecomputedFare := func(path []int) (*ticketusecase.CalculationResult, error) {
-		if ticketusecase.IsSuburbanAreaComplete(path, ticketFullGraph) {
-			var err error
-			path, err = ticketCorrector.Correct(path, ticketFullGraph)
-			if err != nil {
-				return nil, err
-			}
-		}
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
-		return res, err
+	extensions, err := ticketusecase.NewRouteExtensionMatcherIDs(ticketfareio.GetGeneratedRouteExtensions(), ticketFullGraph)
+	if err != nil {
+		return err
 	}
-
+	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, extensions)
+	ticketFullGraph.EnablePathCache()
+	batch := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg).NewFareBatch()
+	if compare {
+		return compareSaved(ticketSearchGraph, batch, args[2], os.Stdout)
+	}
+	if resume {
+		return resumeSurvey(ticketSearchGraph, batch, args[2])
+	}
+	if outputServerBin == "--survey" {
+		return survey(ticketSearchGraph, batch)
+	}
+	if !ticketusecase.RegistryReady() {
+		return fmt.Errorf("駅対が未登録です。先に go run ./cmd/precompute-ticket-fares --survey を実行してください")
+	}
 	log.Println("物理グラフの全点対最短経路を事前計算しています...")
-	basePrevGisei := make([][]int, numStations)
-	baseDistGisei := make([][]domain.DeciKilo, numStations)
-	basePrevEigyo := make([][]int, numStations)
-	baseDistEigyo := make([][]domain.DeciKilo, numStations)
 	physicalDistGisei := make([]uint16, numStations*numStations)
 	for i := range physicalDistGisei {
 		physicalDistGisei[i] = math.MaxUint16
@@ -241,14 +229,7 @@ func run(args []string) (runErr error) {
 
 			// 分割候補の経路探索には物理エッジだけを使う。
 			// 特例ゾーンなどの仮想エッジは、復元した経路を evaluator で運賃評価するときに適用される。
-			dG, pG := ticketSearchGraph.FindAllShortestPathsGisei(startID)
-			basePrevGisei[startID] = pG
-			baseDistGisei[startID] = dG
-
-			dE, pE := ticketSearchGraph.FindAllShortestPathsEigyo(startID)
-			basePrevEigyo[startID] = pE
-			baseDistEigyo[startID] = dE
-
+			dG, _ := ticketSearchGraph.FindAllShortestPathsGisei(startID)
 			rowOffset := startID * numStations
 			for endID, distance := range dG {
 				if distance >= 0 && distance < domain.DeciKilo(math.MaxUint16) {
@@ -289,54 +270,15 @@ func run(args []string) (runErr error) {
 				return
 			}
 
+			worker := batch.Worker()
 			for endID := 0; endID < numStations; endID++ {
 				if startID == endID {
 					continue
 				}
-				if basePrevGisei[startID] == nil || basePrevGisei[startID][endID] == -1 {
+				if physicalDistGisei[startID*numStations+endID] == math.MaxUint16 {
 					continue
 				}
-
-				// 1. 最短擬制キロ経路の復元と評価
-				pathGisei := []int{}
-				curr := endID
-				for curr != -1 && curr != startID {
-					pathGisei = append([]int{curr}, pathGisei...)
-					curr = basePrevGisei[startID][curr]
-				}
-				if curr == startID {
-					pathGisei = append([]int{startID}, pathGisei...)
-				}
-
-				minFare := math.MaxInt32
-				if len(pathGisei) > 0 {
-					res, err := evaluatePrecomputedFare(pathGisei)
-					if err == nil && res != nil {
-						minFare = res.TotalAmount()
-					}
-				}
-
-				// 2. 最短営業キロ経路の復元と評価
-				if basePrevEigyo[startID] != nil && basePrevEigyo[startID][endID] != -1 {
-					pathEigyo := []int{}
-					currE := endID
-					for currE != -1 && currE != startID {
-						pathEigyo = append([]int{currE}, pathEigyo...)
-						currE = basePrevEigyo[startID][currE]
-					}
-					if currE == startID {
-						pathEigyo = append([]int{startID}, pathEigyo...)
-					}
-					if len(pathEigyo) > 0 {
-						resE, err := evaluatePrecomputedFare(pathEigyo)
-						if err == nil && resE != nil {
-							if resE.TotalAmount() < minFare {
-								minFare = resE.TotalAmount()
-							}
-						}
-					}
-				}
-				if minFare != math.MaxInt32 {
+				if minFare, ok := worker.Fare(startID, endID); ok {
 					idx := int32(startID)*int32(numStations) + int32(endID)
 					baseFares[idx] = int32(minFare)
 				}
@@ -349,6 +291,9 @@ func run(args []string) (runErr error) {
 		}(i)
 	}
 	wgFares.Wait()
+	if err := verifyLocalSurvey(baseFares, numStations); err != nil {
+		return err
+	}
 
 	log.Printf("サーバー用バイナリファイルを書き出しています: %s", outputServerBin)
 	outServerFile, err := os.Create(outputServerBin)

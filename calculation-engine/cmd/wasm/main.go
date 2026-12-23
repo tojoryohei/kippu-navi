@@ -861,18 +861,8 @@ func ticketSplitPresentation(seg ticketusecase.TicketSplitSegment) ([]int, *tick
 	if ticketusecase.IsSuburbanAreaComplete(seg.SourcePath, ticketFullGraph) {
 		return seg.Path, seg.Result, ticketusecase.GetAutomaticFareViaForResult(ticketFullGraph, seg.Path, seg.Result.FinalPath)
 	}
-	// 近郊区間外は従来の表示用補正を維持する。
-	path, _ := ticketCorrector.Correct(seg.Path, ticketFullGraph)
-	if len(path) == 0 {
-		path = seg.Path
-	}
-	result, transformed, _ := ticketSegmentEvaluator.Execute(path, 0)
-	if result != nil {
-		path = transformed
-	} else {
-		result = seg.Result
-	}
-	return path, result, ticketusecase.GetSplitViaForResult(ticketFullGraph, seg.Path, path)
+	// 評価済みの券面に再度補正をかけると事前計算と異なる運賃になり得る。
+	return seg.Path, seg.Result, ticketusecase.GetSplitViaForResult(ticketFullGraph, seg.SourcePath, seg.Path)
 }
 
 type ticketSplitSegmentResponse struct {
@@ -1116,6 +1106,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	if err := (&ticketgraphio.JSONLoader{}).AddVirtualEdges(ticketFullGraph, ticketgraphdata.GetFareGraphEdgeReaders()...); err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 乗車券用の仮想辺の追加に失敗しました: %v", err))
 	}
+	ticketFullGraph.EnablePathCache()
 	ticketSearchGraph = ticketgraph.NewPhysicalGraphView(ticketFullGraph)
 
 	// 乗車券コンポーネント初期化
@@ -1251,7 +1242,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		ticketusecase.NewArticle70Corrector(ticketArticle70Routes),
 	)
 
-	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector)
+	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, ticketRouteExtensions)
 
 	ticketGraphInitialized = true
 

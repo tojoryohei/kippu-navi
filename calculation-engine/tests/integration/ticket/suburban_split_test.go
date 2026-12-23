@@ -1,6 +1,7 @@
 package ticket_test
 
 import (
+	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"calculation-engine/internal/ticket/usecase"
 	"slices"
@@ -22,7 +23,7 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 		return r.TotalAmount(), nil
 	}
 	corrector := usecase.NewSuburbanAreaCorrector(fareEval)
-	evaluator.SetSplitCorrector(corrector)
+	evaluator.SetSplitCorrector(corrector, nil)
 	var path []int
 	for _, name := range []string{"東京", "神田", "秋葉原", "御徒町", "上野", "鶯谷", "日暮里", "西日暮里", "田端", "駒込", "巣鴨", "大塚", "池袋", "目白", "高田馬場", "新大久保", "新宿"} {
 		id, ok := g.GetID(name)
@@ -102,7 +103,7 @@ func TestSplitSegmentOutsideSuburbanUsesNormalCorrection(t *testing.T) {
 		usecase.NewShinkansenOverlapCorrector(), usecase.NewRule43_2Corrector(),
 		usecase.NewRule69Corrector(), usecase.NewRule157Corrector(),
 	)
-	evaluator.SetSplitCorrector(corrector)
+	evaluator.SetSplitCorrector(corrector, nil)
 	var path []int
 	// 分割後の1枚が近郊区間外まで延び、赤羽〜大宮を埼京線で通る候補。
 	for _, pair := range [][2]string{{"浜松", "東京"}, {"東京", "赤羽"}} {
@@ -145,5 +146,39 @@ func TestSplitSegmentOutsideSuburbanUsesNormalCorrection(t *testing.T) {
 	}
 	if !slices.Equal(path, original) {
 		t.Fatal("候補経路が書き換えられました")
+	}
+}
+
+func TestRule69PairFareAndLazySplit(t *testing.T) {
+	calc, g := setupTicketAmount(t)
+	zones, err := graphio.LoadSpecialZones()
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
+	evaluator.SetSplitCorrector(usecase.NewRule69Corrector(), nil)
+	physical := graph.NewPhysicalGraphView(g.(*graph.RailwayGraph))
+	hakodate, _ := g.GetID("函館")
+	higashimori, _ := g.GetID("東森")
+	mori, _ := g.GetID("森")
+	for _, pair := range [][2]int{{hakodate, higashimori}, {higashimori, hakodate}} {
+		start, end := pair[0], pair[1]
+		// 最短の森経由だけを評価すると1,380円になる。事前計算でも鹿部経由を含める。
+		search := usecase.NewSearchOptimalSplit(physical, evaluator, zones)
+		if fare, ok := search.NewFareBatch().Worker().Fare(start, end); !ok || fare != 1210 {
+			t.Fatalf("事前計算 %v = %d, ok=%v", pair, fare, ok)
+		}
+		plans, err := search.Execute(start, end, 0)
+		if err != nil || len(plans) != 1 || !slices.Equal(plans[0], pair[:]) {
+			t.Fatalf("遅延評価 %v = %v, err=%v", pair, plans, err)
+		}
+		segments, err := search.GetCheapestTicketSegments(start, end)
+		if err != nil || len(segments) != 1 {
+			t.Fatalf("復元 %v = %v, err=%v", pair, segments, err)
+		}
+		seg := segments[0]
+		if seg.Result.TotalAmount() != 1210 || !slices.Contains(seg.Path, mori) || slices.Contains(seg.SourcePath, mori) {
+			t.Fatalf("利用区間と券面が不一致: %+v", seg)
+		}
 	}
 }

@@ -48,6 +48,7 @@ type Graph interface {
 type RailwayGraph struct {
 	*FastGraph
 	*StationNameIDMapper
+	cache             *pathCache
 	physicalEdgesOnly bool
 	GroupIDs          []int // 連結成分ごとのグループID
 	DistGisei         []uint16
@@ -59,6 +60,7 @@ func NewPhysicalGraphView(fullGraph *RailwayGraph) *RailwayGraph {
 		FastGraph:           fullGraph.FastGraph,
 		StationNameIDMapper: fullGraph.StationNameIDMapper,
 		physicalEdgesOnly:   true,
+		cache:               fullGraph.cache,
 	}
 }
 

@@ -353,7 +353,11 @@ func run() error {
 		ticketusecase.NewArticle70Corrector(ticketArticle70Routes),
 	)
 
-	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector)
+	ticketExtensions, err := ticketusecase.NewRouteExtensionMatcherIDs(ticketfareio.GetGeneratedRouteExtensions(), ticketFullGraph)
+	if err != nil {
+		return err
+	}
+	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, ticketExtensions)
 
 	ticketSearchUseCase := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
 
