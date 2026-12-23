@@ -7,6 +7,12 @@ import {
   type PassengerType,
   type DiscountId,
 } from "@/app/fare/lib/ticket-pricing";
+import {
+  CURRENT_FARE_EDITION,
+  FARE_EDITIONS,
+  fareEditionSupportsPass,
+  type FareEdition,
+} from "@/app/fare/lib/fare-edition";
 import CalculationProgress, {
   type RouteCalculationProgress,
 } from "@/app/split/components/calculation-progress";
@@ -103,6 +109,7 @@ interface FormProps {
   initialTo?: string;
   initialSearchType?: SearchType;
   initialCalculationMode?: CalculationMode;
+  initialFareEdition?: FareEdition;
 }
 
 function previousStation(data: FormValues, index: number) {
@@ -210,9 +217,11 @@ export default function Form({
   initialTo,
   initialSearchType,
   initialCalculationMode = "normal",
+  initialFareEdition = CURRENT_FARE_EDITION,
 }: FormProps) {
   const isRouteSplit =
     pathname === "/split/route/ticket" || pathname === "/split/route/pass";
+  const isFarePage = pathname === "/fare/ticket" || pathname === "/fare/pass";
   const parsedRoute = useMemo(
     () =>
       initialRoute ? parseRoute(initialRoute, stationData, lineData) : null,
@@ -279,9 +288,15 @@ export default function Form({
   const isPassPage =
     pathname === "/fare/pass" || pathname === "/split/route/pass";
   const defaultSearchType =
-    initialSearchType || (isPassPage ? "pass6" : "ticket");
+    isFarePage && !fareEditionSupportsPass(initialFareEdition)
+      ? "ticket"
+      : initialSearchType || (isPassPage ? "pass6" : "ticket");
   const [selectedPeriod, setSelectedPeriod] =
     useState<SearchType>(defaultSearchType);
+  const [fareEdition, setFareEdition] = useState<FareEdition>(
+    isFarePage ? initialFareEdition : CURRENT_FARE_EDITION,
+  );
+  const passTabDisabled = isFarePage && !fareEditionSupportsPass(fareEdition);
 
   const [resultPass, setResultPass] = useState<PassFareResult | null>(null);
   const [correctedStartPass, setCorrectedStartPass] = useState<string>("");
@@ -310,6 +325,7 @@ export default function Form({
       nextPath: string,
       nextSearchType: SearchType,
       overrideNoSplitStations?: string[],
+      edition: FareEdition = fareEdition,
     ) => {
       setValue("searchType", nextSearchType);
       refreshValidationForTypeChange();
@@ -346,6 +362,12 @@ export default function Form({
         if (getValues("arrivalSingleStation"))
           newParams.set("arrivalSingleStation", "true");
       }
+      if (
+        (nextPath === "/fare/ticket" || nextPath === "/fare/pass") &&
+        edition !== CURRENT_FARE_EDITION
+      ) {
+        newParams.set("fareEdition", edition);
+      }
 
       if (nextSearchType !== "ticket") {
         const monthsMap: Record<string, string> = {
@@ -381,6 +403,7 @@ export default function Form({
       pathname,
       refreshValidationForTypeChange,
       isRouteSplit,
+      fareEdition,
     ],
   );
 
@@ -395,6 +418,12 @@ export default function Form({
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (pathname === "/fare/pass" && !fareEditionSupportsPass(fareEdition)) {
+      updateUrlAndState("/fare/ticket", "ticket", undefined, fareEdition);
+    }
+  }, [pathname, fareEdition, updateUrlAndState]);
 
   const clearTicketResult = () => {
     ++latestCalcIdRef.current;
@@ -427,6 +456,8 @@ export default function Form({
   const onSubmit: SubmitHandler<FormValues> = useCallback(
     async (data) => {
       if (!mountedRef.current) return;
+      if (!fareEditionSupportsPass(fareEdition) && data.searchType !== "ticket")
+        return;
       if (isRouteSplit && data.noSplitStations.length && !routeBody?.error) {
         const allowed = candidates.names;
         if (!allowed) return;
@@ -588,6 +619,7 @@ export default function Form({
             noSplitStations: data.noSplitStations || [],
             months,
             isIc: false,
+            fareEdition,
             requestId: calcId,
           },
         });
@@ -607,6 +639,7 @@ export default function Form({
               ? {
                   departureSingleStation: data.departureSingleStation,
                   arrivalSingleStation: data.arrivalSingleStation,
+                  fareEdition,
                 }
               : {}),
             calculationMode: data.calculationMode,
@@ -624,6 +657,7 @@ export default function Form({
       isRouteSplit,
       candidates.names,
       routeBody?.error,
+      fareEdition,
     ],
   );
 
@@ -975,7 +1009,25 @@ export default function Form({
     : "運賃計算をする";
   const isPeriodDisabled = currentType === "ticket";
 
+  const handleEditionChange = (edition: FareEdition) => {
+    setFareEdition(edition);
+    setResult(null);
+    setSplitResult(null);
+    setResultPass(null);
+    setCorrectedStartPass("");
+    setCorrectedEndPass("");
+    setError(null);
+    setServerTime(null);
+    if (!fareEditionSupportsPass(edition) && pathname === "/fare/pass") {
+      setSelectedPeriod("ticket");
+      updateUrlAndState("/fare/ticket", "ticket", undefined, edition);
+      return;
+    }
+    updateUrlAndState(pathname, currentType, undefined, edition);
+  };
+
   const handleTabChange = (tab: "ticket" | "pass") => {
+    if (tab === "pass" && passTabDisabled) return;
     setResult(null);
     setSplitResult(null);
     setResultPass(null);
@@ -1149,6 +1201,25 @@ export default function Form({
 
   return (
     <>
+      {isFarePage && (
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-3">
+          {FARE_EDITIONS.map((edition) => (
+            <button
+              key={edition.id}
+              type="button"
+              onClick={() => handleEditionChange(edition.id)}
+              className={`py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all cursor-pointer text-center ${
+                fareEdition === edition.id
+                  ? "bg-white text-blue-600 shadow-sm font-bold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+              }`}
+            >
+              {edition.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* 第1階層: 乗車券・定期券切り替えタブ */}
       <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-4">
         <button
@@ -1160,18 +1231,21 @@ export default function Form({
               : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
           }`}
         >
-          {"乗車券"}
+          乗車券
         </button>
         <button
           type="button"
           onClick={() => handleTabChange("pass")}
-          className={`py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all cursor-pointer text-center ${
-            currentType !== "ticket"
-              ? "bg-white text-blue-600 shadow-sm font-bold"
-              : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+          disabled={passTabDisabled}
+          className={`py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all text-center ${
+            passTabDisabled
+              ? "text-slate-400 cursor-not-allowed opacity-50"
+              : currentType !== "ticket"
+                ? "bg-white text-blue-600 shadow-sm font-bold cursor-pointer"
+                : "text-slate-600 hover:text-slate-900 hover:bg-white/50 cursor-pointer"
           }`}
         >
-          {"定期券"}
+          定期券
         </button>
       </div>
 
@@ -1190,7 +1264,7 @@ export default function Form({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"1箇月"}
+            1箇月
           </button>
           <button
             type="button"
@@ -1204,7 +1278,7 @@ export default function Form({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"3箇月"}
+            3箇月
           </button>
           <button
             type="button"
@@ -1218,7 +1292,7 @@ export default function Form({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"6箇月"}
+            6箇月
           </button>
         </div>
       </div>
@@ -1414,7 +1488,7 @@ export default function Form({
                   : "前の駅で乗り換え可能な路線がある場合に追加できます"
               }
             >
-              {"経由路線を追加"}
+              経由路線を追加
             </button>
             <button
               type="button"
@@ -1424,14 +1498,14 @@ export default function Form({
               title="入力フォームの乗車駅・降車駅と経路を逆転させます"
             >
               <RiArrowUpDownLine className="w-5 h-5" />
-              {"経路を逆転"}
+              経路を逆転
             </button>
           </div>
 
           {/* 計算モード選択（ラジオボタン） */}
           <div className="my-4 flex flex-col items-start bg-slate-50 p-4 rounded-md border border-slate-200 w-full">
             <p className="block text-base font-bold text-slate-700 mb-3">
-              {"計算モード"}
+              計算モード
             </p>
             <div className="flex flex-col gap-3 w-full px-2">
               <label className="inline-flex items-center cursor-pointer w-fit">
@@ -1444,8 +1518,8 @@ export default function Form({
                   })}
                 />
                 <span className="ms-3 text-base font-medium text-slate-700">
-                  通常{" "}
-                  <span className="text-sm text-slate-500 font-normal">
+                  <span className="inline-block">通常</span>
+                  <span className="ms-1 text-sm text-slate-500 font-normal">
                     （発売可能なルートに自動補正）
                   </span>
                 </span>
@@ -1461,9 +1535,11 @@ export default function Form({
                   })}
                 />
                 <span className="ms-3 text-base font-medium text-slate-700">
-                  最安{" "}
-                  <span className="text-sm text-slate-500 font-normal">
-                    （経路を延長して安くなる場合は適用）
+                  <span className="inline-block">最安</span>
+                  <span className="ms-1 text-sm text-slate-500 font-normal">
+                    {isRouteSplit
+                      ? "（補正後の経路で探索して延長も比較）"
+                      : "（経路を延長して安くなる場合は適用）"}
                   </span>
                 </span>
               </label>
@@ -1478,8 +1554,8 @@ export default function Form({
                   })}
                 />
                 <span className="ms-3 text-base font-medium text-slate-700">
-                  補正禁止{" "}
-                  <span className="text-sm text-red-700 font-normal">
+                  <span className="inline-block">補正禁止</span>
+                  <span className="ms-1 text-sm text-red-700 font-normal">
                     ※上級者向け
                   </span>
                   <span className="text-sm text-slate-500 font-normal">
@@ -1753,33 +1829,23 @@ export default function Form({
         )}
       </div>
       <div className="mt-8 pt-6 border-t border-gray-200 text-sm text-gray-500">
-        <h2 className="font-bold text-gray-600 mb-2">💡 当システムについて</h2>
+        <h2 className="font-bold text-gray-600 mb-2">
+          経路を指定して計算するには
+        </h2>
         <p className="mb-4 leading-relaxed">
-          {
-            "乗車駅、降車駅、途中で乗る路線を指定すると、JRの運賃が分かります。一筆書ききっぷの運賃も計算できます。"
-          }
+          {isRouteSplit
+            ? "乗る経路を指定すると、どの駅できっぷを分ければ合計額が最も安くなるかが分かります。"
+            : "乗車駅と降車駅、途中で乗る路線を指定すると、JRの運賃が分かります。一筆書ききっぷの運賃も計算できます。"}
         </p>
-
-        <h2 className="font-bold text-gray-600 mb-2">ご利用手順</h2>
         <ol className="list-decimal list-inside space-y-1 ml-1">
+          <li>乗車駅から降車駅までの経路を入力します。</li>
+          <li>複数の路線を乗り継ぐときは「経由路線を追加」を押します。</li>
+          <li>逆方向の運賃を調べるときは「⇅ 経路を逆転」を押します。</li>
           <li>
-            <strong>駅・路線の入力:</strong>{" "}
-            乗車駅から降車駅までの経路を入力してください。
-          </li>
-          <li>
-            <strong>経路の追加:</strong>{" "}
-            「経由路線を追加」ボタンで複数の路線を乗り継ぐことができます。
-          </li>
-          <li>
-            <strong>経路の逆転:</strong> 経路を逆にしたい場合は「⇅
-            経路を逆転」ボタンを押してください。
-          </li>
-          <li>
-            <strong>{isRouteSplit ? "分割の計算:" : "運賃の計算:"}</strong> 「
-            {calculateButtonLabel}」ボタンを押すと、
+            「{calculateButtonLabel}」を押すと、
             {isRouteSplit
-              ? "最安の分割パターンと運賃が算出されます。"
-              : "営業キロと運賃が算出されます。"}
+              ? "最も安い分け方と運賃が表示されます。"
+              : "営業キロと運賃が表示されます。"}
           </li>
         </ol>
       </div>

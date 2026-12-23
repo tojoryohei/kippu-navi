@@ -1,3 +1,4 @@
+import { parseFareEdition } from "@/app/fare/lib/fare-edition";
 import { normalizeTicketPricing } from "@/app/fare/lib/ticket-pricing";
 import type { SearchType, CalculationMode } from "@/app/types";
 
@@ -35,6 +36,10 @@ export function readCalculatorQuery(url: URL) {
       page === "/fare/ticket" && p.get("departureSingleStation") === "true",
     initialArrivalSingleStation:
       page === "/fare/ticket" && p.get("arrivalSingleStation") === "true",
+    initialFareEdition:
+      page === "/fare/ticket" || page === "/fare/pass"
+        ? parseFareEdition(p.get("fareEdition"))
+        : parseFareEdition(null),
     initialMaxSplits: page.endsWith("/ic-pass")
       ? 1
       : split && /^(?:[0-9]|10)$/.test(limit)

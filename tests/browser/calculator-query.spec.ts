@@ -32,6 +32,7 @@ test("7画面で対象のURLオプションだけを復元する", () => {
       initialDiscountId: pricing ? "disability" : "none",
       initialDepartureSingleStation: single,
       initialArrivalSingleStation: single,
+      initialFareEdition: "2026",
       initialMaxSplits: limit,
       initialNoSplitStations: limit ? ["X"] : [],
     });
@@ -56,6 +57,11 @@ test("単一値は先頭を採用し、不明な任意設定は既定値を使�
     initialDepartureSingleStation: false,
     initialArrivalSingleStation: true,
   });
+  expect(read("fareEdition=2028", "fare/ticket").initialFareEdition).toBe(
+    "2028",
+  );
+  expect(read("fareEdition=2028", "fare/pass").initialFareEdition).toBe("2028");
+  expect(read("fareEdition=2028").initialFareEdition).toBe("2026");
 });
 
 test("経路の括弧と区間数を検証し、未選択・未知の路線を復元する", () => {
