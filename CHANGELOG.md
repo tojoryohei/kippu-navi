@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.0...kippu-navi-v6.6.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* 2028年版の大阪市内で大阪〜新大阪の往復控除を止める ([#1466](https://github.com/tojoryohei/kippu-navi/issues/1466)) ([486257b](https://github.com/tojoryohei/kippu-navi/commit/486257bf6889fb943b74257a56fe89c59cd8f424))
+
 ## [6.6.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.5.7...kippu-navi-v6.6.0) (2026-12-23)
 
 
