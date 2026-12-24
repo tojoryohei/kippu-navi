@@ -12,6 +12,19 @@ import (
 	"testing"
 )
 
+func TestOsakaZoneDistanceDeductionSkippedIn2028(t *testing.T) {
+	g := graph.NewGraph(8)
+	id := g.GetOrAddID
+	g.AddEdge(ticketdomain.TicketEdge{Edge: domain.Edge{FromID: id("大阪"), ToID: id("新大阪"), Company: domain.JRWest, EigyoKilo: 38, GiseiKilo: 42}})
+	calc := &CalculateAmount{graph: g}
+	calc.Enable2028()
+	path := []int{id("大阪市内"), id("新大阪"), id("新神戸")}
+	e, gs, err := calc.osakaZoneDistanceDeduction(path)
+	if err != nil || e != 0 || gs != 0 {
+		t.Fatalf("2028年版の控除: 実際 %d/%d %v", e, gs, err)
+	}
+}
+
 func TestOsakaZoneDistanceDeductionDirection(t *testing.T) {
 	g := graph.NewGraph(8)
 	id := g.GetOrAddID
