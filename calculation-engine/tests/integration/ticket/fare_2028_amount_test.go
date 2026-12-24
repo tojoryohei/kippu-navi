@@ -147,6 +147,41 @@ func Test2028TicketAmount(t *testing.T) {
 	}
 }
 
+func Test2028OsakaCityHiroshimaUsesShinOsakaDistance(t *testing.T) {
+	calc, g := setup2028Amount(t)
+	zones, err := graphio.LoadSpecialZones()
+	if err != nil {
+		t.Fatal(err)
+	}
+	applier := usecase.NewSpecialZoneApplier(g, zones)
+	applier.UnifyOsakaCityRules()
+	evaluator := usecase.New2028TicketSegmentEvaluator(calc, applier, usecase.NewPostZoneCleanupCorrector(), zones, g)
+
+	pathNames := []string{"新大阪", "新神戸", "西明石", "姫路", "相生", "岡山", "新倉敷", "福山", "新尾道", "三原", "東広島", "広島"}
+	path := make([]int, len(pathNames))
+	for i, name := range pathNames {
+		id, ok := g.GetID(name)
+		if !ok {
+			t.Fatalf("駅がありません: %s", name)
+		}
+		path[i] = id
+	}
+
+	result, final, err := evaluator.ExecuteWithMode(path, 0, "normal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.GetName(final[0]) != "大阪市内" || g.GetName(final[len(final)-1]) != "広島市内" {
+		t.Fatalf("市内適用後の経路が不正です: %v", final)
+	}
+	if result.TotalEigyoKilo != 3416 {
+		t.Fatalf("営業キロ %d, 期待値 3416", result.TotalEigyoKilo)
+	}
+	if result.TotalAmount() != 6710 {
+		t.Fatalf("運賃 %d, 期待値 6710", result.TotalAmount())
+	}
+}
+
 func Test2028ShinkansenLeavesOsakaSuburbanArea(t *testing.T) {
 	loader := &graphio.JSONLoader{}
 	_, current, err := loader.LoadSeparatedGraphs(

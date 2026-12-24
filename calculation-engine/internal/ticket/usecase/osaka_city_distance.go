@@ -7,7 +7,11 @@ import (
 
 // osakaZoneDistanceDeduction は大阪市内・大阪・新大阪の境界から山陽新幹線へ進む場合だけ、
 // 中心駅から新大阪までの折り返し距離を控除する。京都方面には適用しない。
+// 2028年版は中心駅が新大阪のため、大阪〜新大阪間の控除は行わない。
 func (u *CalculateAmount) osakaZoneDistanceDeduction(path []int) (domain.DeciKilo, domain.DeciKilo, error) {
+	if u.edition2028 {
+		return 0, 0, nil
+	}
 	if len(path) < 3 {
 		return 0, 0, nil
 	}
