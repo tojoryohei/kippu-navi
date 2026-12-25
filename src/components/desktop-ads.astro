@@ -74,5 +74,7 @@
     }
   }
 
-  customElements.define("desktop-ads", DesktopAds);
+  if (!customElements.get("desktop-ads")) {
+    customElements.define("desktop-ads", DesktopAds);
+  }
 </script>
