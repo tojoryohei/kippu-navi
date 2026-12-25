@@ -220,13 +220,16 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 		if err != nil {
 			return nil, fmt.Errorf("特例運賃の取得に失敗しました: %w", err)
 		}
-		// ドメインルール: 特例運賃適用時は、特急料金は発生しない
-		return &CalculationResult{
-			Fare:           val + addon2028,
-			BarrierFreeFee: barrierFreeFee,
-			Charge:         0,
-			TotalEigyoKilo: summary.totalEigyo,
-		}, nil
+		// 特定運賃が設定されていない月は、0が返る。
+		if val > 0 {
+			// ドメインルール: 特例運賃適用時は、特急料金は発生しない
+			return &CalculationResult{
+				Fare:           val + addon2028,
+				BarrierFreeFee: barrierFreeFee,
+				Charge:         0,
+				TotalEigyoKilo: summary.totalEigyo,
+			}, nil
+		}
 	}
 
 	// 加算運賃の集計 (重複排除ロジックを使用)

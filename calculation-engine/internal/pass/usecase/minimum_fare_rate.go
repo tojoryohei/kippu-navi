@@ -73,15 +73,13 @@ func (u *CalculateAmount) computeMinimumRates() ([3]FareRate, error) {
 				return rates, err
 			}
 			for i, months := range periods {
-				// 調整運賃は期間によって設定がない場合がある。
-				if matcher == u.adjustedFarePathMatcher {
-					value, err := price.GetByMonths(months)
-					if err != nil {
-						return rates, err
-					}
-					if value == 0 {
-						continue
-					}
+				// 特定運賃・調整運賃は期間によって設定がない場合がある。
+				value, err := price.GetByMonths(months)
+				if err != nil {
+					return rates, err
+				}
+				if value == 0 {
+					continue
 				}
 				result, err := u.calculateFare(path, summary, months)
 				if err != nil {
