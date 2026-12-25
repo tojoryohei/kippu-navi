@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.1...kippu-navi-v6.6.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* 2028年版定期の特定運賃0を未設定として扱う ([#1472](https://github.com/tojoryohei/kippu-navi/issues/1472)) ([c645093](https://github.com/tojoryohei/kippu-navi/commit/c645093b7c5b98ee03f0a325c78d12b9ee3dd937))
+
 ## [6.6.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.0...kippu-navi-v6.6.1) (2026-12-24)
 
 
