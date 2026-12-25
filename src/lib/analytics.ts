@@ -101,13 +101,14 @@ function initialize() {
       tracesSampleRate: 0,
       // 試行履歴内の元例外まで構造化contextを保持する。
       normalizeDepth: 10,
-      // Astro can reject an older native View Transition when a newer
-      // navigation starts. This is an expected navigation race, not an app
-      // failure.
+      // 新しい遷移が始まると、古いView TransitionのreadyがAbortErrorで拒否される。
+      // アニメーションのスキップであり、アプリ障害ではない。
       ignoreErrors: [
         /Old view transition aborted by new view transition/,
         /View transition was skipped because document visibility state is hidden\.?/,
         /Transition was aborted because of invalid state\. Viewport size changed/,
+        /Transition was skipped\. New ViewTransition started/,
+        /Transition was skipped\. skipTransition\(\) called/,
         /Non-Error promise rejection captured with value: undefined/,
       ],
       integrations(defaultIntegrations) {
