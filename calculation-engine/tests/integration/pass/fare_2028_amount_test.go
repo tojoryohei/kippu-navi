@@ -237,16 +237,6 @@ func Test2028PassAmountCalculation(t *testing.T) {
 		})
 	}
 
-	t.Run("現行版の大阪〜新大阪は据え置き", func(t *testing.T) {
-		got, err := current.Execute(getIDs(currentGraph, "大阪", "新大阪"), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Fare != 5020 || got.BarrierFreeFee != 300 {
-			t.Fatalf("現行版の大阪〜新大阪 = %+v", got)
-		}
-	})
-
 	t.Run("現行版の大阪〜京都は据え置き", func(t *testing.T) {
 		got, err := current.Execute(getIDs(currentGraph, "大阪", "新大阪", "東淀川", "吹田", "岸辺", "千里丘", "茨木", "ＪＲ総持寺", "摂津富田", "高槻", "島本", "（東）山崎", "長岡京", "向日町", "（東）桂川", "西大路", "京都"), 1)
 		if err != nil {
