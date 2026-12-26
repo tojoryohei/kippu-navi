@@ -312,3 +312,24 @@ func TestSpecialZoneApplierModeBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestZoneBoundaryWithAlternativeStationList(t *testing.T) {
+	g := graph.NewGraph(4)
+	for _, name := range []string{"A", "B", "C", "市内"} {
+		g.GetOrAddID(name)
+	}
+	zone := ticketdomain.SpecialZone{Name: "市内", Stations: []string{"A", "B"}}
+	reg := &graphio.SpecialZoneRegistry{Zones: []ticketdomain.SpecialZone{zone}}
+	applier := usecase.NewSpecialZoneApplier(g, reg)
+	for _, stations := range [][]string{{"A", "B"}, {"A", "C"}} {
+		selected := zone
+		selected.Stations = stations
+		for _, path := range [][]int{{0, 1, 2}, {0, 2, 1}} {
+			got, ok := applier.Apply(path, &selected, nil)
+			want, expected := usecase.NewSpecialZoneApplier(g, nil).Apply(path, &selected, nil)
+			if ok != expected || !reflect.DeepEqual(got, want) {
+				t.Fatalf("駅=%v 経路=%v got=%v want=%v", stations, path, got, want)
+			}
+		}
+	}
+}

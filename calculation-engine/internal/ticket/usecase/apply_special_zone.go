@@ -5,6 +5,7 @@ import (
 	ticketdomain "calculation-engine/internal/ticket/domain"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
+	"slices"
 )
 
 // AppliedZoneInfo は特例ゾーンが適用された仮想経路とその閾値を保持します。
@@ -18,14 +19,34 @@ type SpecialZoneApplier struct {
 	graph               graph.Graph
 	zoneRegistry        *graphio.SpecialZoneRegistry
 	unifyOsakaCityRules bool
+	boundaries          map[string]zoneBoundary
+}
+
+type zoneBoundary struct {
+	stations []string
+	inside   []bool
 }
 
 // NewSpecialZoneApplier は新しい SpecialZoneApplier を作成します。
 func NewSpecialZoneApplier(g graph.Graph, reg *graphio.SpecialZoneRegistry) *SpecialZoneApplier {
-	return &SpecialZoneApplier{
-		graph:        g,
-		zoneRegistry: reg,
+	a := &SpecialZoneApplier{graph: g, zoneRegistry: reg}
+	if _, ok := g.(*graph.RailwayGraph); ok && reg != nil {
+		a.boundaries = make(map[string]zoneBoundary)
+		for i := range reg.Zones {
+			z := &reg.Zones[i]
+			if len(z.Stations) == 0 || z.Name == "東京山手線内" {
+				continue
+			}
+			inside := make([]bool, g.NumStations())
+			for _, name := range z.Stations {
+				if id, ok := g.GetID(name); ok && id >= 0 && id < len(inside) {
+					inside[id] = true
+				}
+			}
+			a.boundaries[z.Name] = zoneBoundary{slices.Clone(z.Stations), inside}
+		}
 	}
+	return a
 }
 
 func isStationInSet(stationName string, stations []string) bool {
@@ -188,18 +209,31 @@ func (s *SpecialZoneApplier) zoneChangesWithoutOsakaPassage(path []int, zone *ti
 }
 
 func (s *SpecialZoneApplier) zoneChanges(path []int, zone *ticketdomain.SpecialZone, allowOsakaPassage bool) []int {
+	if len(path) < 2 {
+		return nil
+	}
+	// 登録された駅列と同一の場合に限り、駅IDで境界を判定する。
+	boundary := s.boundaries[zone.Name]
+	indexed := boundary.inside != nil && slices.Equal(zone.Stations, boundary.stations)
+	contains := func(id int) bool {
+		if indexed && id >= 0 && id < len(boundary.inside) {
+			return boundary.inside[id]
+		}
+		return zoneBoundaryContains(zone, s.graph.GetName(id))
+	}
 	var changes []int
-	for i := 0; i < len(path)-1; i++ {
-		curr, next := s.graph.GetName(path[i]), s.graph.GetName(path[i+1])
-		if allowOsakaPassage && i > 0 && zone.Name == "大阪市内" && isOsakaCityPassage(s.graph.GetName(path[i-1]), curr, next) {
+	osaka := allowOsakaPassage && zone.Name == "大阪市内"
+	current := contains(path[0])
+	for i := 0; i+1 < len(path); i++ {
+		next := contains(path[i+1])
+		if osaka && i > 0 && isOsakaCityPassage(s.graph.GetName(path[i-1]), s.graph.GetName(path[i]), s.graph.GetName(path[i+1])) {
 			if len(changes) > 0 {
 				changes = changes[:len(changes)-1]
 			}
-			continue
-		}
-		if zoneBoundaryContains(zone, curr) != zoneBoundaryContains(zone, next) {
+		} else if current != next {
 			changes = append(changes, i)
 		}
+		current = next
 	}
 	return changes
 }

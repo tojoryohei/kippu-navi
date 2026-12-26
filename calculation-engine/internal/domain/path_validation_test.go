@@ -25,3 +25,15 @@ func TestHasDuplicateStation(t *testing.T) {
 		})
 	}
 }
+
+func TestDuplicateStationIDBoundaries(t *testing.T) {
+	for _, id := range []int{-1, 0, 63, 64, 8191, 8192, 100000} {
+		path := []int{id, 1, id, 2, 3}
+		if !HasDuplicateStation(path) || HasDuplicateStationExcept(path, func(i int) bool { return i == 2 }) {
+			t.Fatalf("駅ID %d の重複または除外の判定が不正です", id)
+		}
+	}
+	if HasDuplicateStation([]int{0, 64, 8192, 63, 8191, -1, 1}) {
+		t.Fatal("異なる駅を重複と判定しました")
+	}
+}

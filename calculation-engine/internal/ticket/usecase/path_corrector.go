@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"calculation-engine/internal/ticket/graph"
+	"sync"
 )
 
 // PathCorrector は経路（駅IDの配列）を受け取り、ルールに従って補正した新しい経路を返します。
@@ -106,7 +107,9 @@ type SpecificSectionCorrector struct {
 	projectShinkansen bool
 	overlap           *ShinkansenOverlapCorrector
 	// From -> To の置換ルール (駅名の配列)
-	rules []specificSectionRule
+	rules     []specificSectionRule
+	indexOnce sync.Once
+	byStart   map[string][]int
 }
 
 func NewRule69Corrector() *SpecificSectionCorrector {
@@ -360,24 +363,42 @@ func (c *SpecificSectionCorrector) matchingPath(path []int, g graph.Graph) ([]in
 		}
 		return overlap.expand(path, g)
 	}
-	origins := make([]int, len(path))
-	for i := range origins {
-		origins[i] = i - 1
-	}
-	return path, origins
+	return path, nil
 }
 
 func (c *SpecificSectionCorrector) matches(names []string) []sectionMatch {
+	return c.matchStations(len(names), func(i int) string { return names[i] })
+}
+
+func (c *SpecificSectionCorrector) matchStations(n int, nameAt func(int) string) []sectionMatch {
+	// 両方向の先頭駅を登録し、同じ駅から始まる規則は定義順に試す。
+	c.indexOnce.Do(func() {
+		c.byStart = make(map[string][]int)
+		for i, rule := range c.rules {
+			if len(rule.from) == 0 {
+				continue
+			}
+			first, last := rule.from[0], rule.from[len(rule.from)-1]
+			c.byStart[first] = append(c.byStart[first], i)
+			if last != first {
+				c.byStart[last] = append(c.byStart[last], i)
+			}
+		}
+	})
 	var matches []sectionMatch
-	for i := 0; i < len(names); i++ {
-		for index, rule := range c.rules {
-			if i+len(rule.from) > len(names) {
+	for i := 0; i < n; i++ {
+		for _, index := range c.byStart[nameAt(i)] {
+			rule := &c.rules[index]
+			if i+len(rule.from) > n {
 				continue
 			}
 			forward, reverse := true, true
 			for j, name := range rule.from {
-				forward = forward && names[i+j] == name
-				reverse = reverse && names[i+j] == rule.from[len(rule.from)-1-j]
+				forward = forward && nameAt(i+j) == name
+				reverse = reverse && nameAt(i+j) == rule.from[len(rule.from)-1-j]
+				if !forward && !reverse {
+					break
+				}
 			}
 			if !forward && !reverse {
 				continue
@@ -386,7 +407,7 @@ func (c *SpecificSectionCorrector) matches(names []string) []sectionMatch {
 			if reverse && !forward {
 				before, after = after, before
 			}
-			if i > 0 && !containsStation(before, names[i-1]) || i+len(rule.from) < len(names) && !containsStation(after, names[i+len(rule.from)]) {
+			if i > 0 && !containsStation(before, nameAt(i-1)) || i+len(rule.from) < n && !containsStation(after, nameAt(i+len(rule.from))) {
 				continue
 			}
 			matches = append(matches, sectionMatch{index, i, i + len(rule.from) - 1, reverse && !forward})
@@ -400,11 +421,7 @@ func (c *SpecificSectionCorrector) matches(names []string) []sectionMatch {
 // matchingSections は経路表現の展開と規則の判定を共通化する。
 func (c *SpecificSectionCorrector) matchingSections(path []int, g graph.Graph) ([]int, []int, []sectionMatch) {
 	projected, origins := c.matchingPath(path, g)
-	names := make([]string, len(projected))
-	for i, id := range projected {
-		names[i] = g.GetName(id)
-	}
-	return projected, origins, c.matches(names)
+	return projected, origins, c.matchStations(len(projected), func(i int) string { return g.GetName(projected[i]) })
 }
 
 func (c *SpecificSectionCorrector) Correct(path []int, g graph.Graph) ([]int, error) {
@@ -437,6 +454,8 @@ type ShinkansenOverlapCorrector struct {
 
 	// 控除する重複区間のルール
 	overlapDeductions [][]string
+	deductionOnce     sync.Once
+	deductionStarts   map[string][][]string
 
 	edition2028 bool
 }
@@ -570,15 +589,25 @@ func (c *ShinkansenOverlapCorrector) expand(path []int, g graph.Graph) ([]int, [
 	if len(path) == 0 {
 		return path, nil
 	}
-	expanded := []int{path[0]}
-	origins := []int{-1}
+	// 実際に展開する区間が現れたときだけ投影用の配列を作る。
+	var expanded, origins []int
 	for i := 0; i+1 < len(path); {
 		mapping := c.mappings.match(path, i, g)
 		if mapping == nil {
-			expanded = append(expanded, path[i+1])
-			origins = append(origins, i)
+			if expanded != nil {
+				expanded = append(expanded, path[i+1])
+				origins = append(origins, i)
+			}
 			i++
 			continue
+		}
+		if expanded == nil {
+			expanded = make([]int, i+1, len(path))
+			copy(expanded, path)
+			origins = make([]int, i+1, len(path))
+			for j := range origins {
+				origins[j] = j - 1
+			}
 		}
 		end := i + len(mapping.shinkansen) - 1
 		for _, name := range mapping.conventional[1:] {
@@ -589,6 +618,9 @@ func (c *ShinkansenOverlapCorrector) expand(path []int, g graph.Graph) ([]int, [
 			}
 		}
 		i = end
+	}
+	if expanded == nil {
+		return path, nil
 	}
 	return expanded, origins
 }
@@ -629,22 +661,23 @@ type overlapSpan struct{ start, end int }
 
 // deductionSpansは従来と同じ条件・優先順で成立した折り返し位置を返す。
 func (c *ShinkansenOverlapCorrector) deductionSpans(path []int, g graph.Graph) []overlapSpan {
-	var spans []overlapSpan
-	for i := 0; i < len(path); {
-		matched := false
+	c.deductionOnce.Do(func() {
+		c.deductionStarts = make(map[string][][]string)
 		for _, deduction := range c.overlapDeductions {
+			if len(deduction) >= 3 {
+				c.deductionStarts[deduction[0]] = append(c.deductionStarts[deduction[0]], deduction)
+			}
+		}
+	})
+	var spans []overlapSpan
+	for i := 1; i+3 < len(path); {
+		matched := false
+		for _, deduction := range c.deductionStarts[g.GetName(path[i])] {
 			end := i + len(deduction) - 1
-			if len(deduction) < 3 || i == 0 || end+1 >= len(path) {
+			if end+1 >= len(path) {
 				continue
 			}
-			equal := true
-			for j, name := range deduction {
-				if g.GetName(path[i+j]) != name {
-					equal = false
-					break
-				}
-			}
-			if !equal {
+			if !matchesStations(path, i, deduction, g) {
 				continue
 			}
 			before, after := g.GetName(path[i-1]), g.GetName(path[end+1])
@@ -678,12 +711,7 @@ func (c *ShinkansenOverlapCorrector) correct(path []int, g graph.Graph, expandAl
 	}
 	if expandAll {
 		// 検証・在来線券採用では全区間を明示的に保持する。
-		original := expanded
-		identity := make([]int, len(expanded))
-		for i := range identity {
-			identity[i] = i - 1
-		}
-		return applyProjectedEdits(original, expanded, identity, edits)
+		return applyProjectedEdits(expanded, expanded, nil, edits)
 	}
 	return applyProjectedEdits(path, expanded, origins, edits)
 }
