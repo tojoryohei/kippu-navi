@@ -17,3 +17,15 @@ export function appendSplitResults(
   });
   return { ...current, results: [...current.results, ...additions] };
 }
+
+/** 暫定結果や確定直前の置き換えでは、表示中の分割案を差し替える。 */
+export function replaceSplitResults(
+  current: SplitFareResult | null,
+  delta: SplitFareResult,
+): SplitFareResult {
+  return {
+    replacements: delta.replacements ?? current?.replacements,
+    normal: delta.normal ?? current?.normal,
+    results: delta.results,
+  };
+}

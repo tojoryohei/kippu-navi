@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSplitResultStream } from '../../src/lib/split-result-stream.ts';
-import { appendSplitResults } from '../../src/lib/append-split-results.ts';
+import { appendSplitResults, replaceSplitResults } from '../../src/lib/append-split-results.ts';
 
 test('初回は即時、以降は件数・時間・終了で差分を通知する', () => {
   const events = [];
@@ -39,4 +39,31 @@ test('表示要約が同じでも途中経路が違う解は保持する', () =>
  const first = { normal: { fare: 100 }, results: [{ ...plan, id: 'A-X-B' }] };
  const delta = { normal: undefined, results: [{ ...plan, id: 'A-Y-B' }] };
  assert.equal(appendSplitResults(first,delta).results.length,2);
+});
+
+test('値下がりと確定で暫定案を差し替え、同じ券面も確定案に含める', () => {
+  const events = [];
+  const stream = createSplitResultStream(e => events.push(e.result), 4, 'ticket', 'auto', () => 0);
+  const send = (id, replace, provisional) =>
+    stream.accept(JSON.stringify({ results: [{ id }], replace, provisional }));
+  send(1, true, true);
+  send(2, true, true);
+  send(3, false, true);
+  stream.flush();
+  send(4, false, true); // 未送信のまま確定するので破棄する。
+  send(2, true, false); // 暫定案と同じ券面も再送できる。
+  send(3, false, false);
+  stream.flush();
+
+  assert.deepEqual(events.map(e => [e.results.map(p => p.id), !!e.replace, !!e.provisional]), [
+    [[1], true, true],
+    [[2], true, true],
+    [[3], false, true],
+    [[2], true, false],
+    [[3], false, false],
+  ]);
+  const first = { normal: { fare: 300 }, results: events[0].results };
+  const better = replaceSplitResults(first, events[1]);
+  assert.equal(better.normal, first.normal);
+  assert.deepEqual(better.results, [{ id: 2 }]);
 });
