@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.2...kippu-navi-v6.6.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* 乗車券1枚の運賃比較に経由駅グループで絞った迂回経路を加える ([#1487](https://github.com/tojoryohei/kippu-navi/issues/1487)) ([a8c3135](https://github.com/tojoryohei/kippu-navi/commit/a8c3135c335828f131be5ec6b8aeabeb10a7a5d8))
+
 ## [6.6.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.1...kippu-navi-v6.6.2) (2026-12-25)
 
 
