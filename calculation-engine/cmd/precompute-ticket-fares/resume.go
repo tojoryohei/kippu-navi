@@ -113,7 +113,7 @@ func parallelOrigin(g *graph.RailwayGraph, batch *usecase.FareBatch, a int, dir 
 			return err
 		}
 		r := &results[b]
-		if json.Unmarshal(data, r) != nil || r.From != row.Origin || r.To != g.GetName(b) || r.Source == "" || r.Fare <= 0 || r.Mode != usecase.NoExtra && r.Mode != usecase.LowerFare {
+		if json.Unmarshal(data, r) != nil || r.From != row.Origin || r.To != g.GetName(b) || r.Source == "" || r.Fare <= 0 || r.Mode != usecase.NoExtra && r.Mode != usecase.LowerFare && r.Mode != usecase.LowerVia {
 			return fmt.Errorf("着駅 %s の保存データが不正です", g.GetName(b))
 		}
 		p.resumed++
@@ -164,7 +164,7 @@ func parallelOrigin(g *graph.RailwayGraph, batch *usecase.FareBatch, a int, dir 
 		row.Fares[b] = r.Fare
 		row.Counts[r.Source]++
 		if r.Mode != usecase.NoExtra {
-			row.Pairs = append(row.Pairs, surveyPair{From: r.From, To: r.To, Mode: r.Mode})
+			row.Pairs = append(row.Pairs, newSurveyPair(r.From, r.To, r.Mode, r.Source))
 		}
 	}
 	return saveJSON(filepath.Join(dir, fmt.Sprintf("%d.json", a)), row)

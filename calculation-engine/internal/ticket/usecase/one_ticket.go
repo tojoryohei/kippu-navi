@@ -2,54 +2,19 @@ package usecase
 
 import (
 	"calculation-engine/internal/domain"
-	_ "embed"
-	"encoding/json"
 	"math"
 	"slices"
-	"strings"
 	"sync"
 )
 
-// ExtraSearch は発着の向きごとに、距離上限内の追加探索が何を変えるかを表す。
+// ExtraSearch は発着の向きごとに、基本候補より安くなった探索方法を表す。
 type ExtraSearch string
 
 const (
 	NoExtra   ExtraSearch = ""
 	LowerFare ExtraSearch = "lower"
+	LowerVia  ExtraSearch = "via"
 )
-
-type ExtraPair struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-}
-
-//go:embed extra_pairs.json
-var extraData []byte
-
-var extraRegistry = sync.OnceValue(func() []ExtraPair {
-	var r []ExtraPair
-	if err := json.Unmarshal(extraData, &r); err != nil {
-		panic(err)
-	}
-	return r
-})
-
-func registered(from, to string) bool {
-	r := extraRegistry()
-	// 未生成（nil）と調査済みで該当なし（空配列）を区別する。
-	if r == nil {
-		return true
-	}
-	_, ok := slices.BinarySearchFunc(r, ExtraPair{From: from, To: to}, CompareExtraPair)
-	return ok
-}
-
-func CompareExtraPair(a, b ExtraPair) int {
-	if d := strings.Compare(a.From, b.From); d != 0 {
-		return d
-	}
-	return strings.Compare(a.To, b.To)
-}
 
 type ticketBest struct {
 	source   string
@@ -195,12 +160,66 @@ func (c *ticketCandidates) extend(a, b int, best ticketBest, paths [][]int) tick
 	return best
 }
 
-func (c *ticketCandidates) evaluate(a, b int, extra bool) ticketBest {
-	best, paths := c.base(a, b, false)
-	if extra {
-		return c.extend(a, b, best, paths)
+func (c *ticketCandidates) evaluate(a, b int, allTies bool) ticketBest {
+	best, paths := c.base(a, b, allTies)
+	best, paths = c.compareWaypoints(a, b, best, paths, false)
+	// 各券の復元時は、同額の別経路を列挙する。
+	if allTies {
+		best = c.extend(a, b, best, paths)
 	}
 	return best
+}
+
+// 調査は登録表に依存せず全経由駅を試す。通常は該当する成分間だけ距離上限を外す。
+func (c *ticketCandidates) compareWaypoints(a, b int, best ticketBest, paths [][]int, survey bool) (ticketBest, [][]int) {
+	if len(paths) == 0 {
+		return best, paths
+	}
+	visit := func(via, reverse []int) {
+		offer := func(p []int) {
+			if containsPath(paths, p) || hasDuplicateTicketStation(p, c.graph) || validatePhysicalPath(c.graph, p) != nil {
+				return
+			}
+			paths = append(paths, p)
+			before := best.amount()
+			best.consider(c.evaluator, p)
+			if survey && best.amount() < before {
+				best.source = c.graph.GetName(via[0])
+			}
+		}
+		// 荻窪〜御殿場など、最短経路木の向きで同距離の別経路が選ばれる。
+		// 反転した経路も元の方向で接続を検証してから運賃を計算する。
+		c.viaStations(a, b, via, offer)
+		c.viaStations(b, a, reverse, func(p []int) {
+			slices.Reverse(p)
+			offer(p)
+		})
+	}
+	if survey {
+		for _, v := range c.routes.Waypoints {
+			visit([]int{v}, []int{v})
+		}
+	} else {
+		for _, w := range c.waypoints {
+			if w.side[a] != 0 && w.side[a] == -w.side[b] {
+				if w.side[a] > 0 {
+					visit(w.via, w.reverse)
+				} else {
+					visit(w.reverse, w.via)
+				}
+			}
+		}
+	}
+	return best, paths
+}
+
+func (c *ticketCandidates) viaStations(a, b int, via []int, offer func([]int)) {
+	if len(via) == 1 {
+		// 会社境界に接続する片側で加算会社を避ける経路も試す。
+		c.viaEdge(a, b, via[0], via[0], 0, math.MaxInt32, offer)
+		return
+	}
+	c.joinShortest([]int{a}, append(slices.Clone(via), b), offer)
 }
 
 type FareBatch struct {
@@ -223,12 +242,15 @@ func (b *FareBatch) Worker() *FareWorker {
 
 func (w *FareWorker) Fare(a, b int) (int, bool) {
 	c := w.c
-	amount := c.evaluate(a, b, registered(c.graph.GetName(a), c.graph.GetName(b))).amount()
+	amount := c.evaluate(a, b, false).amount()
 	return amount, amount != math.MaxInt
 }
 
 // BaseFare は過去の調査結果との比較用。登録表とDFSを使わない。
-func (w *FareWorker) BaseFare(a, b int) int { return w.c.evaluate(a, b, false).amount() }
+func (w *FareWorker) BaseFare(a, b int) int {
+	best, _ := w.c.base(a, b, false)
+	return best.amount()
+}
 
 // 同額の別経路は各券を復元するときだけ列挙する。
 func (w *FareWorker) Survey(a, b int) (ExtraSearch, int) {
@@ -236,14 +258,17 @@ func (w *FareWorker) Survey(a, b int) (ExtraSearch, int) {
 	return mode, amount
 }
 
-// SurveyWithSource は同額なら先に最安額を出した候補を採用する。
+// SurveyWithSource は同額なら先に最安額を出した候補を採用する。LowerVia の生成元は経由駅名。
 func (w *FareWorker) SurveyWithSource(a, b int) (ExtraSearch, int, string) {
 	c := w.c
 	base, paths := c.baseWithSources(a, b, false, &w.trace)
-	full := c.extend(a, b, base, paths)
+	via, paths := c.compareWaypoints(a, b, base, paths, true)
+	full := c.extend(a, b, via, paths)
 	mode := NoExtra
-	if full.amount() < base.amount() {
+	if full.amount() < via.amount() {
 		mode = LowerFare
+	} else if via.amount() < base.amount() {
+		mode = LowerVia
 	}
 	return mode, full.amount(), full.source
 }
@@ -260,11 +285,9 @@ func (u *SearchOptimalSplit) lazySegmentFare() func([]int) (int, bool) {
 		k := [2]int{a, b}
 		amount, ok := fares[k]
 		if !ok {
-			amount = c.evaluate(a, b, registered(c.graph.GetName(a), c.graph.GetName(b))).amount()
+			amount = c.evaluate(a, b, false).amount()
 			fares[k] = amount
 		}
 		return amount, amount != math.MaxInt
 	}
 }
-
-func RegistryReady() bool { return extraRegistry() != nil }

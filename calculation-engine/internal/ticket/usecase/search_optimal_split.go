@@ -32,6 +32,7 @@ type SearchOptimalSplit struct {
 	sections   map[int][]sectionStop
 	initRoutes sync.Once
 	routes     *graph.TicketRoutes
+	waypoints  []waypointIndex
 }
 
 // NewSearchOptimalSplit は新しい SearchOptimalSplit を作成します。
@@ -382,7 +383,7 @@ func (u *SearchOptimalSplit) ordinaryPaths(start, end int) ([][]int, error) {
 
 // CalculateUnsplitTicket は分割前の候補経路を最安モードで評価し、最も安い券面と運賃を返します。
 func (u *SearchOptimalSplit) CalculateUnsplitTicket(start, end int, calculator *RouteTicketCalculator) (RouteTicketFare, *CalculationResult, error) {
-	segments, err := u.candidates().evaluate(start, end, registered(u.graph.GetName(start), u.graph.GetName(end))).result()
+	segments, err := u.candidates().evaluate(start, end, false).result()
 	if err != nil {
 		return RouteTicketFare{}, nil, err
 	}
@@ -391,9 +392,7 @@ func (u *SearchOptimalSplit) CalculateUnsplitTicket(start, end int, calculator *
 }
 
 func (u *SearchOptimalSplit) GetCheapestTicketSegments(start, end int) ([]TicketSplitSegment, error) {
-	c := u.candidates()
-	best, paths := c.base(start, end, true)
-	return c.extend(start, end, best, paths).result()
+	return u.candidates().evaluate(start, end, true).result()
 }
 
 func containsPath(paths [][]int, path []int) bool {

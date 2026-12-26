@@ -58,6 +58,8 @@ func TestAutomaticTicketAlternatives(t *testing.T) {
 		{"須波", "坂", 1170},
 		{"須波", "矢野", 1170},
 		{"穂積", "高蔵寺", 1170}, {"井原市", "児島", 3740},
+		// 距離上限外の熱海経由、同距離で新宿側を通る御殿場経由、辰野を避ける塩尻経由。
+		{"渋川", "高津", 10450}, {"荻窪", "新大阪", 8980}, {"下地", "飯森", 5570},
 		{"井原市", "土師", 4840}, {"奥新川", "田沢湖", 4180}, {"国府津", "岡崎", 4510}, {"国府津", "刈谷", 4840},
 	} {
 		t.Run(tc.from+tc.to, func(t *testing.T) {
@@ -65,7 +67,11 @@ func TestAutomaticTicketAlternatives(t *testing.T) {
 			b, _ := g.GetID(tc.to)
 			for range 2 {
 				mode, ref := worker.Survey(a, b)
+				before := worker.DFSPaths()
 				table, ok := worker.Fare(a, b)
+				if worker.DFSPaths() != before {
+					t.Fatal("事前計算でDFSが実行されました")
+				}
 				if !ok || table != ref {
 					t.Fatalf("事前計算=%d 参照=%d 区分=%s", table, ref, mode)
 				}
