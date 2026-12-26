@@ -20,7 +20,6 @@ import (
 	"sync/atomic"
 )
 
-const registryPath = "internal/ticket/usecase/extra_pairs.json"
 const surveyRoot = "data/precomputed/ticket-survey"
 
 func inputHash() (string, error) {
@@ -31,7 +30,7 @@ func inputHash() (string, error) {
 				return err
 			}
 			name := filepath.ToSlash(path)
-			if d.IsDir() || name == registryPath || strings.HasSuffix(path, "_test.go") {
+			if d.IsDir() || name == waypointPath || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
 			if ext := filepath.Ext(path); ext != ".go" && ext != ".json" && ext != ".mod" {
@@ -51,31 +50,20 @@ func inputHash() (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func checkRegistry() error {
-	var reg []usecase.ExtraPair
-	data, err := os.ReadFile(registryPath)
-	if err != nil {
-		return err
-	}
-	if err = json.Unmarshal(data, &reg); err != nil {
-		return err
-	}
-	if reg == nil {
-		return fmt.Errorf("登録データに駅対の配列がありません")
-	}
-	for i, p := range reg {
-		if p.From == "" || p.To == "" || p.From == p.To || (i > 0 && usecase.CompareExtraPair(reg[i-1], p) >= 0) {
-			return fmt.Errorf("駅対データが不正です: %v", p)
-		}
-	}
-	return nil
-}
-
 // 過去の調査結果では同額の別経路も記録しているため、中間ファイルだけ区分を保持する。
 type surveyPair struct {
 	From string              `json:"from"`
 	To   string              `json:"to"`
 	Mode usecase.ExtraSearch `json:"mode"`
+	Via  string              `json:"via,omitempty"`
+}
+
+func newSurveyPair(from, to string, mode usecase.ExtraSearch, source string) surveyPair {
+	p := surveyPair{From: from, To: to, Mode: mode}
+	if mode == usecase.LowerVia {
+		p.Via = source
+	}
+	return p
 }
 
 type surveyRow struct {
@@ -93,21 +81,21 @@ func saveJSON(path string, v any) error {
 	return writeJSON(path, data)
 }
 
-// 登録表は駅対ごとに差分を確認できるように1行ずつ出力する。
-func saveRegistry(pairs []usecase.ExtraPair) error {
-	if len(pairs) == 0 {
-		return writeJSON(registryPath, []byte("[]"))
+// 登録表はグループごとに差分を確認できるように1行ずつ出力する。
+func saveGroups(groups []usecase.WaypointGroup) error {
+	if len(groups) == 0 {
+		return writeJSON(waypointPath, []byte("[]"))
 	}
-	rows := make([][]byte, len(pairs))
-	for i, pair := range pairs {
-		row, err := json.Marshal(pair)
+	rows := make([][]byte, len(groups))
+	for i, group := range groups {
+		row, err := json.Marshal(group)
 		if err != nil {
 			return err
 		}
 		rows[i] = row
 	}
 	data := append([]byte("[\n  "), bytes.Join(rows, []byte(",\n  "))...)
-	return writeJSON(registryPath, append(data, '\n', ']'))
+	return writeJSON(waypointPath, append(data, '\n', ']'))
 }
 
 func writeJSON(path string, data []byte) (err error) {
@@ -170,7 +158,7 @@ func surveyRowFor(g *graph.RailwayGraph, w *usecase.FareWorker, a int, dir strin
 		}
 		row.Fares[b] = int32(amount)
 		if mode != usecase.NoExtra {
-			row.Pairs = append(row.Pairs, surveyPair{From: row.Origin, To: g.GetName(b), Mode: mode})
+			row.Pairs = append(row.Pairs, newSurveyPair(row.Origin, g.GetName(b), mode, source))
 		}
 	}
 	err = saveJSON(filepath.Join(dir, fmt.Sprintf("%d.json", a)), row)
@@ -178,6 +166,27 @@ func surveyRowFor(g *graph.RailwayGraph, w *usecase.FareWorker, a int, dir strin
 		progress.saveOrigin(nil)
 	}
 	return row, err
+}
+
+// 再開時も保存済みのDFSの最安額を現在の経由駅で再現できるか確認する。
+func checkDFSFares(g *graph.RailwayGraph, w *usecase.FareWorker, a int, row surveyRow) int {
+	missed := 0
+	for _, p := range row.Pairs {
+		if p.Mode != usecase.LowerFare {
+			continue
+		}
+		b, ok := g.GetID(p.To)
+		if !ok {
+			log.Printf("調査結果の駅が見つかりません: %s", p.To)
+			missed++
+			continue
+		}
+		if fare, found := w.Fare(a, b); !found || fare > int(row.Fares[b]) {
+			log.Printf("経由駅の追加が必要です: %s→%s、DFS %d円", p.From, p.To, row.Fares[b])
+			missed++
+		}
+	}
+	return missed
 }
 
 func survey(g *graph.RailwayGraph, batch *usecase.FareBatch) error {
@@ -194,7 +203,8 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 		return err
 	}
 	n := g.NumStations()
-	parts := make([][]usecase.ExtraPair, n)
+	parts := make([][]surveyPair, n)
+	var missed atomic.Int64
 	progress := newProgress(g)
 	log.Printf("調査開始: 発駅 %d、全 %d 駅対（方向別）、%d並列、10秒ごとに進捗を表示", progress.origins, progress.total, runtime.GOMAXPROCS(0))
 	var next atomic.Int64
@@ -214,11 +224,8 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 					fail.Do(func() { firstErr = e; next.Store(int64(n)) })
 					return
 				}
-				for _, p := range row.Pairs {
-					if p.Mode == usecase.LowerFare {
-						parts[a] = append(parts[a], usecase.ExtraPair{From: p.From, To: p.To})
-					}
-				}
+				missed.Add(int64(checkDFSFares(g, worker, a, row)))
+				parts[a] = row.Pairs
 			}
 		})
 	}
@@ -244,18 +251,32 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 	if hash != current {
 		return fmt.Errorf("調査中に入力が変わりました。再実行してください")
 	}
-	reg := slices.Concat(parts...)
-	slices.SortFunc(reg, usecase.CompareExtraPair)
-	log.Printf("値下がり %d 駅対", len(reg))
-	return saveRegistry(reg)
+	if missed.Load() > 0 {
+		return fmt.Errorf("DFSで安くなった%d駅対の経由駅を登録して再実行してください", missed.Load())
+	}
+	manual, err := checkRegistry(g)
+	if err != nil {
+		return err
+	}
+	var via []surveyPair
+	for _, row := range parts {
+		for _, p := range row {
+			if p.Mode == usecase.LowerVia {
+				via = append(via, p)
+			}
+		}
+	}
+	groups, err := buildWaypointGroups(via)
+	if err != nil {
+		return err
+	}
+	log.Printf("経由駅で値下がり %d 駅対、自動生成 %d グループ、手動登録 %d グループ", len(via), len(groups), len(manual))
+	return saveGroups(append(groups, manual...))
 }
 
 // ローカルの調査結果がある場合は、出力前に全駅対の金額を照合する。
 // デプロイ環境には調査の中間ファイルを持ち込まない。
 func verifyLocalSurvey(fares []int32, n int) error {
-	if err := checkRegistry(); err != nil {
-		return err
-	}
 	if _, err := os.Stat(surveyRoot); os.IsNotExist(err) {
 		return nil
 	} else if err != nil {

@@ -261,11 +261,11 @@ func TestCityCenterDetourFindsCheaperSplitInBothDirections(t *testing.T) {
 }
 
 func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
-	old := extraRegistry
-	extraRegistry = func() []ExtraPair {
-		return []ExtraPair{{From: "A", To: "新茂原"}}
+	old := waypointGroups
+	waypointGroups = func() []WaypointGroup {
+		return []WaypointGroup{{Via: []string{"X"}, A: []string{"A"}, B: []string{"新茂原"}}}
 	}
-	t.Cleanup(func() { extraRegistry = old })
+	t.Cleanup(func() { waypointGroups = old })
 	g := graph.NewGraph(5)
 	addFareExtensionEdge(g, "A", "新茂原", 1000, domain.JREast)
 	addFareExtensionEdge(g, "A", "X", 500, domain.JREast)
@@ -427,11 +427,6 @@ func TestUnregisteredEqualFareDetourRestoredOnlyForDisplay(t *testing.T) {
 	if mode != NoExtra || amt != 500 {
 		t.Fatalf("区分=%q 金額=%d", mode, amt)
 	}
-	old := extraRegistry
-	extraRegistry = func() []ExtraPair {
-		return []ExtraPair{}
-	}
-	t.Cleanup(func() { extraRegistry = old })
 	before := w.DFSPaths()
 	if v, ok := w.Fare(a, b); !ok || v != 500 {
 		t.Fatalf("事前計算=%d", v)

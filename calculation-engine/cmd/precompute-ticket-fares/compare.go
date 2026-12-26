@@ -21,7 +21,7 @@ type comparison struct {
 	differences                                  [][]string
 }
 
-// 旧調査の保存済み行だけを読む。DFSや例外登録による補完は行わない。
+// 旧調査の保存済み行だけを読む。DFSや経由駅グループによる補完は行わない。
 func compareRow(g *graph.RailwayGraph, a int, row surveyRow, base func(int, int) int) (comparison, error) {
 	var result comparison
 	if a < 0 || a >= g.NumStations() || row.Origin != g.GetName(a) || len(row.Fares) != g.NumStations() {
@@ -33,7 +33,7 @@ func compareRow(g *graph.RailwayGraph, a int, row surveyRow, base func(int, int)
 		if !ok || p.From != row.Origin {
 			return result, fmt.Errorf("旧調査の駅対が不正です: %v", p)
 		}
-		if p.Mode == usecase.LowerFare {
+		if p.Mode == usecase.LowerFare || p.Mode == usecase.LowerVia {
 			lower[b] = true
 		}
 	}

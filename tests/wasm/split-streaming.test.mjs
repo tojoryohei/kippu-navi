@@ -28,6 +28,7 @@ function check(invoke) {
   assert.deepEqual(sorted(actual), sorted(expected.results));
   assert.deepEqual(chunks[0].normal, expected.normal);
   assert.equal(new Set(actual.map(p => p.totalFare ?? p.totalAmount)).size, 1);
+  return expected;
 }
 
 test('オフラインの乗車券・定期券・IC定期券で逐次結果と全件結果が一致する', () => {
@@ -47,6 +48,9 @@ test('オフラインの乗車券・定期券・IC定期券で逐次結果と全
 
 test('オンラインの詳細復元で乗車券・定期券・IC定期券の全解が一致する', () => {
   check(callback => globalThis.reconstructAndCalculateTicket(JSON.stringify(['東京', '大宮']), callback));
+  const via = check(callback => globalThis.reconstructAndCalculateTicket(JSON.stringify(['荻窪', '新大阪']), callback));
+  assert.equal(via.normal.totalAmount, 8980);
+  assert.equal(via.results[0].totalAmount, 8980);
   for (const isIc of [false, true]) check(callback => globalThis.reconstructAndCalculate(JSON.stringify(['新茂原', '茂原']), 1, isIc, callback));
 });
 

@@ -36,7 +36,10 @@ func (u *SearchOptimalSplit) candidates() *ticketCandidates {
 		centers:            make(map[int][]int),
 		visited:            make([]bool, u.graph.NumStations()),
 	}
-	u.initRoutes.Do(func() { u.routes = graph.NewTicketRoutes(u.graph) })
+	u.initRoutes.Do(func() {
+		u.routes = graph.NewTicketRoutes(u.graph)
+		u.waypoints = indexWaypoints(u.graph)
+	})
 	c.routes = u.routes
 	return c
 }
@@ -148,6 +151,19 @@ func (c *ticketCandidates) legsTo(start int, key treeKey) [][]int {
 	return paths
 }
 
+func (c *ticketCandidates) joinShortest(path, stops []int, offer func([]int)) {
+	if len(stops) == 0 {
+		offer(path)
+		return
+	}
+	if slices.Contains(path, stops[0]) {
+		return
+	}
+	for _, leg := range c.shortest(path[len(path)-1], stops[0], domain.Other) {
+		c.joinShortest(slices.Concat(path, leg[1:]), stops[1:], offer)
+	}
+}
+
 func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, sources *[]string) [][]int {
 	add := func(p []int, kind string) {
 		if !containsPath(paths, p) && !hasDuplicateTicketStation(p, c.graph) && validatePhysicalPath(c.graph, p) == nil {
@@ -158,28 +174,17 @@ func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, source
 		}
 	}
 	// 中心駅経由での制度の適用可否は運賃評価に委ねる。
-	var join func([]int, []int)
-	join = func(path, remaining []int) {
-		if len(remaining) == 0 {
-			add(path, "中心駅経由")
-			return
-		}
-		from, to := path[len(path)-1], remaining[0]
-		if slices.Contains(path, to) {
-			return
-		}
-		for _, leg := range c.shortest(from, to, domain.Other) {
-			join(slices.Concat(path, leg[1:]), remaining[1:])
-		}
+	join := func(stops []int) {
+		c.joinShortest([]int{start}, stops, func(path []int) { add(path, "中心駅経由") })
 	}
 	for _, a := range c.city(start) {
-		join([]int{start}, []int{a, end})
+		join([]int{a, end})
 		for _, b := range c.city(end) {
-			join([]int{start}, []int{a, b, end})
+			join([]int{a, b, end})
 		}
 	}
 	for _, b := range c.city(end) {
-		join([]int{start}, []int{b, end})
+		join([]int{b, end})
 	}
 
 	// 通常の最短経路が会社を通らなければ、除外してもその経路をそのまま利用できる。

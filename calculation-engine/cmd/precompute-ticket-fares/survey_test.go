@@ -7,6 +7,7 @@ import (
 	"calculation-engine/internal/ticket/usecase"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -70,7 +71,7 @@ func TestSurveyInputs(t *testing.T) {
 		return v
 	}
 	initial := hash()
-	write(registryPath)
+	write(waypointPath)
 	write("internal/ticket/usecase/extra_test.go")
 	write("article.md")
 	if hash() != initial {
@@ -101,5 +102,30 @@ func TestCompareSavedFares(t *testing.T) {
 	}
 	if _, err := compareRow(g, 1, row, nil); err == nil {
 		t.Fatal("発駅番号が異なる行を受理しました")
+	}
+}
+
+func TestWaypointGroups(t *testing.T) {
+	pairs := []surveyPair{
+		{From: "A", To: "B", Via: "X"},
+		{From: "C", To: "B", Via: "X"},
+		{From: "B", To: "A", Via: "X"},
+		{From: "D", To: "E", Via: "X"},
+		{From: "C", To: "A", Via: "Y"},
+	}
+	groups, err := buildWaypointGroups(pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []usecase.WaypointGroup{
+		{Via: []string{"X"}, A: []string{"A", "C"}, B: []string{"B"}},
+		{Via: []string{"X"}, A: []string{"D"}, B: []string{"E"}},
+		{Via: []string{"Y"}, A: []string{"A"}, B: []string{"C"}},
+	}
+	if !reflect.DeepEqual(groups, want) {
+		t.Fatalf("経由駅または連結成分の混同: %+v", groups)
+	}
+	if _, err := buildWaypointGroups(append(pairs, surveyPair{From: "C", To: "A", Via: "X"})); err == nil {
+		t.Fatal("二分できない駅対を見逃しました")
 	}
 }

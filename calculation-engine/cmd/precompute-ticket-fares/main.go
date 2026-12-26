@@ -43,9 +43,6 @@ func run(args []string) (runErr error) {
 		return fmt.Errorf("使用法: precompute-ticket-fares <出力SERVER_BIN> | --survey | --resume-survey <調査ディレクトリ> | --compare-saved <調査ディレクトリ> | --check-registry")
 	}
 
-	if outputServerBin == "--check-registry" {
-		return checkRegistry()
-	}
 	log.Printf("乗車券グラフを読み込んでいます...")
 	ticketLoader := &ticketgraphio.JSONLoader{}
 	ticketSearchGraph, ticketFullGraph, err := ticketLoader.LoadSeparatedGraphs(
@@ -54,6 +51,11 @@ func run(args []string) (runErr error) {
 	)
 	if err != nil {
 		return fmt.Errorf("JSONの読み込みに失敗しました: %w", err)
+	}
+
+	if outputServerBin == "--check-registry" {
+		_, err := checkRegistry(ticketSearchGraph)
+		return err
 	}
 
 	ticketZoneRoutes, err := ticketdomain.LoadZoneRoutes("./internal/graphdata/zone_routes.json")
@@ -195,8 +197,8 @@ func run(args []string) (runErr error) {
 	if outputServerBin == "--survey" {
 		return survey(ticketSearchGraph, batch)
 	}
-	if !ticketusecase.RegistryReady() {
-		return fmt.Errorf("駅対が未登録です。先に go run ./cmd/precompute-ticket-fares --survey を実行してください")
+	if _, err := checkRegistry(ticketSearchGraph); err != nil {
+		return err
 	}
 	log.Println("物理グラフの全点対最短経路を事前計算しています...")
 	physicalDistGisei := make([]uint16, numStations*numStations)
