@@ -46,7 +46,7 @@ jobs:
   build:
     needs: resolve
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 180
     permissions:
       contents: read
     outputs:
@@ -88,6 +88,24 @@ jobs:
           cache: false
       - uses: flatt-security/setup-takumi-guard-golang@02545d3425218766aac4dca114dcc3f6eaa0df4a
       - uses: flatt-security/setup-takumi-guard-npm@14f07d0cbc739b42a1b7c70a04c2b84cd1318ddd
+      # フロントはAPIより先に配信する。APIと同じキーの検証済み表がなければ
+      # この段階で生成・検証し、後続のAPIビルドで再利用する。表は配信しない。
+      - name: Cache precomputed ticket fares
+        id: cache-ticket
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          lookup-only: true
+          path: ./target/calculation-engine/data/precomputed/ticket.bin
+          key: precomputed-ticket-${{ hashFiles('target/calculation-engine/cmd/precompute-ticket-fares/**', 'target/calculation-engine/internal/domain/**', 'target/calculation-engine/internal/graphdata/**', 'target/calculation-engine/internal/ticket/**', 'target/calculation-engine/go.mod', 'target/calculation-engine/go.sum') }}
+
+      - name: Validate offline split bounds before publishing WASM
+        if: steps.cache-ticket.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          cd target/calculation-engine
+          mkdir -p data/precomputed
+          go run ./cmd/precompute-ticket-fares ./data/precomputed/ticket.bin
+
       - name: Install dependencies and build
         working-directory: target
         env:

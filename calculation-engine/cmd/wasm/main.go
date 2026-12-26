@@ -1401,6 +1401,7 @@ func calculateOptimalSplitTicket(this js.Value, args []js.Value) interface{} {
 	}
 
 	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
+	search.EnableFareBounds()
 
 	if len(args) > 4 && args[4].Type() == js.TypeFunction {
 		var failure string

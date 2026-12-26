@@ -36,7 +36,6 @@ type TopologyProvider interface {
 // PathFinder はグラフ上の経路探索を行うためのインターフェースです。
 type PathFinder interface {
 	FindShortestPathGisei(startID, endID int) (*PathResult, error)
-	FindUnboundedKShortestPathsGisei(startID, endID int, maxGisei domain.DeciKilo) ([]*PathResult, error)
 }
 
 // Graph は駅データとネットワーク構造を統合して管理するためのインターフェースです。
@@ -54,7 +53,6 @@ type RailwayGraph struct {
 	cache             *pathCache
 	physicalEdgesOnly bool
 	GroupIDs          []int // 連結成分ごとのグループID
-	DistGisei         []uint16
 }
 
 // Clone は駅対応と辺を複製した独立グラフを返します。年版ごとに辺属性を変えるときに使います。
@@ -75,8 +73,7 @@ func (g *RailwayGraph) Clone() *RailwayGraph {
 			NameToID: maps.Clone(g.NameToID),
 			IDToName: slices.Clone(g.IDToName),
 		},
-		GroupIDs:  slices.Clone(g.GroupIDs),
-		DistGisei: slices.Clone(g.DistGisei),
+		GroupIDs: slices.Clone(g.GroupIDs),
 	}
 }
 

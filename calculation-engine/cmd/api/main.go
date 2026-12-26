@@ -360,8 +360,9 @@ func run() error {
 	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, ticketExtensions)
 
 	ticketSearchUseCase := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
+	ticketSearchUseCase.EnableFareBounds()
 
-	ticketFares, ticketDistGisei, numTicketStations, err := ticketdata.LoadPrecomputedTicketFares(filepath.Join(precomputedDataDir, "ticket.bin"))
+	ticketFares, _, numTicketStations, err := ticketdata.LoadPrecomputedTicketFares(filepath.Join(precomputedDataDir, "ticket.bin"))
 	if err != nil {
 		slog.Error("乗車券の事前計算運賃を読み込めませんでした", "error", err)
 		// 失敗しても起動できるようにする（データが存在しない初期時などのため）
@@ -369,7 +370,6 @@ func run() error {
 		slog.Error("乗車券の事前計算データの駅数が一致しません", "graph_stations", ticketFullGraph.NumStations(), "precomputed_stations", numTicketStations)
 	} else {
 		ticketSearchUseCase.SetPrecomputedFares(ticketFares)
-		ticketSearchGraph.DistGisei = ticketDistGisei
 	}
 
 	ticketSplitHandler := tickethandler.NewSplit(ticketSearchGraph, ticketSearchUseCase)

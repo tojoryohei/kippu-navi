@@ -187,7 +187,8 @@ func run(args []string) (runErr error) {
 	}
 	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, extensions)
 	ticketFullGraph.EnablePathCache()
-	batch := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg).NewFareBatch()
+	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
+	batch := search.NewFareBatch()
 	if compare {
 		return compareSaved(ticketSearchGraph, batch, args[2], os.Stdout)
 	}
@@ -293,6 +294,9 @@ func run(args []string) (runErr error) {
 		}(i)
 	}
 	wgFares.Wait()
+	if err := search.ValidateSplitFareBounds(baseFares, physicalDistGisei); err != nil {
+		return err
+	}
 	if err := verifyLocalSurvey(baseFares, numStations); err != nil {
 		return err
 	}

@@ -158,3 +158,53 @@ func (r *TicketRoutes) To(end int, exclude domain.CompanyID, eigyo bool, scratch
 	}
 	return tree
 }
+
+// DistanceScratch は分割下限の計算で、最短距離だけを繰り返し求める作業領域。
+type DistanceScratch struct {
+	distance []int
+	queued   []bool
+	queue    []int
+}
+
+// GiseiDistances は上限以内の擬制キロ最短距離を返す。逆向きなら各駅から root まで。
+// 距離が改善した駅を再度キューに積み、更新がなくなるまで緩和する。
+// 返した配列は次回の呼び出しで上書きする。到達不能または上限超過は -1。
+func (r *TicketRoutes) GiseiDistances(root, limit int, reverse bool, s *DistanceScratch) []int {
+	n := len(r.incoming)
+	if len(s.distance) != n {
+		s.distance = make([]int, n)
+		s.queued = make([]bool, n)
+		s.queue = make([]int, 0, n)
+	}
+	for i := range s.distance {
+		s.distance[i] = -1
+	}
+	s.distance[root] = 0
+	s.queue = append(s.queue[:0], root)
+	s.queued[root] = true
+	relax := func(v, d int) {
+		if d > limit || (s.distance[v] >= 0 && s.distance[v] <= d) {
+			return
+		}
+		s.distance[v] = d
+		if !s.queued[v] {
+			s.queued[v] = true
+			s.queue = append(s.queue, v)
+		}
+	}
+	for head := 0; head < len(s.queue); head++ {
+		u := s.queue[head]
+		s.queued[u] = false
+		d := s.distance[u]
+		if reverse {
+			for _, e := range r.incoming[u] {
+				relax(e.FromID, d+int(e.GiseiKilo))
+			}
+		} else {
+			for _, e := range r.edges(u) {
+				relax(e.ToID, d+int(e.GiseiKilo))
+			}
+		}
+	}
+	return s.distance
+}
