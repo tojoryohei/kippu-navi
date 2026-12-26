@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.6.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.3...kippu-navi-v6.6.4) (2026-12-26)
+
+
+### Performance Improvements
+
+* 乗車券の最安運賃計算における経路補正とメモリ確保を最適化 ([#1499](https://github.com/tojoryohei/kippu-navi/issues/1499)) ([ac71e88](https://github.com/tojoryohei/kippu-navi/commit/ac71e887a84df55de2b00e698d3a7d0230580d3d))
+
 ## [6.6.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.2...kippu-navi-v6.6.3) (2026-12-26)
 
 
