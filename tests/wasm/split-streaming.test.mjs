@@ -24,9 +24,10 @@ function check(invoke) {
   assert.equal(completion.error, undefined);
   assert.equal(completion.streamed, true);
   const expected = collected.data || collected;
-  const actual = chunks.flatMap(chunk => chunk.results);
+  const finals = chunks.filter(chunk => !chunk.provisional);
+  const actual = finals.flatMap(chunk => chunk.results);
   assert.deepEqual(sorted(actual), sorted(expected.results));
-  assert.deepEqual(chunks[0].normal, expected.normal);
+  assert.deepEqual((finals[0] ?? chunks[0]).normal, expected.normal);
   assert.equal(new Set(actual.map(p => p.totalFare ?? p.totalAmount)).size, 1);
   return expected;
 }
@@ -73,4 +74,49 @@ test('分割前運賃の失敗で両自動計算を途中通知前に終了す�
     }
   }
   assert.deepEqual(callbacks, []);
+});
+
+test('追加経路で最安となる区間の分割前運賃と各券の復元額が一致する', () => {
+  for (const [a, b, fare] of [
+    ['函館', '東森', 1210],
+    ['穂積', '高蔵寺', 1170],
+    ['井原市', '児島', 3740],
+    ['国府津', '岡崎', 4510],
+  ]) {
+    for (const pair of [[a, b], [b, a]]) {
+      const response = JSON.parse(globalThis.reconstructAndCalculateTicket(JSON.stringify(pair)));
+      assert.equal(response.error, undefined);
+      const { normal, results } = response.data ?? response;
+      assert.equal(normal.totalAmount, fare);
+      assert.ok(results.length > 0);
+      for (const plan of results) assert.equal(plan.totalAmount, fare);
+    }
+  }
+});
+
+test('東京〜大宮で暫定額を更新し、全同額案の券面がオンラインの一括復元と一致する', () => {
+  const events = [];
+  const response = JSON.parse(globalThis.calculateOptimalSplitTicket('東京', '大宮', 0, '[]',
+    json => events.push(JSON.parse(json))));
+  assert.equal(response.streamed, true);
+  assert.equal(events[0].provisional, true);
+  assert.equal(events[0].results[0].totalAmount, 620);
+  let pending = [];
+  const finals = [];
+  for (const event of events) {
+    if (event.provisional) {
+      assert.equal(finals.length, 0);
+      if (event.replace) pending = [];
+      pending.push(...event.results);
+    } else {
+      assert.equal(!!event.replace, finals.length === 0);
+      finals.push(...event.results);
+    }
+  }
+  assert.equal(finals.length, 9);
+  assert.deepEqual(pending, finals);
+  assert.ok(finals.every(plan => plan.totalAmount === 610));
+  const paths = finals.map(plan => ['東京', ...plan.segments.map(s => s.end)]);
+  const online = check(cb => globalThis.reconstructAndCalculateTicket(JSON.stringify(paths), cb));
+  assert.deepEqual(sorted(online.results), sorted(finals));
 });

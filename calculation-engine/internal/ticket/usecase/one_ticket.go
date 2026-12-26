@@ -63,7 +63,7 @@ func (b *ticketBest) consider(e *TicketSegmentEvaluator, path []int) {
 	b.segments = append(b.segments, TicketSplitSegment{Path: final, SourcePath: slices.Clone(path), Result: res, StartStationID: path[0], EndStationID: path[len(path)-1]})
 }
 
-// 分割候補のYen法とは独立に、1枚で購入する経路だけを評価する。
+// 分割位置の探索とは独立に、1枚の乗車券の経路を評価する。
 func (c *ticketCandidates) base(a, b int, allTies bool) (ticketBest, [][]int) {
 	return c.baseWithSources(a, b, allTies, nil)
 }
@@ -138,7 +138,7 @@ func (c *ticketCandidates) baseWithSources(a, b int, allTies bool, trace *survey
 	return best, paths
 }
 
-// Yen法と同じ距離上限内の単純路を、着駅までの最短距離で枝刈りしながら
+// 乗車券1枚の距離上限内の単純路を、着駅までの最短距離で枝刈りしながら
 // 1本ずつ評価する。経路数に上限を設けず、候補全体をメモリに展開しない。
 func (c *ticketCandidates) extend(a, b int, best ticketBest, paths [][]int) ticketBest {
 	if len(paths) == 0 {
@@ -276,18 +276,3 @@ func (w *FareWorker) SurveyWithSource(a, b int) (ExtraSearch, int, string) {
 // DFSPaths は調査ワーカーが列挙した接続区間を含む経路数を返す。
 // 進捗表示用に、調査中の別のgoroutineからも読み取れる。
 func (w *FareWorker) DFSPaths() uint64 { return w.c.dfsPaths.Load() }
-
-func (u *SearchOptimalSplit) lazySegmentFare() func([]int) (int, bool) {
-	c := u.candidates()
-	fares := make(map[[2]int]int)
-	return func(path []int) (int, bool) {
-		a, b := path[0], path[len(path)-1]
-		k := [2]int{a, b}
-		amount, ok := fares[k]
-		if !ok {
-			amount = c.evaluate(a, b, false).amount()
-			fares[k] = amount
-		}
-		return amount, amount != math.MaxInt
-	}
-}
