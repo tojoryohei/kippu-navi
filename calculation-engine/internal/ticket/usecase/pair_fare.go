@@ -47,19 +47,6 @@ func NewRule69Detours(g graph.Graph) *Rule69Detours {
 	return d
 }
 
-func (d *Rule69Detours) add(paths [][]int, start, end int, connections func(int, int) [][]int) [][]int {
-	d.connections(start, end, func(from, to int, join func([]int)) {
-		for _, path := range connections(from, to) {
-			join(path)
-		}
-	}, func(path []int) {
-		if !containsPath(paths, path) {
-			paths = append(paths, path)
-		}
-	})
-	return paths
-}
-
 func (d *Rule69Detours) connections(start, end int, walk func(int, int, func([]int)), emit func([]int)) {
 	prefixes, suffixes := d.prefixes[start], d.suffixes[end]
 	if prefixes == nil && suffixes == nil {

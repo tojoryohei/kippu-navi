@@ -5,7 +5,13 @@ export function createSplitResultStream(
     requestId: unknown;
     capability: string;
     mode: string;
-    result: { normal?: unknown; replacements?: unknown; results: unknown[] };
+    result: {
+      normal?: unknown;
+      replacements?: unknown;
+      results: unknown[];
+      replace?: boolean;
+      provisional?: boolean;
+    };
   }) => void,
   requestId: unknown,
   capability: string,
@@ -18,6 +24,8 @@ export function createSplitResultStream(
   let replacements: unknown;
   let sent = false;
   let last = now();
+  let replace = false;
+  let provisional = false;
   function flush() {
     if (!pending.length) return;
     send({
@@ -25,10 +33,16 @@ export function createSplitResultStream(
       requestId,
       capability,
       mode,
-      result: { ...(!sent ? { normal, replacements } : {}), results: pending },
+      result: {
+        ...(!sent || replace ? { normal, replacements } : {}),
+        results: pending,
+        ...(replace ? { replace: true } : {}),
+        ...(provisional ? { provisional: true } : {}),
+      },
     });
     pending = [];
     sent = true;
+    replace = false;
     last = now();
   }
   return {
@@ -37,7 +51,15 @@ export function createSplitResultStream(
         normal: unknown;
         replacements?: unknown;
         results: unknown[];
+        replace?: boolean;
+        provisional?: boolean;
       };
+      if (result.replace) {
+        seen.clear();
+        pending = [];
+        replace = true;
+        provisional = Boolean(result.provisional);
+      }
       normal ??= result.normal;
       replacements ??= result.replacements;
       for (const plan of result.results) {
@@ -56,7 +78,8 @@ export function createSplitResultStream(
         if (seen.has(key)) continue;
         seen.add(key);
         pending.push(plan);
-        if (!sent || pending.length >= 50 || now() - last >= 100) flush();
+        if (replace || !sent || pending.length >= 50 || now() - last >= 100)
+          flush();
       }
     },
     flush,

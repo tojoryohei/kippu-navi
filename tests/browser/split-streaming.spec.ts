@@ -226,3 +226,190 @@ for (const mode of ["online", "offline"]) {
     });
   });
 }
+
+test("端末内探索の暫定結果は値下がりで置き換わり、完了後に同額案が揃う", async ({
+  page,
+  diagnostics,
+}) => {
+  diagnostics.expectFailure({
+    kind: "requestfailed",
+    url: /\/api\/split\/auto\/ticket/,
+    reason: "端末内計算の暫定表示を検証するためAPIを遮断",
+  });
+  await page.route("**/api/split/auto/ticket*", (route) => route.abort());
+  await page.addInitScript(() => {
+    const requests: {
+      request: Request;
+      worker: { onmessage: ((e: MessageEvent) => void) | null };
+    }[] = [];
+    const harness: Harness = {
+      sent: [],
+      reply: (data, old) => {
+        const entry = old ? requests[0] : requests.at(-1);
+        entry?.worker.onmessage?.(
+          new MessageEvent("message", {
+            data: { ...data, requestId: entry.request.payload.requestId },
+          }),
+        );
+      },
+    };
+    Object.assign(window, { streamHarness: harness });
+    window.Worker = class {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      constructor() {
+        setTimeout(() => {
+          this.onmessage?.(
+            new MessageEvent("message", {
+              data: { type: "environment_supported" },
+            }),
+          );
+          this.onmessage?.(
+            new MessageEvent("message", {
+              data: { type: "ready", capability: "ticket" },
+            }),
+          );
+        }, 0);
+      }
+      postMessage(request: Request) {
+        requests.push({ request, worker: this });
+        harness.sent.push(request);
+      }
+      terminate() {}
+    } as unknown as typeof Worker;
+  });
+  const url = `/split/auto/ticket?${new URLSearchParams({ from: "新茂原", to: "茂原" })}`;
+  await page.goto(url);
+  const send = async (data: Record<string, unknown>) =>
+    page.evaluate(async (payload) => {
+      (window as unknown as { streamHarness: Harness }).streamHarness.reply(
+        payload,
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    }, data);
+  const normal = {
+    totalAmount: 160,
+    segments: [
+      {
+        start: "新茂原",
+        end: "茂原",
+        path: ["新茂原", "茂原"],
+        via: ["外房"],
+        totalEigyoKilo: 29,
+        result: { Fare: 160 },
+      },
+    ],
+  };
+  const plan = (id: number, fare: number) => ({
+    totalAmount: fare,
+    segments: [
+      {
+        start: `候補${id}`,
+        end: "茂原",
+        path: [`候補${id}`, "茂原"],
+        via: ["外房"],
+        totalEigyoKilo: 29,
+        result: { Fare: fare },
+      },
+    ],
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { streamHarness: Harness }).streamHarness.sent
+            .length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await send({
+    type: "partial_result",
+    result: {
+      normal,
+      replace: true,
+      provisional: true,
+      results: [plan(1, 150)],
+    },
+  });
+  await expect(
+    page.getByText("計算中です。表示中の金額は暫定です。"),
+  ).toBeVisible();
+  await expect(page.getByText("候補1", { exact: true })).toBeVisible();
+  await send({
+    type: "partial_result",
+    result: {
+      normal,
+      replace: true,
+      provisional: true,
+      results: [plan(2, 140)],
+    },
+  });
+  await expect(page.getByText("候補2", { exact: true })).toBeVisible();
+  await expect(page.getByText("候補1", { exact: true })).toHaveCount(0);
+  await send({
+    type: "partial_result",
+    result: { normal, replace: true, results: [plan(2, 140), plan(3, 140)] },
+  });
+  await send({
+    type: "success_calculate_optimal_split_ticket",
+    result: { streamed: true },
+  });
+  await expect(
+    page.getByText("計算中です。表示中の金額は暫定です。"),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "他の1パターンを表示" }).click();
+  await expect(
+    page.getByRole("heading", { name: /^最安分割パターン/ }),
+  ).toHaveCount(2);
+});
+
+test("東京〜大宮の実WASMで、端末単独の確定結果とAPIの分割駅列から復元した9案が一致する", async ({
+  page,
+  diagnostics,
+}) => {
+  const stations = [
+    "赤羽",
+    "東十条",
+    "北赤羽",
+    "川口",
+    "西川口",
+    "蕨",
+    "浮間舟渡",
+    "戸田公園",
+    "（北）戸田",
+  ];
+  const url = "/split/auto/ticket?from=東京&to=大宮";
+  let offline = true;
+  diagnostics.expectFailure({
+    kind: "requestfailed",
+    url: /\/api\/split\/auto\/ticket/,
+    reason: "実WASMの端末内検索を確認するためAPIを遮断",
+  });
+  await page.route("**/api/split/auto/ticket*", (route) =>
+    offline
+      ? route.abort()
+      : route.fulfill({
+          json: {
+            normal: ["東京", "大宮"],
+            results: stations.map((station) => ["東京", station, "大宮"]),
+          },
+        }),
+  );
+  const plans = async () => {
+    await page.goto(url);
+    const more = page.getByRole("button", { name: "他の8パターンを表示" });
+    await expect(more).toBeVisible({ timeout: 30000 });
+    await expect(
+      page.getByText("計算中です。表示中の金額は暫定です。"),
+    ).toHaveCount(0);
+    await expect(page.getByText("10円安くなりました！")).toBeVisible();
+    await more.click();
+    const headings = page.getByRole("heading", { name: /^最安分割パターン/ });
+    await expect(headings).toHaveCount(9);
+    return headings.locator("..").allTextContents();
+  };
+  const local = await plans();
+  offline = false;
+  expect(await plans()).toEqual(local);
+});
