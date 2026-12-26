@@ -16,6 +16,17 @@ func applyProjectedEdits(original, path, origins []int, edits []pathEdit) []int 
 		return slices.Clone(original)
 	}
 	slices.SortFunc(edits, func(a, b pathEdit) int { return a.start - b.start })
+	// 投影が不要なら元の経路にそのまま置換を適用できる。
+	if origins == nil {
+		result := make([]int, 0, len(path))
+		start := 0
+		for _, edit := range edits {
+			result = append(result, path[start:edit.start]...)
+			result = append(result, edit.replacement...)
+			start = edit.end + 1
+		}
+		return append(result, path[start:]...)
+	}
 	touched := make([]bool, len(original))
 	for _, edit := range edits {
 		for i := edit.start + 1; i <= edit.end; i++ {
@@ -28,7 +39,7 @@ func applyProjectedEdits(original, path, origins []int, edits []pathEdit) []int 
 			touched[origins[edit.end]] = true
 		}
 	}
-	var result []int
+	result := make([]int, 0, len(path))
 	nextEdit := 0
 	for i := 0; i < len(path); {
 		if nextEdit < len(edits) && edits[nextEdit].start == i {

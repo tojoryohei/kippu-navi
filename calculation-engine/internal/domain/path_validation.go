@@ -16,15 +16,29 @@ func HasDuplicateStationExcept(path []int, excluded func(int) bool) bool {
 		return false
 	}
 
-	seen := make(map[int]struct{}, len(path)-1)
+	// 通常の駅IDはスタック上のビット集合で判定し、範囲外のIDにも対応する。
+	var seen [128]uint64
+	var other map[int]struct{}
 	for i, stationID := range path[:len(path)-1] {
 		if excluded != nil && excluded(i) {
 			continue
 		}
-		if _, exists := seen[stationID]; exists {
-			return true
+		if uint(stationID) < uint(len(seen)*64) {
+			word := stationID / 64
+			bit := uint64(1) << uint(stationID%64)
+			if seen[word]&bit != 0 {
+				return true
+			}
+			seen[word] |= bit
+		} else {
+			if other == nil {
+				other = make(map[int]struct{})
+			}
+			if _, ok := other[stationID]; ok {
+				return true
+			}
+			other[stationID] = struct{}{}
 		}
-		seen[stationID] = struct{}{}
 	}
 
 	if len(path) >= 3 && path[len(path)-1] == path[len(path)-3] &&
@@ -49,12 +63,15 @@ func HasDuplicateStationOnMixedRoute(path []int, isPrivateEdge func(int, int) bo
 		return false
 	}
 
-	privateEdges := make([]bool, len(path)-1)
+	var privateEdges []bool
 	var privateStations map[int]struct{}
 	for i, from := range path[:len(path)-1] {
 		to := path[i+1]
 		if !isPrivateEdge(from, to) {
 			continue
+		}
+		if privateEdges == nil {
+			privateEdges = make([]bool, len(path)-1)
 		}
 		privateEdges[i] = true
 		if i == 0 || !privateEdges[i-1] {
@@ -66,6 +83,9 @@ func HasDuplicateStationOnMixedRoute(path []int, isPrivateEdge func(int, int) bo
 		privateStations[to] = struct{}{}
 	}
 
+	if privateEdges == nil {
+		return HasDuplicateStation(path)
+	}
 	return HasDuplicateStationExcept(path, func(i int) bool {
 		return i > 0 && i < len(privateEdges) && privateEdges[i-1] && privateEdges[i]
 	})

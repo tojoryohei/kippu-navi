@@ -22,7 +22,8 @@ type RouteExtensionFareEvaluator func(path []int) (int, error)
 // 経路全体をキーにしたmapを使いますが、ハッシュ値だけは信頼せず、
 // 検索時に保存済みの入力経路とも完全一致を確認します。
 type RouteExtensionMatcher struct {
-	entries map[string]routeExtensionEntry
+	entries     map[string]routeExtensionEntry
+	maxInputLen int
 }
 
 type routeExtensionEntry struct {
@@ -83,6 +84,7 @@ func newRouteExtensionMatcher(rules []ticketdomain.RouteExtensionIDs, g graph.Gr
 			return nil, fmt.Errorf("経路延長対応表[%d]の出力経路: %w", i, err)
 		}
 
+		matcher.maxInputLen = max(matcher.maxInputLen, len(input))
 		key := extensionPathKey(input)
 		if _, exists := matcher.entries[key]; exists {
 			return nil, fmt.Errorf("経路延長対応表[%d]で入力経路が重複しています", i)
@@ -166,7 +168,8 @@ func (m *RouteExtensionMatcher) Match(path []int) ([]int, bool) {
 // MatchEither は入力経路の正方向または逆方向に一致する延長経路を返します。
 // 対応表は片方向だけ保持し、逆方向に一致した場合は出力経路を反転します。
 func (m *RouteExtensionMatcher) MatchEither(path []int) ([]int, bool) {
-	if m == nil {
+	// 長い経路は駅列を文字列化・反転する前に登録の有無が分かる。
+	if m == nil || len(path) > m.maxInputLen {
 		return nil, false
 	}
 	if extended, ok := m.Match(path); ok {
@@ -253,16 +256,10 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 	}
 
 	candidates := make([][]int, 0, 8)
-	seen := make(map[string]struct{})
 	addCandidate := func(candidate []int) {
-		if len(candidate) < 2 || hasDuplicateTicketStation(candidate, g) {
+		if len(candidate) < 2 || containsPath(candidates, candidate) || hasDuplicateTicketStation(candidate, g) {
 			return
 		}
-		key := extensionPathKey(candidate)
-		if _, exists := seen[key]; exists {
-			return
-		}
-		seen[key] = struct{}{}
 		candidates = append(candidates, append([]int(nil), candidate...))
 	}
 	addWithExtensions := func(base []int) {
@@ -301,7 +298,7 @@ func SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(
 		}
 	}
 	if best != nil {
-		if extensionPathKey(best) == extensionPathKey(path) {
+		if slices.Equal(best, path) {
 			return best, before, nil
 		}
 		return best, append([]int(nil), best...), nil

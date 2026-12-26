@@ -461,3 +461,16 @@ func TestOverlapExpandsOnlyAffectedEdges(t *testing.T) {
 		}
 	}
 }
+
+func TestSectionMatchKeepsPriorityAndDirection(t *testing.T) {
+	c := &SpecificSectionCorrector{rules: []specificSectionRule{
+		{from: []string{"A", "B", "C"}, validBefore: []string{"X"}, validAfter: []string{"Y"}},
+		{from: []string{"C", "B", "A"}, validBefore: []string{"Y"}, validAfter: []string{"X"}},
+		{from: []string{"C", "D", "A"}, validBefore: []string{"Y"}, validAfter: []string{"X"}},
+	}}
+	got := c.matches([]string{"Y", "C", "B", "A", "X", "Y", "C", "D", "A", "X"})
+	want := []sectionMatch{{0, 1, 3, true}, {2, 6, 8, false}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("一致区間=%v 期待=%v", got, want)
+	}
+}

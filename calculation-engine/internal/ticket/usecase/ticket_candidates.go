@@ -24,6 +24,7 @@ type ticketCandidates struct {
 	trees    map[treeKey]graph.DestinationTree
 	shared   *sync.Map
 	scratch  graph.TreeScratch
+	leg      []int
 	centers  map[int][]int
 	visited  []bool
 	dfsPaths atomic.Uint64
@@ -139,13 +140,15 @@ func (c *ticketCandidates) legsTo(start int, key treeKey) [][]int {
 		if start != end && t.Next[start] == 0 {
 			continue
 		}
-		path := []int{start}
+		path := append(c.leg[:0], start)
 		for x := start; x != end; {
 			x = int(t.Next[x]) - 1
 			path = append(path, x)
 		}
+		// 2種類の最短経路が重なる場合は1本だけを保存する。
+		c.leg = path
 		if !containsPath(paths, path) {
-			paths = append(paths, path)
+			paths = append(paths, slices.Clone(path))
 		}
 	}
 	return paths
