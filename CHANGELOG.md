@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.7.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.4...kippu-navi-v6.7.0) (2026-12-26)
+
+
+### Features
+
+* 乗車券の自動分割検索に拡張ダイクストラ法を導入 ([#1501](https://github.com/tojoryohei/kippu-navi/issues/1501)) ([de1d708](https://github.com/tojoryohei/kippu-navi/commit/de1d70898e41fa5899499f9612cf0190b507bc75))
+
 ## [6.6.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.3...kippu-navi-v6.6.4) (2026-12-26)
 
 
