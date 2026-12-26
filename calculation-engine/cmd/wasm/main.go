@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"syscall/js"
 	"time"
 	"unsafe"
@@ -910,8 +911,10 @@ type ticketSplitResultResponse struct {
 }
 
 type ticketSplitClientResponse struct {
-	Normal  ticketSplitResultResponse   `json:"normal"`
-	Results []ticketSplitResultResponse `json:"results"`
+	Replace     bool                        `json:"replace,omitempty"`
+	Provisional bool                        `json:"provisional,omitempty"`
+	Normal      ticketSplitResultResponse   `json:"normal"`
+	Results     []ticketSplitResultResponse `json:"results"`
 }
 
 func unsplitTicketResponse(fare ticketusecase.RouteTicketFare, result *ticketusecase.CalculationResult, start, end int) ticketSplitResultResponse {
@@ -938,101 +941,129 @@ func calculateUnsplitTicket(search *ticketusecase.SearchOptimalSplit, start, end
 }
 
 func reconstructAndCalculateTicket(this js.Value, args []js.Value) interface{} {
-	return reconstructTicket(this, args, false)
+	// APIの全駅列をまとめて受け取り、分割前の運賃と各区間の券面を共有する。
+	// 従来の1駅列だけの呼び出しも受け付ける。
+	raw := []byte(args[0].String())
+	var paths [][]string
+	if err := json.Unmarshal(raw, &paths); err != nil {
+		var single []string
+		if err := json.Unmarshal(raw, &single); err != nil {
+			return routeTicketError(fmt.Errorf("経路の解析に失敗しました: %w", err))
+		}
+		paths = [][]string{single}
+	}
+	if len(paths) == 0 || len(paths[0]) < 2 {
+		return routeTicketError(errors.New("少なくとも2駅が必要です"))
+	}
+	first := paths[0]
+	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
+	var out *ticketOutput
+	for _, names := range paths {
+		if len(names) < 2 || names[0] != first[0] || names[len(names)-1] != first[len(first)-1] {
+			return routeTicketError(errors.New("各経路の発着駅を揃えてください"))
+		}
+		ids := make([]int, len(names))
+		for i, name := range names {
+			id, ok := ticketFullGraph.GetID(name)
+			if !ok {
+				return routeTicketError(fmt.Errorf("駅が見つかりません: %s", name))
+			}
+			ids[i] = id
+		}
+		if out == nil {
+			a, b := ids[0], ids[len(ids)-1]
+			fare, res, err := calculateUnsplitTicket(search, a, b)
+			if err != nil {
+				return automaticSplitError(err)
+			}
+			out = newTicketOutput(search, unsplitTicketResponse(fare, res, a, b), resultCallback(args, 1))
+		}
+		out.send(ids, false, false)
+		if out.err != nil {
+			break
+		}
+	}
+	return out.finish()
 }
 
-func reconstructTicket(this js.Value, args []js.Value, corrected bool) interface{} {
-	splitStationsJson := args[0].String()
+// 検索中と確定後で、同じ駅対の券面と同額経路を使い回す。
+type ticketOutput struct {
+	search  *ticketusecase.SearchOptimalSplit
+	normal  ticketSplitResultResponse
+	cache   map[[2]int][]ticketSplitSegmentResponse
+	emit    func(any)
+	results []ticketSplitResultResponse
+	err     error
+}
 
-	var splitNames []string
-	if err := json.Unmarshal([]byte(splitStationsJson), &splitNames); err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error":"JSONの解析に失敗しました: %v"}`, err))
+func newTicketOutput(search *ticketusecase.SearchOptimalSplit, normal ticketSplitResultResponse, emit func(any)) *ticketOutput {
+	return &ticketOutput{search: search, normal: normal, cache: make(map[[2]int][]ticketSplitSegmentResponse), emit: emit}
+}
+
+func (o *ticketOutput) segments(a, b int) ([]ticketSplitSegmentResponse, error) {
+	key := [2]int{a, b}
+	if cached, ok := o.cache[key]; ok {
+		return cached, nil
 	}
-
-	if len(splitNames) < 2 {
-		return js.ValueOf(`{"error":"少なくとも2駅が必要です"}`)
-	}
-
-	splitIDs := make([]int, len(splitNames))
-	for i, name := range splitNames {
-		id, ok := ticketFullGraph.GetID(name)
-		if !ok {
-			return js.ValueOf(fmt.Sprintf(`{"error":"駅が見つかりません: %s"}`, name))
-		}
-		splitIDs[i] = id
-	}
-
-	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
-
-	normalFare, normalFareResult, err := calculateUnsplitTicket(search, splitIDs[0], splitIDs[len(splitIDs)-1])
+	candidates, err := o.search.GetCheapestTicketSegments(a, b)
 	if err != nil {
-		return automaticSplitError(err)
+		return nil, err
 	}
-	normalResult := unsplitTicketResponse(normalFare, normalFareResult, splitIDs[0], splitIDs[len(splitIDs)-1])
-
-	var allSegCandidates [][]ticketusecase.TicketSplitSegment
-	for i := 0; i < len(splitIDs)-1; i++ {
-		segs, err := search.GetCheapestTicketSegments(splitIDs[i], splitIDs[i+1])
-		if err != nil {
-			return automaticSplitError(err)
+	result := make([]ticketSplitSegmentResponse, 0, len(candidates))
+	for _, seg := range candidates {
+		path, calculated, via := ticketSplitPresentation(seg)
+		names := make([]string, len(path))
+		for i, id := range path {
+			names[i] = ticketFullGraph.GetName(id)
 		}
-		allSegCandidates = append(allSegCandidates, segs)
+		result = append(result, ticketSplitSegmentResponse{
+			Path: names, Via: via, Result: calculated, TotalEigyoKilo: calculated.TotalEigyoKilo,
+			Start: ticketFullGraph.GetName(a), End: ticketFullGraph.GetName(b),
+		})
 	}
+	o.cache[key] = result
+	return result, nil
+}
 
-	emit := resultCallback(args, 1)
-	var clientResults []ticketSplitResultResponse
-	visitCombinations(allSegCandidates, func(combo []ticketusecase.TicketSplitSegment) {
-		var apiSegments []ticketSplitSegmentResponse
-		totalAmount := 0
+func (o *ticketOutput) send(ids []int, provisional, replace bool) {
+	if o.err != nil {
+		return
+	}
+	choices := make([][]ticketSplitSegmentResponse, len(ids)-1)
+	for i := range choices {
+		choices[i], o.err = o.segments(ids[i], ids[i+1])
+		if o.err != nil {
+			return
+		}
+	}
+	visitCombinations(choices, func(combo []ticketSplitSegmentResponse) {
+		plan := ticketSplitResultResponse{Segments: combo}
 		for _, seg := range combo {
-			correctedPath, correctedResult, viaNames := ticketSplitPresentation(seg)
-
-			pathNames := make([]string, len(correctedPath))
-			for k, id := range correctedPath {
-				pathNames[k] = ticketFullGraph.GetName(id)
-			}
-			var eigyo domain.DeciKilo
-			if correctedResult != nil {
-				eigyo = correctedResult.TotalEigyoKilo
-			}
-			fare := correctedResult.TotalAmount()
-			presentedResult := seg.Result
-			if corrected {
-				presentedResult = correctedResult
-			}
-			totalAmount += fare
-
-			apiSegments = append(apiSegments, ticketSplitSegmentResponse{
-				Path:           pathNames,
-				Via:            viaNames,
-				Result:         presentedResult,
-				TotalEigyoKilo: eigyo,
-				Start:          ticketFullGraph.GetName(seg.StartStationID),
-				End:            ticketFullGraph.GetName(seg.EndStationID),
-			})
+			plan.TotalAmount += seg.Result.TotalAmount()
 		}
-		plan := ticketSplitResultResponse{TotalAmount: totalAmount, Segments: apiSegments}
-		if emit != nil {
-			emit(ticketSplitClientResponse{Normal: normalResult, Results: []ticketSplitResultResponse{plan}})
-		} else {
-			clientResults = append(clientResults, plan)
+		if o.emit == nil {
+			// visitCombinations はコールバックのたびに同じ配列を書き換える。
+			plan.Segments = slices.Clone(combo)
+			o.results = append(o.results, plan)
+			return
 		}
+		o.emit(ticketSplitClientResponse{Normal: o.normal, Results: []ticketSplitResultResponse{plan}, Provisional: provisional, Replace: replace})
+		replace = false
 	})
-	if emit != nil {
+}
+
+func (o *ticketOutput) finish() interface{} {
+	if o.err != nil {
+		return automaticSplitError(o.err)
+	}
+	if o.emit != nil {
 		return js.ValueOf(`{"streamed":true}`)
 	}
-
-	resp := ticketSplitClientResponse{
-		Normal:  normalResult,
-		Results: clientResults,
-	}
-
-	respJSON, err := json.Marshal(resp)
+	data, err := json.Marshal(ticketSplitClientResponse{Normal: o.normal, Results: o.results})
 	if err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error":"JSONの生成に失敗しました: %v"}`, err))
+		return routeTicketError(err)
 	}
-
-	return js.ValueOf(string(respJSON))
+	return js.ValueOf(string(data))
 }
 
 func main() {
@@ -1402,122 +1433,26 @@ func calculateOptimalSplitTicket(this js.Value, args []js.Value) interface{} {
 
 	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
 
-	if len(args) > 4 && args[4].Type() == js.TypeFunction {
-		var failure string
-		_, err := search.ExecuteWithOptions(startID, endID, maxSections, lockedStations, func(path []int) {
-			if failure != "" {
-				return
-			}
-			names := make([]string, len(path))
-			for i, id := range path {
-				names[i] = ticketFullGraph.GetName(id)
-			}
-			data, _ := json.Marshal(names)
-			response := reconstructTicket(this, []js.Value{js.ValueOf(string(data)), args[4]}, true).(js.Value).String()
-			var status struct {
-				Error string `json:"error"`
-			}
-			_ = json.Unmarshal([]byte(response), &status)
-			failure = status.Error
-		})
-		if err != nil {
-			return automaticSplitError(err)
-		}
-		if failure != "" {
-			return routeTicketError(errors.New(failure))
-		}
-		return js.ValueOf(`{"streamed":true}`)
-	}
+	search.EnableFareBounds()
 	normalFare, normalFareResult, err := calculateUnsplitTicket(search, startID, endID)
 	if err != nil {
 		return automaticSplitError(err)
 	}
-	bestResultPaths, err := search.ExecuteWithOptions(startID, endID, maxSections, lockedStations)
+	out := newTicketOutput(search, unsplitTicketResponse(normalFare, normalFareResult, startID, endID), resultCallback(args, 4))
+	var progress func([]int, bool)
+	if out.emit != nil {
+		progress = func(path []int, replace bool) { out.send(path, true, replace) }
+	}
+	// 未送信の暫定案も含めて確定集合を先頭から送り直す。
+	first := true
+	_, err = search.ExecuteWithProgress(startID, endID, maxSections, lockedStations, progress, func(path []int) {
+		out.send(path, false, first)
+		first = false
+	})
 	if err != nil {
 		return automaticSplitError(err)
 	}
-
-	var clientResults []ticketSplitResultResponse
-
-	for _, splitIDs := range bestResultPaths {
-		var allSegCandidates [][]ticketusecase.TicketSplitSegment
-		for i := 0; i < len(splitIDs)-1; i++ {
-			segs, err := search.GetCheapestTicketSegments(splitIDs[i], splitIDs[i+1])
-			if err != nil {
-				continue
-			}
-			allSegCandidates = append(allSegCandidates, segs)
-		}
-		if len(allSegCandidates) != len(splitIDs)-1 {
-			continue
-		}
-
-		var combinations [][]ticketusecase.TicketSplitSegment
-		var current []ticketusecase.TicketSplitSegment
-		var backtrack func(depth int)
-		backtrack = func(depth int) {
-			if depth == len(allSegCandidates) {
-				combo := make([]ticketusecase.TicketSplitSegment, len(current))
-				copy(combo, current)
-				combinations = append(combinations, combo)
-				return
-			}
-			for _, seg := range allSegCandidates[depth] {
-				current = append(current, seg)
-				backtrack(depth + 1)
-				current = current[:len(current)-1]
-			}
-		}
-		if len(allSegCandidates) > 0 {
-			backtrack(0)
-		}
-
-		for _, combo := range combinations {
-			var apiSegments []ticketSplitSegmentResponse
-			totalAmount := 0
-			for _, seg := range combo {
-				correctedPath, correctedResult, viaNames := ticketSplitPresentation(seg)
-
-				pathNames := make([]string, len(correctedPath))
-				for k, id := range correctedPath {
-					pathNames[k] = ticketFullGraph.GetName(id)
-				}
-				var eigyo domain.DeciKilo
-				if correctedResult != nil {
-					eigyo = correctedResult.TotalEigyoKilo
-				}
-				fare := correctedResult.TotalAmount()
-				totalAmount += fare
-
-				apiSegments = append(apiSegments, ticketSplitSegmentResponse{
-					Path:           pathNames,
-					Via:            viaNames,
-					Result:         correctedResult,
-					TotalEigyoKilo: eigyo,
-					Start:          ticketFullGraph.GetName(seg.StartStationID),
-					End:            ticketFullGraph.GetName(seg.EndStationID),
-				})
-			}
-			clientResults = append(clientResults, ticketSplitResultResponse{
-				TotalAmount: totalAmount,
-				Segments:    apiSegments,
-			})
-		}
-	}
-
-	normalResult := unsplitTicketResponse(normalFare, normalFareResult, startID, endID)
-
-	resp := ticketSplitClientResponse{
-		Normal:  normalResult,
-		Results: clientResults,
-	}
-
-	respJSON, err := json.Marshal(resp)
-	if err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error":"JSONの生成に失敗しました: %v"}`, err))
-	}
-
-	return js.ValueOf(string(respJSON))
+	return out.finish()
 }
 
 func routeTicketError(err error) interface{} {

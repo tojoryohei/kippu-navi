@@ -24,15 +24,16 @@ function check(invoke) {
   assert.equal(completion.error, undefined);
   assert.equal(completion.streamed, true);
   const expected = collected.data || collected;
-  const actual = chunks.flatMap(chunk => chunk.results);
+  const finals = chunks.filter(chunk => !chunk.provisional);
+  const actual = finals.flatMap(chunk => chunk.results);
   assert.deepEqual(sorted(actual), sorted(expected.results));
-  assert.deepEqual(chunks[0].normal, expected.normal);
+  assert.deepEqual((finals[0] ?? chunks[0]).normal, expected.normal);
   assert.equal(new Set(actual.map(p => p.totalFare ?? p.totalAmount)).size, 1);
-  return expected;
+  return { ...expected, chunks };
 }
 
 test('オフラインの乗車券・定期券・IC定期券で逐次結果と全件結果が一致する', () => {
-  for (const [maxSplits, forbidden] of [[0, []], [1, []], [0, ['赤羽']]]) {
+  for (const [maxSplits, forbidden] of [[1, []], [0, ['赤羽']]]) {
     check(callback => globalThis.calculateOptimalSplitTicket('東京', '大宮', maxSplits, JSON.stringify(forbidden), callback));
   }
   for (const [isIc, months] of [[false, 1], [true, 6]]) {
@@ -46,11 +47,26 @@ test('オフラインの乗車券・定期券・IC定期券で逐次結果と全
   }
 });
 
+test('東京〜大宮では通し券、値下がり、確定の順に表示を置き換える', () => {
+  const { chunks } = check(cb => globalThis.calculateOptimalSplitTicket('東京', '大宮', 0, '[]', cb));
+  const firstFinal = chunks.findIndex(chunk => !chunk.provisional);
+  assert.ok(firstFinal > 0);
+  assert.ok(chunks.slice(firstFinal).every(chunk => !chunk.provisional));
+  assert.deepEqual(chunks.filter(c => c.replace).map(c => [!!c.provisional, c.results[0].totalAmount]), [
+    [true, 620], [true, 610], [false, 610],
+  ]);
+  const lastUpdate = chunks.findLastIndex(c => c.provisional && c.replace);
+  const plans = events => events.flatMap(c => c.results);
+  assert.deepEqual(plans(chunks.slice(lastUpdate, firstFinal)), plans(chunks.slice(firstFinal)));
+});
+
 test('オンラインの詳細復元で乗車券・定期券・IC定期券の全解が一致する', () => {
-  check(callback => globalThis.reconstructAndCalculateTicket(JSON.stringify(['東京', '大宮']), callback));
-  const via = check(callback => globalThis.reconstructAndCalculateTicket(JSON.stringify(['荻窪', '新大阪']), callback));
-  assert.equal(via.normal.totalAmount, 8980);
-  assert.equal(via.results[0].totalAmount, 8980);
+  for (const [from, to, fare] of [['函館', '東森', 1210], ['荻窪', '新大阪', 8980]]) {
+    const { normal, results } = check(cb => globalThis.reconstructAndCalculateTicket(JSON.stringify([from, to]), cb));
+    assert.equal(normal.totalAmount, fare);
+    assert.ok(results.length > 0);
+    for (const plan of results) assert.equal(plan.totalAmount, fare);
+  }
   for (const isIc of [false, true]) check(callback => globalThis.reconstructAndCalculate(JSON.stringify(['新茂原', '茂原']), 1, isIc, callback));
 });
 

@@ -1,7 +1,10 @@
 import { useEngineState, useEngineReload } from "@/lib/use-engine-state";
 import { createResourceDiagnostics } from "@/lib/resource-diagnostics";
 import { exceptionDiagnostics } from "@/lib/error-diagnostics";
-import { appendSplitResults } from "@/lib/append-split-results";
+import {
+  appendSplitResults,
+  replaceSplitResults,
+} from "@/lib/append-split-results";
 import { useState, useTransition, useEffect, useRef, useCallback } from "react";
 import {
   useForm,
@@ -759,10 +762,15 @@ export default function SplitForm({
           return;
         if (type === "partial_result") {
           setResult((current) =>
-            appendSplitResults(
-              current,
-              adaptWasmResponseToSplitFareResult(result),
-            ),
+            result.replace
+              ? replaceSplitResults(
+                  current,
+                  adaptWasmResponseToSplitFareResult(result),
+                )
+              : appendSplitResults(
+                  current,
+                  adaptWasmResponseToSplitFareResult(result),
+                ),
           );
         } else if (
           type === "success" ||
@@ -1386,6 +1394,11 @@ export default function SplitForm({
         {isCalculating && !result && (
           <p className="py-5 border-t text-center text-gray-500">
             計算中です...
+          </p>
+        )}
+        {isCalculating && result && (
+          <p className="py-3 text-center text-gray-500" role="status">
+            計算中です。表示中の金額は暫定です。
           </p>
         )}
         <div

@@ -3,8 +3,8 @@ import ArticleLayout from "@/layouts/article-layout.astro";
 
 const sources = [
   {
-    title: "きっぷナビ：乗車券の自動検索で候補経路を選ぶ実装",
-    url: "https://github.com/tojoryohei/kippu-navi/blob/d022d4257529211fa945e6086ca61c9cbfad949a/calculation-engine/internal/ticket/usecase/search_optimal_split.go",
+    title: "きっぷナビ：乗車券の自動検索で分割駅を探す実装",
+    url: "https://github.com/tojoryohei/kippu-navi/blob/main/calculation-engine/internal/ticket/usecase/split_dijkstra.go",
   },
   {
     title: "JR東日本：きっぷのルール（適用会社・基準日の案内）",
@@ -41,7 +41,7 @@ const sources = [
         <tr>
           <td>分割・経路自動検索</td>
           <td>
-            乗車駅・降車駅から候補経路を探索し、条件内の分割と通しの金額を比較します。
+            乗車駅と降車駅を指定し、分けて買う場合と通しで買う場合の金額を比べます。
           </td>
           <td>全国のあらゆる迂回経路・割引商品の最小価格。</td>
         </tr>
@@ -65,7 +65,7 @@ const sources = [
     乗車券の自動検索で、運賃計算に使う距離が最短になるのは名古屋経由です。一方、美濃太田・多治見経由はこの距離が7.5km長く、通しの乗車券は安くなります。最短経路だけで分割駅を探すと、分ける前から安いこちらの経路を比較できません。
   </p>
   <p>
-    そこで、候補には最短から7.5km長い経路までを含めます。乗車駅・降車駅が特定都区市内などの区域にあり、市内の中心駅までの距離が7.5kmを超える場合には、その距離まで迂回の幅を広げます。発着両側が該当するときは長い方を使います。
+    自動検索では、通しで買う場合と、途中の駅で乗車券を分けて買う場合の合計額を比べます。分割駅を探す際に、最短経路からの迂回距離に一律の上限は設けません。各区間で比較するのは、きっぷナビが乗車券1枚の運賃計算で候補にする経路です。
   </p>
   <p>
     乗る列車が決まっているなら、<a href="/split/route/ticket">経路入力検索</a>

@@ -695,19 +695,22 @@ onmessage = async (e: MessageEvent) => {
           ),
         );
         if (response.error) throw new Error(response.error);
+      } else if (isTicket) {
+        const response = JSON.parse(
+          workerSelf.reconstructAndCalculateTicket(
+            JSON.stringify(splitPaths),
+            stream.accept,
+          ),
+        );
+        if (response.error) throw new Error(response.error);
       } else {
         for (const path of splitPaths) {
-          const json = isTicket
-            ? workerSelf.reconstructAndCalculateTicket(
-                JSON.stringify(path),
-                stream.accept,
-              )
-            : workerSelf.reconstructAndCalculate(
-                JSON.stringify(path),
-                months,
-                isIc,
-                stream.accept,
-              );
+          const json = workerSelf.reconstructAndCalculate(
+            JSON.stringify(path),
+            months,
+            isIc,
+            stream.accept,
+          );
           const response = JSON.parse(json);
           if (response.error) throw new Error(response.error);
         }

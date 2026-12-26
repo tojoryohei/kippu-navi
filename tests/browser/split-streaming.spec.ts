@@ -101,8 +101,8 @@ for (const mode of ["online", "offline"]) {
         },
       ],
     };
-    const plan = (id: number) => ({
-      totalAmount: 150,
+    const plan = (id: number, fare = 150) => ({
+      totalAmount: fare,
       segments: [
         {
           start: `候補${id}`,
@@ -110,7 +110,7 @@ for (const mode of ["online", "offline"]) {
           path: [`候補${id}`, "茂原"],
           via: ["外房"],
           totalEigyoKilo: 29,
-          result: { Fare: 150 },
+          result: { Fare: fare },
         },
       ],
     });
@@ -161,9 +161,35 @@ for (const mode of ["online", "offline"]) {
       await expect(
         page.getByRole("heading", { name: "計算結果", exact: true }),
       ).toHaveCount(0);
+      const provisional =
+        page.getByText("計算中です。表示中の金額は暫定です。");
+      if (mode === "offline") {
+        await test.step("値下がりした暫定案で前の案を置き換える", async () => {
+          const preview = (id: number, fare: number) =>
+            send({
+              type: "partial_result",
+              result: {
+                normal,
+                replace: true,
+                provisional: true,
+                results: [plan(id, fare)],
+              },
+            });
+          await preview(3, 160);
+          await expect(provisional).toBeVisible();
+          await expect(page.getByText("候補3", { exact: true })).toBeVisible();
+          await preview(1, 150);
+          await expect(page.getByText("10円安くなりました！")).toBeVisible();
+          await expect(page.getByText("候補3", { exact: true })).toHaveCount(0);
+        });
+      }
       await send({
         type: "partial_result",
-        result: { normal, results: [plan(1), plan(2)] },
+        result: {
+          normal,
+          replace: mode === "offline",
+          results: [plan(1), plan(2)],
+        },
       });
       for (const stale of [
         { type: "error", error: "旧リクエストのエラー" },
@@ -194,6 +220,7 @@ for (const mode of ["online", "offline"]) {
             : "success",
         result: { streamed: true },
       });
+      await expect(provisional).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: "乗車券を計算", exact: true }),
       ).toBeEnabled();
@@ -226,3 +253,53 @@ for (const mode of ["online", "offline"]) {
     });
   });
 }
+
+test("東京〜大宮の実WASMで、端末単独の確定結果とAPIの分割駅列から復元した9案が一致する", async ({
+  page,
+  diagnostics,
+}) => {
+  const stations = [
+    "赤羽",
+    "東十条",
+    "北赤羽",
+    "川口",
+    "西川口",
+    "蕨",
+    "浮間舟渡",
+    "戸田公園",
+    "（北）戸田",
+  ];
+  const url = "/split/auto/ticket?from=東京&to=大宮";
+  let offline = true;
+  diagnostics.expectFailure({
+    kind: "requestfailed",
+    url: /\/api\/split\/auto\/ticket/,
+    reason: "実WASMの端末内検索を確認するためAPIを遮断",
+  });
+  await page.route("**/api/split/auto/ticket*", (route) =>
+    offline
+      ? route.abort()
+      : route.fulfill({
+          json: {
+            normal: ["東京", "大宮"],
+            results: stations.map((station) => ["東京", station, "大宮"]),
+          },
+        }),
+  );
+  const plans = async () => {
+    await page.goto(url);
+    const more = page.getByRole("button", { name: "他の8パターンを表示" });
+    await expect(more).toBeVisible({ timeout: 30000 });
+    await expect(
+      page.getByText("計算中です。表示中の金額は暫定です。"),
+    ).toHaveCount(0);
+    await expect(page.getByText("10円安くなりました！")).toBeVisible();
+    await more.click();
+    const headings = page.getByRole("heading", { name: /^最安分割パターン/ });
+    await expect(headings).toHaveCount(9);
+    return headings.locator("..").allTextContents();
+  };
+  const local = await plans();
+  offline = false;
+  expect(await plans()).toEqual(local);
+});
