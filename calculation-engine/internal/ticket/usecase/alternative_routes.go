@@ -90,10 +90,10 @@ func (c *ticketCandidates) osakaPassage(path []int) bool {
 	return true
 }
 
-func (c *ticketCandidates) detourCandidates(a, b int, base [][]int, add func([]int, string)) {
+func (c *ticketCandidates) detourCandidates(a, b int, base [][]int, add, addCity func([]int, string)) {
 	limit := c.limit(a, b)
 	// 各脚の営業キロ最短は擬制キロ最短より長くなるため、結合後も上限を確認する。
-	offer := func(p []int, kind string) {
+	offerWithinLimit := func(p []int, kind string) {
 		if containsPath(base, p) {
 			return
 		}
@@ -110,6 +110,8 @@ func (c *ticketCandidates) detourCandidates(a, b int, base [][]int, add func([]i
 			add(p, kind)
 		}
 	}
+	// 市内の接続で実際の経路が長くなっても、中心駅からの運賃計算距離は
+	// 短くなることがあるため、接続後の全長では候補を絞らない。
 	starts, ends := c.endpoints(a), c.endpoints(b)
 	for _, from := range starts {
 		for _, to := range ends {
@@ -117,7 +119,7 @@ func (c *ticketCandidates) detourCandidates(a, b int, base [][]int, add func([]i
 				continue
 			}
 			for _, p := range c.shortest(from.center, to.center, domain.Other) {
-				c.connectCities(a, b, from, to, p, "", offer)
+				c.connectCities(a, b, from, to, p, "", addCity)
 			}
 			// 市内接続と会社境界の変更を同時に必要とする場合もある。
 			allowance := limit
@@ -129,17 +131,17 @@ func (c *ticketCandidates) detourCandidates(a, b int, base [][]int, add func([]i
 			}
 			c.viaWaypoints(from.center, to.center, allowance, func(path []int, via string) {
 				if !hasDuplicateTicketStation(path, c.graph) {
-					c.connectCities(a, b, from, to, path, via, offer)
+					c.connectCities(a, b, from, to, path, via, addCity)
 				}
 			})
 		}
 	}
 
-	c.viaWaypoints(a, b, limit, offer)
+	c.viaWaypoints(a, b, limit, offerWithinLimit)
 	for _, p := range base {
 		if c.allBarrierFree(p) {
 			for _, e := range c.routes.FeeExits {
-				c.viaEdge(a, b, e.FromID, e.ToID, e.GiseiKilo, limit, func(p []int) { offer(p, "バリアフリー料金回避") })
+				c.viaEdge(a, b, e.FromID, e.ToID, e.GiseiKilo, limit, func(p []int) { offerWithinLimit(p, "バリアフリー料金回避") })
 			}
 			break
 		}

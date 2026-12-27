@@ -100,7 +100,7 @@ func (c *ticketCandidates) baseWithSources(a, b int, allTies bool, trace *survey
 			trace.legs = shortestSources(trace.legs, legs)
 		}
 		if x != y && len(legs) > 0 {
-			legs = c.addAlternatives(legs, x, y, legSources)
+			legs = c.addAlternatives(legs, x, y, legSources, nil)
 		}
 		for i, p := range legs {
 			if trace != nil {
@@ -117,7 +117,7 @@ func (c *ticketCandidates) baseWithSources(a, b int, allTies bool, trace *survey
 			trace.paths = append(trace.paths, "第69条接続＋"+legKind)
 		}
 	})
-	paths = c.addAlternatives(paths, a, b, sources)
+	paths = c.addAlternatives(paths, a, b, sources, nil)
 	c.sectionCandidates(a, b, func(path []int, kind string) {
 		if containsPath(paths, path) || hasDuplicateTicketStation(path, c.graph) || validatePhysicalPath(c.graph, path) != nil {
 			return

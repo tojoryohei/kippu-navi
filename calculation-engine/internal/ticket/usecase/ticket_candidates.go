@@ -167,7 +167,7 @@ func (c *ticketCandidates) joinShortest(path, stops []int, offer func([]int)) {
 	}
 }
 
-func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, sources *[]string) [][]int {
+func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, sources *[]string, cityPaths *[][]int) [][]int {
 	add := func(p []int, kind string) {
 		if !containsPath(paths, p) && !hasDuplicateTicketStation(p, c.graph) && validatePhysicalPath(c.graph, p) == nil {
 			paths = append(paths, p)
@@ -211,7 +211,15 @@ func (c *ticketCandidates) addAlternatives(paths [][]int, start, end int, source
 			add(p, "会社加算回避")
 		}
 	}
-	c.detourCandidates(start, end, paths, add)
+	addCity := add
+	if cityPaths != nil {
+		addCity = func(p []int, kind string) {
+			// 最短経路などと同じ駅列でも、市内接続で生成できたことを重複排除前に記録する。
+			*cityPaths = append(*cityPaths, p)
+			add(p, kind)
+		}
+	}
+	c.detourCandidates(start, end, paths, add, addCity)
 	return paths
 }
 

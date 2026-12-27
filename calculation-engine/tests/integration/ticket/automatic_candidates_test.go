@@ -58,6 +58,8 @@ func TestAutomaticTicketAlternatives(t *testing.T) {
 		{"須波", "坂", 1170},
 		{"須波", "矢野", 1170},
 		{"穂積", "高蔵寺", 1170}, {"井原市", "児島", 3740},
+		// 市内の接続後に距離上限を超える経路。山手〜兵庫は会社境界の変更も必要。
+		{"御幣島", "福山", 4070}, {"山手", "兵庫", 8960},
 		// 距離上限外の熱海経由、同距離で新宿側を通る御殿場経由、辰野を避ける塩尻経由。
 		{"渋川", "高津", 10450}, {"荻窪", "新大阪", 8980}, {"下地", "飯森", 5570},
 		{"井原市", "土師", 4840}, {"奥新川", "田沢湖", 4180}, {"国府津", "岡崎", 4510}, {"国府津", "刈谷", 4840},
@@ -75,8 +77,11 @@ func TestAutomaticTicketAlternatives(t *testing.T) {
 				if !ok || table != ref {
 					t.Fatalf("事前計算=%d 参照=%d 区分=%s", table, ref, mode)
 				}
-				if ((tc.from == "井原市" && tc.to == "児島") || tc.from == "下曽根") && mode != usecase.LowerFare {
+				if tc.from == "井原市" && tc.to == "児島" && mode != usecase.LowerFare {
 					t.Fatalf("追加探索区分=%s", mode)
+				}
+				if tc.from == "下曽根" && tc.to == "阿蘇" && mode != usecase.NoExtra {
+					t.Fatalf("市内接続だけで最安にならず、追加探索区分=%s", mode)
 				}
 				fare, _, err := search.CalculateUnsplitTicket(a, b, calculator)
 				if err != nil || fare.Fare != tc.fare || table != fare.Fare {
@@ -150,6 +155,9 @@ func TestSurveyCandidateSources(t *testing.T) {
 		{"沼津", "北戸田", 2740, "第69条接続＋市内限定接続＋会社境界経由"},
 		{"沼津", "尾久", 2380, "第69条接続＋延長区間回避"},
 		{"本川内", "現川", 340, "第157条接続"},
+		// 横浜市内で戸塚へ接続し、浦上側から着駅に戻ると通常の距離上限を超える。
+		{"山手", "道ノ尾", 15690, "第157条接続"},
+		{"本郷台", "（長）高田", 15690, "第157条接続"},
 		{"須波", "坂", 1170, "迂回区間内直接接続"},
 		{"東京", "神田", 160, "擬制キロ最短"},
 		{"函館", "東森", 1210, "第69条接続＋擬制キロ最短"},
