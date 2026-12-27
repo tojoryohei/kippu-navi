@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.7.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.7.0...kippu-navi-v6.7.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* 乗車券1枚の自動検索で市内接続と経由駅による最安経路の取りこぼしを修正 ([#1509](https://github.com/tojoryohei/kippu-navi/issues/1509)) ([8de25f6](https://github.com/tojoryohei/kippu-navi/commit/8de25f6a52ddd9250cb50774b39041fef8b4e193))
+
 ## [6.7.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.6.4...kippu-navi-v6.7.0) (2026-12-26)
 
 
