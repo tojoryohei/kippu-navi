@@ -60,15 +60,16 @@ func (c *ticketCandidates) sectionCandidates(a, b int, add func([]int, string)) 
 			continue
 		}
 		if stop.selection {
-			// 第157条は着駅側だけを補い、元の駅対のDFS探索幅を維持する。
+			// 第157条は着駅側だけを補う。市内接続の候補には結合後の全長制限をかけない。
 			branch := tail[0]
 			paths := c.shortest(a, branch, domain.Other)
 			if len(paths) == 0 {
 				continue
 			}
-			for _, leg := range c.addAlternatives(paths, a, branch, nil) {
+			var cityPaths [][]int
+			for _, leg := range c.addAlternatives(paths, a, branch, nil, &cityPaths) {
 				p := slices.Concat(leg, tail[1:])
-				if c.withinLimit(p, a, b) {
+				if containsPath(cityPaths, leg) || c.withinLimit(p, a, b) {
 					add(p, "第157条接続")
 				}
 			}

@@ -93,7 +93,7 @@ func validateWaypointGroups(groups []usecase.WaypointGroup) error {
 }
 
 // 全国調査で自動生成するのは会社境界駅・御殿場を単独で経由するグループ。
-// それ以外はDFSの結果から手動で選んだ経由順と発着駅を引き継ぐ。
+// それ以外は手動で登録した経由順と発着駅を引き継ぐ。
 func checkRegistry(g *graph.RailwayGraph) ([]usecase.WaypointGroup, error) {
 	data, err := os.ReadFile(waypointPath)
 	if err != nil {
@@ -119,8 +119,7 @@ func checkRegistry(g *graph.RailwayGraph) ([]usecase.WaypointGroup, error) {
 				}
 			}
 		}
-		id, _ := g.GetID(group.Via[0])
-		if len(group.Via) > 1 || !slices.Contains(routes.Waypoints, id) {
+		if group.IsManual(g, routes) {
 			manual = append(manual, group)
 		}
 	}

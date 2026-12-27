@@ -33,7 +33,7 @@ func compareRow(g *graph.RailwayGraph, a int, row surveyRow, base func(int, int)
 		if !ok || p.From != row.Origin {
 			return result, fmt.Errorf("旧調査の駅対が不正です: %v", p)
 		}
-		if p.Mode == usecase.LowerFare || p.Mode == usecase.LowerVia {
+		if p.Mode == usecase.LowerFare || p.Mode == usecase.LowerVia || p.Mode == usecase.LowerManual {
 			lower[b] = true
 		}
 	}
