@@ -34,21 +34,30 @@ func TestDestinationResume(t *testing.T) {
 			case 2:
 				return usecase.NoExtra, math.MaxInt, ""
 			}
-			return usecase.NoExtra, 500, "擬制キロ最短"
+			return usecase.LowerManual, 500, "手動登録（X→Y）"
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		row, err := readRow(dir, 0)
-		if err != nil || !reflect.DeepEqual(called[:], want) || !reflect.DeepEqual(row.Fares, []int32{math.MaxInt32, 300, math.MaxInt32, 500, math.MaxInt32}) || len(row.Pairs) != 1 || row.Pairs[0].To != "B" || !reflect.DeepEqual(p.snapshot(), map[string]int{"DFS": 1, "運賃なし": 1, "擬制キロ最短": 1}) || !reflect.DeepEqual(p.snapshot(), row.Counts) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		pairs := []surveyPair{
+			{From: "A", To: "B", Mode: usecase.LowerFare},
+			{From: "A", To: "D", Mode: usecase.LowerManual},
+		}
+		counts := map[string]int{"DFS": 1, "運賃なし": 1, "手動登録（X→Y）": 1}
+		if !reflect.DeepEqual(called[:], want) || !reflect.DeepEqual(row.Fares, []int32{math.MaxInt32, 300, math.MaxInt32, 500, math.MaxInt32}) ||
+			!reflect.DeepEqual(row.Pairs, pairs) || !reflect.DeepEqual(p.snapshot(), counts) || !reflect.DeepEqual(row.Counts, counts) {
 			t.Fatalf("calls=%v row=%+v err=%v", called, row, err)
 		}
 	}
 	run([]int{0, 1, 1, 1, 0})
-	for _, f := range []string{"0.json", "destinations/0/3.json"} {
+	for _, f := range []string{"0.json", "destinations/0/1.json"} {
 		if err := os.Remove(filepath.Join(dir, f)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	run([]int{0, 0, 0, 1, 0})
+	run([]int{0, 1, 0, 0, 0})
 }

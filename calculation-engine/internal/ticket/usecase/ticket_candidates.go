@@ -39,7 +39,7 @@ func (u *SearchOptimalSplit) candidates() *ticketCandidates {
 	}
 	u.initRoutes.Do(func() {
 		u.routes = graph.NewTicketRoutes(u.graph)
-		u.waypoints = indexWaypoints(u.graph)
+		u.waypoints = indexWaypoints(u.graph, u.routes)
 	})
 	c.routes = u.routes
 	return c

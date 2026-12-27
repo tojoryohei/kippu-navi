@@ -4,6 +4,7 @@ import (
 	"calculation-engine/internal/domain"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -11,9 +12,10 @@ import (
 type ExtraSearch string
 
 const (
-	NoExtra   ExtraSearch = ""
-	LowerFare ExtraSearch = "lower"
-	LowerVia  ExtraSearch = "via"
+	NoExtra     ExtraSearch = ""
+	LowerFare   ExtraSearch = "lower"
+	LowerVia    ExtraSearch = "via"
+	LowerManual ExtraSearch = "manual"
 )
 
 type ticketBest struct {
@@ -162,7 +164,7 @@ func (c *ticketCandidates) extend(a, b int, best ticketBest, paths [][]int) tick
 
 func (c *ticketCandidates) evaluate(a, b int, allTies bool) ticketBest {
 	best, paths := c.base(a, b, allTies)
-	best, paths = c.compareWaypoints(a, b, best, paths, false)
+	paths = c.compareRegistered(a, b, &best, paths, false)
 	// 各券の復元時は、同額の別経路を列挙する。
 	if allTies {
 		best = c.extend(a, b, best, paths)
@@ -170,47 +172,48 @@ func (c *ticketCandidates) evaluate(a, b int, allTies bool) ticketBest {
 	return best
 }
 
-// 調査は登録表に依存せず全経由駅を試す。通常は該当する成分間だけ距離上限を外す。
-func (c *ticketCandidates) compareWaypoints(a, b int, best ticketBest, paths [][]int, survey bool) (ticketBest, [][]int) {
+// 通常検索は該当する全グループ、全国調査は単独経由の全探索に含まれない手動登録だけを試す。
+func (c *ticketCandidates) compareRegistered(a, b int, best *ticketBest, paths [][]int, manualOnly bool) [][]int {
 	if len(paths) == 0 {
-		return best, paths
+		return paths
 	}
-	visit := func(via, reverse []int) {
-		offer := func(p []int) {
-			if containsPath(paths, p) || hasDuplicateTicketStation(p, c.graph) || validatePhysicalPath(c.graph, p) != nil {
-				return
-			}
-			paths = append(paths, p)
-			before := best.amount()
-			best.consider(c.evaluator, p)
-			if survey && best.amount() < before {
-				best.source = c.graph.GetName(via[0])
-			}
+	for _, w := range c.waypoints {
+		if (manualOnly && !w.manual) || w.side[a] == 0 || w.side[a] != -w.side[b] {
+			continue
 		}
-		// 荻窪〜御殿場など、最短経路木の向きで同距離の別経路が選ばれる。
-		// 反転した経路も元の方向で接続を検証してから運賃を計算する。
-		c.viaStations(a, b, via, offer)
-		c.viaStations(b, a, reverse, func(p []int) {
-			slices.Reverse(p)
-			offer(p)
-		})
-	}
-	if survey {
-		for _, v := range c.routes.Waypoints {
-			visit([]int{v}, []int{v})
+		via, reverse := w.via, w.reverse
+		if w.side[a] < 0 {
+			via, reverse = reverse, via
 		}
-	} else {
-		for _, w := range c.waypoints {
-			if w.side[a] != 0 && w.side[a] == -w.side[b] {
-				if w.side[a] > 0 {
-					visit(w.via, w.reverse)
-				} else {
-					visit(w.reverse, w.via)
-				}
+		before := best.amount()
+		paths = c.compareVia(a, b, via, reverse, best, paths)
+		if manualOnly && best.amount() < before {
+			names := make([]string, len(via))
+			for i, id := range via {
+				names[i] = c.graph.GetName(id)
 			}
+			best.source = "手動登録（" + strings.Join(names, "→") + "）"
 		}
 	}
-	return best, paths
+	return paths
+}
+
+func (c *ticketCandidates) compareVia(a, b int, via, reverse []int, best *ticketBest, paths [][]int) [][]int {
+	offer := func(p []int) {
+		if containsPath(paths, p) || hasDuplicateTicketStation(p, c.graph) || validatePhysicalPath(c.graph, p) != nil {
+			return
+		}
+		paths = append(paths, p)
+		best.consider(c.evaluator, p)
+	}
+	// 荻窪〜御殿場など、最短経路木の向きで同距離の別経路が選ばれる。
+	// 反転した経路も元の方向で接続を検証してから運賃を計算する。
+	c.viaStations(a, b, via, offer)
+	c.viaStations(b, a, reverse, func(p []int) {
+		slices.Reverse(p)
+		offer(p)
+	})
+	return paths
 }
 
 func (c *ticketCandidates) viaStations(a, b int, via []int, offer func([]int)) {
@@ -261,14 +264,29 @@ func (w *FareWorker) Survey(a, b int) (ExtraSearch, int) {
 // SurveyWithSource は同額なら先に最安額を出した候補を採用する。LowerVia の生成元は経由駅名。
 func (w *FareWorker) SurveyWithSource(a, b int) (ExtraSearch, int, string) {
 	c := w.c
-	base, paths := c.baseWithSources(a, b, false, &w.trace)
-	via, paths := c.compareWaypoints(a, b, base, paths, true)
-	full := c.extend(a, b, via, paths)
+	best, paths := c.baseWithSources(a, b, false, &w.trace)
+	if len(paths) == 0 {
+		return NoExtra, best.amount(), best.source
+	}
 	mode := NoExtra
-	if full.amount() < via.amount() {
+	for _, id := range c.routes.Waypoints {
+		via := []int{id}
+		before := best.amount()
+		paths = c.compareVia(a, b, via, via, &best, paths)
+		if best.amount() < before {
+			mode = LowerVia
+			best.source = c.graph.GetName(id)
+		}
+	}
+	full := c.extend(a, b, best, paths)
+	if full.amount() < best.amount() {
 		mode = LowerFare
-	} else if via.amount() < base.amount() {
-		mode = LowerVia
+	}
+	// 同額なら従来の調査結果を優先し、手動経由を自動生成の対象に混ぜない。
+	before := full.amount()
+	c.compareRegistered(a, b, &full, paths, true)
+	if full.amount() < before {
+		mode = LowerManual
 	}
 	return mode, full.amount(), full.source
 }

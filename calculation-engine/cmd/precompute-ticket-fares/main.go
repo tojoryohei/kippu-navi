@@ -192,14 +192,19 @@ func run(args []string) (runErr error) {
 	if compare {
 		return compareSaved(ticketSearchGraph, batch, args[2], os.Stdout)
 	}
-	if resume {
-		return resumeSurvey(ticketSearchGraph, batch, args[2])
-	}
-	if outputServerBin == "--survey" {
-		return survey(ticketSearchGraph, batch)
-	}
-	if _, err := checkRegistry(ticketSearchGraph); err != nil {
+	manual, err := checkRegistry(ticketSearchGraph)
+	if err != nil {
 		return err
+	}
+	if resume || outputServerBin == "--survey" {
+		hash, err := inputHash(manual)
+		if err != nil {
+			return err
+		}
+		if resume {
+			return resumeSurvey(ticketSearchGraph, batch, args[2], hash)
+		}
+		return surveyAt(ticketSearchGraph, batch, hash)
 	}
 	log.Println("物理グラフの全点対最短経路を事前計算しています...")
 	physicalDistGisei := make([]uint16, numStations*numStations)
@@ -297,7 +302,7 @@ func run(args []string) (runErr error) {
 	if err := search.ValidateSplitFareBounds(baseFares, physicalDistGisei); err != nil {
 		return err
 	}
-	if err := verifyLocalSurvey(baseFares, numStations); err != nil {
+	if err := verifyLocalSurvey(baseFares, numStations, manual); err != nil {
 		return err
 	}
 

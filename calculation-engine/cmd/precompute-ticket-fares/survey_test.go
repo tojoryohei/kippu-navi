@@ -62,9 +62,10 @@ func TestSurveyInputs(t *testing.T) {
 		}
 	}
 	write("go.mod")
+	var manual []usecase.WaypointGroup
 	hash := func() string {
 		t.Helper()
-		v, err := inputHash()
+		v, err := inputHash(manual)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,6 +77,12 @@ func TestSurveyInputs(t *testing.T) {
 	write("article.md")
 	if hash() != initial {
 		t.Fatal("生成物やテストの更新で再調査が必要になりました")
+	}
+	manual = []usecase.WaypointGroup{{Via: []string{"X", "Y"}, A: []string{"A"}, B: []string{"B"}}}
+	withManual := hash()
+	manual[0].Via = []string{"Y", "X"}
+	if withManual == initial || hash() == withManual {
+		t.Fatal("手動登録の追加または経由順の変更が検出できません")
 	}
 	for _, path := range []string{"internal/graphdata/edges.json", "internal/ticket/usecase/correction.go"} {
 		before := hash()
@@ -92,7 +99,7 @@ func TestCompareSavedFares(t *testing.T) {
 		g.GetOrAddID(s)
 	}
 	row := surveyRow{Origin: "A", Fares: []int32{0, 500, 400, 500, 2147483647}, Pairs: []surveyPair{
-		{From: "A", To: "B", Mode: usecase.LowerFare},
+		{From: "A", To: "B", Mode: usecase.LowerManual},
 		{From: "A", To: "C", Mode: usecase.LowerFare},
 		{From: "A", To: "D", Mode: "tie"},
 	}}

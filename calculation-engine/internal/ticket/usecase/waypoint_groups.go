@@ -16,6 +16,15 @@ type WaypointGroup struct {
 	B   []string `json:"b"`
 }
 
+// IsManual は全国調査で再生成する単独の会社境界駅・御殿場経由以外を識別する。
+func (group WaypointGroup) IsManual(g graph.Graph, routes *graph.TicketRoutes) bool {
+	if len(group.Via) != 1 {
+		return true
+	}
+	id, ok := g.GetID(group.Via[0])
+	return !ok || !slices.Contains(routes.Waypoints, id)
+}
+
 //go:embed waypoint_groups.json
 var waypointData []byte
 
@@ -35,9 +44,10 @@ type waypointIndex struct {
 	via, reverse []int
 	side         []int8
 	components   int8
+	manual       bool
 }
 
-func indexWaypoints(g graph.Graph) []waypointIndex {
+func indexWaypoints(g graph.Graph, routes *graph.TicketRoutes) []waypointIndex {
 	var index []waypointIndex
 groups:
 	for _, group := range waypointGroups() {
@@ -54,7 +64,10 @@ groups:
 			i = len(index)
 			reverse := slices.Clone(via)
 			slices.Reverse(reverse)
-			index = append(index, waypointIndex{via: via, reverse: reverse, side: make([]int8, g.NumStations())})
+			index = append(index, waypointIndex{
+				via: via, reverse: reverse, side: make([]int8, g.NumStations()),
+				manual: group.IsManual(g, routes),
+			})
 		}
 		w := &index[i]
 		w.components++

@@ -22,8 +22,12 @@ import (
 
 const surveyRoot = "data/precomputed/ticket-survey"
 
-func inputHash() (string, error) {
+func inputHash(manual []usecase.WaypointGroup) (string, error) {
 	h := sha256.New()
+	// 登録表のうち手動登録だけが調査の入力。自動生成分の更新後も同じ結果を照合する。
+	if err := json.NewEncoder(h).Encode(manual); err != nil {
+		return "", err
+	}
 	for _, root := range []string{"go.mod", "cmd/precompute-ticket-fares", "internal/domain", "internal/graphdata", "internal/ticket"} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -189,14 +193,6 @@ func checkDFSFares(g *graph.RailwayGraph, w *usecase.FareWorker, a int, row surv
 	return missed
 }
 
-func survey(g *graph.RailwayGraph, batch *usecase.FareBatch) error {
-	hash, err := inputHash()
-	if err != nil {
-		return err
-	}
-	return surveyAt(g, batch, hash)
-}
-
 func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) error {
 	dir := filepath.Join(surveyRoot, hash)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -244,7 +240,11 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 	if firstErr != nil {
 		return firstErr
 	}
-	current, err := inputHash()
+	manual, err := checkRegistry(g)
+	if err != nil {
+		return err
+	}
+	current, err := inputHash(manual)
 	if err != nil {
 		return err
 	}
@@ -253,10 +253,6 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 	}
 	if missed.Load() > 0 {
 		return fmt.Errorf("DFSで安くなった%d駅対の経由駅を登録して再実行してください", missed.Load())
-	}
-	manual, err := checkRegistry(g)
-	if err != nil {
-		return err
 	}
 	var via []surveyPair
 	for _, row := range parts {
@@ -276,13 +272,13 @@ func surveyAt(g *graph.RailwayGraph, batch *usecase.FareBatch, hash string) erro
 
 // ローカルの調査結果がある場合は、出力前に全駅対の金額を照合する。
 // デプロイ環境には調査の中間ファイルを持ち込まない。
-func verifyLocalSurvey(fares []int32, n int) error {
+func verifyLocalSurvey(fares []int32, n int, manual []usecase.WaypointGroup) error {
 	if _, err := os.Stat(surveyRoot); os.IsNotExist(err) {
 		return nil
 	} else if err != nil {
 		return err
 	}
-	hash, err := inputHash()
+	hash, err := inputHash(manual)
 	if err != nil {
 		return err
 	}

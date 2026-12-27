@@ -17,11 +17,7 @@ import (
 
 // 入力の変更が並列化と保存処理だけだと確認した旧版と現行版の組だけを許可する。
 // 互換性の確認記録は調査ディレクトリと同様にローカルで管理する。
-func resumeSurvey(g *graph.RailwayGraph, batch *usecase.FareBatch, src string) error {
-	hash, err := inputHash()
-	if err != nil {
-		return err
-	}
+func resumeSurvey(g *graph.RailwayGraph, batch *usecase.FareBatch, src, hash string) error {
 	old := filepath.Base(filepath.Clean(src))
 	dst := filepath.Join(surveyRoot, hash)
 	if old != hash {
@@ -113,8 +109,13 @@ func parallelOrigin(g *graph.RailwayGraph, batch *usecase.FareBatch, a int, dir 
 			return err
 		}
 		r := &results[b]
-		if json.Unmarshal(data, r) != nil || r.From != row.Origin || r.To != g.GetName(b) || r.Source == "" || r.Fare <= 0 || r.Mode != usecase.NoExtra && r.Mode != usecase.LowerFare && r.Mode != usecase.LowerVia {
+		if json.Unmarshal(data, r) != nil || r.From != row.Origin || r.To != g.GetName(b) || r.Source == "" || r.Fare <= 0 {
 			return fmt.Errorf("着駅 %s の保存データが不正です", g.GetName(b))
+		}
+		switch r.Mode {
+		case usecase.NoExtra, usecase.LowerFare, usecase.LowerVia, usecase.LowerManual:
+		default:
+			return fmt.Errorf("着駅 %s の探索区分が不正です", g.GetName(b))
 		}
 		p.resumed++
 		p.counts[r.Source]++
