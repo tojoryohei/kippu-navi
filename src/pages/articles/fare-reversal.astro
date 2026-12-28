@@ -1,0 +1,389 @@
+---
+import ArticleRoute from "@/components/article-route.astro";
+import OnumaMoriMap from "@/components/onuma-mori-map.astro";
+import ArticleLayout from "@/layouts/article-layout.astro";
+import { fareRecords } from "@/lib/data-catalog";
+import { fareCalculationHref } from "@/lib/fare-route-link";
+
+const minamiNagayama = fareRecords.find(
+  (r) =>
+    r.ticketType === "乗車券" &&
+    r.category === "調整運賃" &&
+    r.from === "ほしみ" &&
+    r.to === "南永山" &&
+    r.path.includes("富良野"),
+)!;
+const toMinamiNagayama = minamiNagayama.path;
+const comparisons = [
+  { caption: "旅客営業規則に基づく運賃（調整前）", adjusted: false },
+  {
+    caption: "調整運賃を適用（きっぷナビの計算結果）",
+    adjusted: true,
+  },
+];
+---
+
+<ArticleLayout slug="fare-reversal">
+  <h2 id="city">札幌市内から出発するとき、どの駅からの距離で計算する？</h2>
+  <p>
+    札幌市内のほしみ駅から、札幌、滝川、富良野、旭川を経て石北本線の南永山駅まで行くとします。降りる駅を一つ先の東旭川駅に変えると、運賃をどの駅から計算するかが変わります。
+  </p>
+  <p>
+    この経路で札幌駅から南永山駅までの営業キロは199.1kmです。200kmを超えないので、実際に乗るほしみ駅から運賃を計算します。ほしみ
+    → 札幌の15.3kmを足すと、全区間の営業キロは214.4kmです。
+  </p>
+  <p>
+    南永山から東旭川までの2.7kmを加えると、札幌駅からの営業キロは201.8kmです。200kmを超えるので、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/13.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第86条
+    </a>
+    の特定都区市内の制度が適用されます。ほしみ駅は「札幌市内」に含まれるので、ほしみ駅から乗っても、運賃は中心駅の札幌駅から計算します。
+  </p>
+
+  <ArticleRoute
+    label="ほしみと札幌は運賃計算上の札幌市内。東旭川まで延ばすと、調整前の運賃を計算する起点がほしみから札幌に変わる。"
+    routes={[
+      {
+        title: "調整前の運賃を計算する区間",
+        stations: ["ほしみ", "札幌", "南永山", "東旭川"],
+        highlight: ["札幌"],
+        area: { from: "ほしみ", to: "札幌", label: "札幌市内" },
+        bands: [
+          [
+            ["ほしみ", "札幌", "15.3km", "terminal"],
+            ["札幌", "南永山", "199.1km", "terminal"],
+            ["南永山", "東旭川", "2.7km", "terminal"],
+          ],
+          [["ほしみ", "南永山", "南永山まで 214.4km", "question"]],
+          [["札幌", "東旭川", "東旭川まで 201.8km"]],
+        ],
+      },
+    ]}
+  />
+  {comparisons.map(({ caption, adjusted }) => (
+    <div class:list={["overflow-x-auto", { "mt-6": adjusted }]}>
+      <table class="whitespace-nowrap">
+        <caption class="whitespace-normal">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">実際の発着駅</th>
+            <th scope="col">券面の発着駅</th>
+            <th scope="col">運賃計算の区間</th>
+            <th scope="col">計算区間の営業キロ</th>
+            <th scope="col">運賃</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">
+              <a href={fareCalculationHref(toMinamiNagayama, "乗車券")}>
+                ほしみ → 南永山
+              </a>
+            </th>
+            <td>ほしみ → 南永山</td>
+            {adjusted ? (
+              <td colspan="2" class="text-center!">
+                東旭川までの運賃を適用
+              </td>
+            ) : (
+              <>
+                <td>ほしみ → 南永山</td>
+                <td>214.4km</td>
+              </>
+            )}
+            <td class="whitespace-nowrap">
+              {adjusted ? (
+                <strong>
+                  {minamiNagayama.fare!.toLocaleString("ja-JP")}円
+                </strong>
+              ) : (
+                "5,170円"
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">
+              <a
+                href={fareCalculationHref(
+                  [...toMinamiNagayama, "東旭川"],
+                  "乗車券",
+                )}
+              >
+                ほしみ → 東旭川
+              </a>
+            </th>
+            <td>札幌市内 → 東旭川</td>
+            <td>札幌 → 東旭川</td>
+            <td>201.8km</td>
+            <td class="whitespace-nowrap">4,840円</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  ))}
+  <p>
+    東旭川まで足を延ばすと、乗車区間は2.7km長くなりますが、ほしみ〜札幌の15.3kmが計算から外れます。そのため、調整前は東旭川までのほうが330円安くなります。調整後は南永山までの運賃も4,840円になり、差がなくなります。
+  </p>
+  <p>
+    200kmを超えるかどうかは営業キロで判定しますが、運賃を計算するときは地方交通線の区間に換算キロを使います。このため、運賃計算キロは、ほしみ
+    → 南永山が220.6km、札幌 → 東旭川が208.2kmです。
+  </p>
+  <h3 id="article114">南永山までの運賃にも東旭川までの金額を使える</h3>
+  <p>
+    こうした運賃の逆転を解消するのが、旅客営業取扱基準規程第114条です。特定都区市内の駅から乗り、目的地が中心駅から営業キロで200km以内にあるとします。同じ経路をその先へ延ばして、初めて特定都区市内の制度が適用される駅を調べます。その駅までの運賃のほうが安ければ、目的地までの運賃にもその金額を使えます。
+  </p>
+  <p>
+    この例では、南永山までのほうが東旭川までより330円高いので、第114条を適用すると、
+    <strong>ほしみ → 南永山の運賃は4,840円</strong>
+    になります。運賃は東旭川までと同じでも、乗車券の着駅は南永山のままです。
+  </p>
+
+  <h2 id="barrier-free">
+    名古屋から豊橋までと、その先の二川までが同額になる理由
+  </h2>
+  <p>
+    東海道本線で名古屋から豊橋までの営業キロは72.4km、次の二川までなら79.3kmです。どちらも幹線の運賃表では71〜80kmの範囲に入り、調整前の運賃は1,340円です。
+  </p>
+  <p>
+    ただし、JR東海の鉄道駅バリアフリー料金の対象エリアは、名古屋から東に向かうと豊橋までです。豊橋までの乗車券には10円が加算されますが、二川まで通しで買うと対象エリアの外に出るので、豊橋までの分も含めてバリアフリー料金はかかりません。
+  </p>
+  <p>
+    そのまま10円を足すと、豊橋までが1,350円、二川までが1,340円になってしまいます。そこで、料金の加算で逆転が生じる区間には、あらかじめ調整運賃が設定されています。
+  </p>
+  <table>
+    <caption>名古屋駅からの発売額（大人の乗車券）</caption>
+    <thead>
+      <tr>
+        <th scope="col">着駅</th>
+        <th scope="col">運賃</th>
+        <th scope="col">バリアフリー料金</th>
+        <th scope="col">発売額</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">豊橋</th>
+        <td>1,330円</td>
+        <td>10円</td>
+        <td>
+          <strong>1,340円</strong>
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">二川</th>
+        <td>1,340円</td>
+        <td>0円</td>
+        <td>
+          <strong>1,340円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    豊橋までは運賃を10円引き下げてから、バリアフリー料金の10円を加えます。
+    <strong>実際の発売額はどちらも1,340円</strong>
+    で、二川まで買っても安くなりません。
+  </p>
+
+  <h2 id="higashimori">函館から東森へ。一駅先の森まで買うと380円安い</h2>
+  <p>
+    ここまでの2例では、運賃を調整すると手前の駅までと一駅先までが同額になりました。ところが、函館から大沼を経て、鹿部経由で東森へ向かうときは、一駅先の森まで買うほうが安くなります。
+  </p>
+
+  <OnumaMoriMap destination="東森" />
+  <table>
+    <caption>函館から鹿部経由で東森まで乗る場合の運賃</caption>
+    <thead>
+      <tr>
+        <th scope="col">乗車券の発着駅</th>
+        <th scope="col">運賃計算の経路</th>
+        <th scope="col">営業キロ</th>
+        <th scope="col">運賃</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">
+          <a href="/fare/ticket?route=函館[函館線]大沼[東森別線]東森">
+            函館 → 東森
+          </a>
+        </th>
+        <td>鹿部経由</td>
+        <td>60.5km</td>
+        <td>1,590円</td>
+      </tr>
+      <tr>
+        <th scope="row">
+          <a href="/fare/ticket?route=函館[函館線]大沼[東森別線]東森&mode=cheapest">
+            函館 → 森
+          </a>
+        </th>
+        <td>大沼公園経由</td>
+        <td>49.5km</td>
+        <td>
+          <strong>1,210円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    大沼から森までの函館本線には、鹿部を通る経路と大沼公園を通る経路があります。東森は鹿部を通る経路の途中にあるので、東森までの運賃は実際に乗る経路で計算します。
+  </p>
+  <p>
+    一駅先の森まで買うと、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第69条第1項第1号
+    </a>
+    により、大沼〜森間は距離の短い大沼公園経由で運賃を計算します。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/11.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      第158条第1項
+    </a>
+    により、森までの乗車券で鹿部経由の列車にも乗れます。この乗車券を使って東森で降りれば、東森まで買うより380円安くなります。
+  </p>
+
+  <h2 id="split">経路自動検索で「分割前」の運賃を最安モードで計算する理由</h2>
+  <p>
+    経路自動検索では、きっぷを分けたときの合計額を、1枚で乗れる最も安い運賃と比べます。降車駅の先まで買うほうが安い場合に、その乗車券を比較から外すと、分けて買うほうが安いと誤解しかねません。
+  </p>
+  <p>
+    例えば、先ほどの鹿部経由で「函館〜大沼」と「大沼〜東森」の2枚に分けると、680円と800円で合計1,480円です。東森までの1,590円と比べると110円安く見えますが、実際には
+    <a href="/split/route/ticket?route=函館[函館線]大沼[東森別線]東森&mode=cheapest&maxSplits=1">
+      森までの1枚を買うほうが270円安くなります
+    </a>
+    。
+  </p>
+
+  <h3>函館から東森まで、森経由と鹿部経由でどう違う？</h3>
+  <p>
+    函館から東森へは、
+    <a href="/fare/ticket?route=函館[函館線]森[東森別線]東森">
+      大沼公園を経て森まで行き、そこから一駅戻る経路
+    </a>
+    もあります。こちらは51.3kmで1,380円です。森を過ぎてから東森で降りるので、函館から森までの乗車券だけでは東森まで乗れません。
+  </p>
+  <p>
+    鹿部経由は60.5kmで、森経由より9.2km長くなります。通常の検索で調べる遠回りの上限は7.5kmなので、鹿部経由はその範囲を超えます。それでも、
+    <a href="/split/auto/ticket?from=函館&to=東森">
+      函館から東森までの自動検索
+    </a>
+    では、東森が第69条の迂回経路の途中駅なので、大沼から鹿部を回る経路も候補に加えます。分割前の運賃は、森までの乗車券を使う場合の1,210円です。
+  </p>
+
+  <h2 id="calculator">きっぷナビの計算結果の見方</h2>
+  <h3>調整運賃を使っても券面の発着駅は変わらない</h3>
+  <p>
+    きっぷナビでは、ほしみ〜南永山の4,840円と名古屋〜豊橋の1,330円を、どちらも
+    <a href="/data/fares">調整運賃</a>
+    として収録しています。経路が一致すると登録額を使い、バリアフリー料金がかかる場合は最後に加算します。
+  </p>
+  <p>
+    ほしみから南永山までの例では、調整後も券面は「ほしみ →
+    南永山」のままです。「札幌市内」発の乗車券にはならないので、
+    <strong>札幌駅で途中下車できます。</strong>
+  </p>
+  <h3>調整運賃がない場合は、先の駅まで買うほうが安いことも</h3>
+  <p>
+    調整運賃が登録されていない経路で、降車駅の先まで買うほうが安い場合、きっぷナビの「最安」モードでは、その駅まで区間を延ばした乗車券を表示します。
+  </p>
+  <h3>川崎から菊川へ行く途中に横浜で改札を出る場合</h3>
+  <p>
+    <a href="/fare/ticket?route=川崎[東海道]菊川">川崎から菊川まで</a>
+    東海道本線で行く経路には、調整運賃の登録がありません。
+  </p>
+  <p>
+    川崎駅は、運賃計算上は「横浜市内」に含まれます。中心駅の横浜駅から菊川駅までの営業キロは193.4kmで、200kmを超えません。そのため、菊川までの運賃は川崎駅からの204.0kmで計算します。
+  </p>
+  <p>
+    菊川の一駅先の掛川まで買うと、横浜駅からの営業キロは200.5kmです。ここで特定都区市内の制度が適用されます。川崎駅から乗っても、運賃は横浜駅から計算します。
+  </p>
+
+  <ArticleRoute
+    label="川崎と横浜は運賃計算上の横浜市内。掛川まで買うと計算の起点が横浜に変わる。"
+    routes={[
+      {
+        title: "運賃を計算する区間",
+        stations: ["川崎", "横浜", "菊川", "掛川"],
+        highlight: ["横浜"],
+        area: { from: "川崎", to: "横浜", label: "横浜市内" },
+        bands: [
+          [["川崎", "菊川", "菊川まで 204.0km", "terminal"]],
+          [["横浜", "掛川", "掛川まで 200.5km"]],
+        ],
+      },
+    ]}
+  />
+  <div class="overflow-x-auto">
+    <table class="whitespace-nowrap">
+      <caption class="whitespace-normal">
+        川崎から菊川まで乗る場合の計算結果
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">モード</th>
+          <th scope="col">券面の発着駅</th>
+          <th scope="col">運賃</th>
+          <th scope="col">横浜駅で途中下車をした場合</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">通常</th>
+          <td>川崎 → 菊川</td>
+          <td>3,820円</td>
+          <td>乗車券は有効のまま</td>
+        </tr>
+        <tr>
+          <th scope="row">最安</th>
+          <td>横浜市内 → 掛川</td>
+          <td>3,810円</td>
+          <td>乗車券は無効となる</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    掛川まで買って菊川で降りると、10円安くなります。ただし、発地の「横浜市内」には川崎駅も横浜駅も含まれるため、
+    <strong>横浜駅で改札を出ると、その先は無効になります。</strong>
+    横浜駅で途中下車してから同じ乗車券で菊川まで行きたい場合は、「川崎 →
+    菊川」の乗車券を選びます。
+  </p>
+  <h3>計算結果の発着駅が入力した駅と違うときは？</h3>
+  <p>
+    調整運賃が登録されていない経路でも、少し先まで買うと特定都区市内の制度が適用され、運賃が安くなることがあります。「最安」モードでは、中心駅からの営業キロが200kmを超えるように、発駅を手前に移したり、着駅を先に延ばしたりした乗車券も比べます。
+  </p>
+  <p>
+    区間を延ばすほうが安ければ、計算結果には
+    <strong>実際に買う乗車券の発着駅</strong>
+    が表示されます。入力した駅と異なる場合は、乗車券の一部だけを使います。
+  </p>
+  <ul>
+    <li>
+      <strong>券面の発駅が乗る駅より手前の場合</strong>
+      は、入力した駅から乗ります。これを
+      <a
+        href="https://www.jreast.co.jp/ryokaku/02_hen/04_syo/01_setsu/02.html"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        内方乗車
+      </a>
+      といいます。乗らなかった区間は後から使えません。
+    </li>
+    <li>
+      <strong>券面の着駅が目的地より先の場合</strong>
+      は、目的地で降りて旅行を終えます。途中下車が認められる駅なら、いったん改札を出た後も、有効期間内にその駅から先の区間を使えます。
+    </li>
+  </ul>
+</ArticleLayout>

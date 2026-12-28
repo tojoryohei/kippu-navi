@@ -1,144 +1,232 @@
 ---
+import ArticleMap from "@/components/article-map.astro";
+import OnumaMoriMap from "@/components/onuma-mori-map.astro";
+import ArticleFlow from "@/components/article-flow.astro";
 import ArticleLayout from "@/layouts/article-layout.astro";
 import { fareCalculationHref } from "@/lib/fare-route-link";
 
-const code =
-  "https://github.com/tojoryohei/kippu-navi/blob/36a2172fba536e0c34e3ac1a080c8ba2336ee278/calculation-engine";
-const sources = [
-  {
-    title: "JR東日本　大都市近郊区間内のみを利用する場合の特例",
-    url: "https://www.jreast.co.jp/kippu/1103.html",
-  },
-  {
-    title: "JR東日本　特定区間・新幹線と在来線が並行する区間の運賃計算",
-    url: "https://www.jreast.co.jp/kippu/1101.html",
-  },
-  {
-    title: "JR東日本　特定都区市内・東京山手線内発着の運賃計算",
-    url: "https://www.jreast.co.jp/kippu/1104.html",
-  },
-  {
-    title: "きっぷナビ　計算機で使う経路補正の適用順",
-    url: code + "/cmd/wasm/main.go#L1239",
-  },
-  {
-    title: "きっぷナビ　区間ごとの置き換え条件と補正禁止の処理",
-    url: code + "/internal/ticket/usecase/path_corrector.go",
-  },
-  {
-    title: "きっぷナビ　発着駅の特例を適用する順番",
-    url: code + "/internal/ticket/usecase/special_fare_rule_resolver.go",
-  },
-];
-const steps = [
-  ["suburban", "大都市近郊区間の経路を比較"],
-  ["overlap", "乗り換えで重なる区間を控除"],
-  ["kyushu", "小倉・博多での区間外乗車を反映"],
-  ["article69", "第69条の指定経路に置換"],
-  ["article157", "第157条の選択乗車を反映"],
-  ["article70", "第70条の太線区間を補正"],
+// 行き先は1から始まる判定番号、計算結果、またはエラー終了。
+type Destination = number | "result" | "error";
+// 処理を挟まず次の判定に進む分岐は、矢印だけを描く。
+type Branch = [action: string | null, target: Destination];
+type Decision = [question: string, yes: Branch, no: Branch];
+const decisions: Decision[] = [
+  [
+    "通常モードで、経路全体が同じ大都市近郊区間に収まる？",
+    [null, 2],
+    [null, 4],
+  ],
+  [
+    "入力経路に重複がある、または発駅と着駅が同じ？",
+    ["経路重複か同一発着駅のエラーで終了", "error"],
+    ["最安経路の候補を作る", 3],
+  ],
+  [
+    "同じ発着駅を結ぶ候補で、駅の並びが違う？",
+    [
+      "運賃、経路探索に使う距離、営業キロの順に比較。すべて同じなら入力経路を残す",
+      4,
+    ],
+    [null, 4],
+  ],
+  [
+    "新幹線の区間を並行する在来線の駅に置き換えると、折り返しと前後の接続が条件に合う？",
+    ["重なった往復分を控除する", 5],
+    [null, 5],
+  ],
+  [
+    "小倉・博多の前後で第43条の2の駅順・接続条件に合う？",
+    ["西小倉側・吉塚側・両側の3通りのうち、該当する分を控除する", 6],
+    [null, 6],
+  ],
+  ["補正禁止モード？", [null, 11], [null, 7]],
+  [
+    "第69条の駅順と前後の接続条件が一致し、置き換え先の途中駅が経路上にない？",
+    ["一致した部分を指定経路に置き換える", 8],
+    [null, 8],
+  ],
+  [
+    "第157条の選択乗車に該当する駅順で、前後の接続条件も一致し、置き換え先の途中駅が経路上にない？",
+    ["一致した部分を指定経路に置き換える", 9],
+    [null, 9],
+  ],
+  [
+    "第70条の太線区間を通過する、または太線区間の内外にまたがる？",
+    ["太線区間を通る部分を最短経路に置き換える", 10],
+    [null, 11],
+  ],
+  [
+    "経路補正によって、指定した東京〜上野間の新幹線に乗車できなくなる？",
+    ["指定区間のエラーで終了", "error"],
+    [null, 11],
+  ],
+  ["補正後の経路に重複がある？", ["経路重複エラーで終了", "error"], [null, 12]],
+  [
+    "通常モードで、判定する区間が同じ大都市近郊区間に収まる？",
+    [null, 13],
+    [null, 14],
+  ],
+  [
+    "特定都区市内・東京山手線内のいずれかの区域に、発駅と着駅の一方だけが含まれる？",
+    [
+      "区域内の駅に単駅指定がなければ、中心駅ともう一方の駅を結ぶ最短経路を探す",
+      14,
+    ],
+    [null, 14],
+  ],
+  [
+    "単駅指定を除いた発着駅で、経路と距離が特定都区市内・東京山手線内の特例（第86条・第87条）の条件に合う？",
+    ["特例を適用する側の中心駅を基準に運賃を計算する", "result"],
+    [null, 15],
+  ],
+  [
+    "発着駅の一方が単駅指定のない大阪か新大阪で、もう一方が姫路か、指定方面の姫路以遠？",
+    ["第88条の「大阪・新大阪」を使う", "result"],
+    [
+      "通常モードでは事後補正を反映し、指定した発着駅で運賃を計算する",
+      "result",
+    ],
+  ],
 ];
 const calculator = (stations: string) =>
   fareCalculationHref(stations.split(" "), "乗車券");
 ---
 
-<ArticleLayout slug="ticket-route-correction" sources={sources}>
+<ArticleLayout slug="ticket-route-correction">
   <p>
-    米原から京都まで新幹線に乗り、湖西線の列車に乗り換えて大津京へ。計算機には、実際に乗り換える「京都」を入力します。乗る距離は78.6kmですが、山科〜京都の往復分を差し引くので、運賃を計算する距離は67.6kmです。きっぷナビでは、乗る経路をもとに運賃計算用の経路を求めることを「経路補正」と呼んでいます。
+    福山から山陽新幹線で岡山へ行き、伯備線の列車に乗り換えて総社へ向かう場合は、経路に乗換駅の「岡山」を指定します。どの区間を運賃の計算から差し引くかは、きっぷナビが判定します。実際に乗る経路から運賃の計算に使う経路を求める処理を、きっぷナビでは「経路補正」と呼んでいます。
   </p>
 
-  <figure class="flow">
-    <figcaption>入力から乗車券の計算結果まで</figcaption>
-    <div class="node">乗る路線と乗換駅を入力する</div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="paths">
-      <div class="lane">
-        <strong>通常</strong>
-        <ol>
-          {steps.map(([id, label]) => (
-            <li>
-              <a href={`#${id}`}>{label}</a>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div class="lane">
-        <strong>補正禁止</strong>
-        <ol>
-          {steps.slice(1, 3).map(([id, label]) => (
-            <li>
-              <a href={`#${id}`}>{label}</a>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="node">
-      <a href="#validation">経路重複を確認する</a>
-    </div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="node">
-      <a href="#endpoints">発駅・着駅に都区市内や東京山手線内の特例を使うか</a>
-    </div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="paths">
-      <div class="lane">
-        <strong>通常モードで大都市近郊区間内完結</strong>
-        <a href="#suburban-zone">中心駅と区域外の駅を結ぶ経路</a>
-        で距離を調べ、特例を適用します。
-      </div>
-      <div class="lane">
-        <strong>それ以外の経路・補正禁止モード</strong>
-        発駅と着駅が属する区域から候補を作り、中心駅からの営業キロと区域の出入りを確認します。
-      </div>
-    </div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="node">
-      特定都区市内・東京山手線内の特例が成立しなければ、
-      大阪・新大阪の特例を確認
-    </div>
-    <div class="arrow" aria-hidden="true">
-      ↓
-    </div>
-    <div class="node">
-      <a href="#result">発売額・経由印字・有効日数を表示する</a>
-    </div>
-  </figure>
   <p>
-    計算機は図の上から順に条件を調べ、特例の条件に合う区間では、運賃の計算に使う経路を変更します。以下の運賃は、いずれも大人が割引を使わずに紙の普通乗車券を1枚買う場合の金額です。新幹線の特急料金は別にかかります。
+    図は、通常モードと補正禁止モードで乗車券1枚の運賃を計算するときの手順です。途中の判定を飛ばす場合は、図の左右の矢印をたどってください。
+  </p>
+  <div class="article-diagram flow">
+    {decisions.map(([question, yes, no], index) => (
+      <div class="decision" style={{ gridRow: index + 1 }}>
+        <div class="question">{question}</div>
+        <div class="fork" aria-hidden="true" />
+        <div class="branches">
+          {[yes, no].map(([action, target], branch) => {
+            const next = target === "result" ? decisions.length + 1 : target;
+            return (
+              <div
+                class:list={[
+                  "choice",
+                  { direct: action === null },
+                  { continues: target !== "error" },
+                  { skip: typeof next === "number" && next > index + 2 },
+                ]}
+              >
+                <span class="answer">{branch === 0 ? "はい" : "いいえ"}</span>
+                {action && (
+                  <span class={target === "error" ? "terminal" : "process"}>
+                    {action}
+                  </span>
+                )}
+                {target !== "error" && (
+                  <span class="sr-only">
+                    {target === "result"
+                      ? "計算結果へ"
+                      : `次の判定「${decisions[target - 1][0]}」へ`}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    ))}
+    <div class="terminal">計算結果</div>
+    {/* 途中の判定を飛ばす線は、通過する行の高さに追従させる。 */}
+    {decisions.map(([, yes, no], index) =>
+      [yes, no].map(([, target], branch) => {
+        const end = target === "result" ? decisions.length + 1 : target;
+        if (typeof end !== "number" || end < index + 3) return null;
+        return (
+          <span
+            aria-hidden="true"
+            class:list={["bypass", branch === 0 ? "left" : "right"]}
+            style={{ gridRow: `${index + 2} / ${end}` }}
+          />
+        );
+      }),
+    )}
+  </div>
+  <p>
+    図の上から順に条件を調べ、特例が適用される区間では運賃の計算に使う経路を変更します。以下の運賃は、いずれも大人が割引を使わずに紙の乗車券を1枚買う場合の金額です。新幹線の特急料金は別にかかります。
   </p>
 
   <h2 id="suburban">1. 大都市近郊区間内に収まるかを調べる</h2>
   <p>
-    はじめに、入力したJRの駅間がすべて同じ大都市近郊区間に属するかを調べます。該当すれば、同じ発着駅を結ぶ次の経路を順に求めます。同じ駅順になる候補は一つにまとめます。
+    JRの
+    <a
+      href="https://www.jreast.co.jp/kippu/1103.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      大都市近郊区間の特例
+    </a>
+    を使うと、実際に乗る経路より安い経路の運賃で乗車できます。対象は、同じ近郊区間の中だけを乗車券で移動し、経路が重複しない場合です。途中下車はできません。
+  </p>
+  <p>
+    通常モードでは、乗車駅と降車駅を変えずに、同じ近郊区間の中で最も安い経路を探します。途中で私鉄に乗る場合も、JRの区間がすべて同じ近郊区間に収まれば、私鉄との乗換駅はそのままに、ひと続きのJR区間ごとに経路を比べます。
+  </p>
+  <h3 id="suburban-candidates">どの経路を比べるか</h3>
+  <p>
+    経路を探すときは、幹線では営業キロを、地方交通線では営業キロの約1.1倍にあたる換算キロ（JR四国・JR九州では擬制キロ）を使います。幹線と地方交通線を乗り継ぐ場合は、その合計が運賃計算キロです。
+  </p>
+  <p>
+    同じ近郊区間内で、次の条件に合う経路を探します。駅の並びが同じ経路は一つにまとめます。
   </p>
   <ol>
+    <li>入力した経路。</li>
     <li>
-      幹線の営業キロと地方交通線の換算キロなどを織り込んだ運賃計算キロが最も短い経路。
+      上の方法で測った距離が最も短い経路。同じ長さの経路が複数あれば、営業キロが最も短いものを選びます。
     </li>
-    <li>営業キロが最も短い経路。</li>
-    <li>
-      電車特定区間内だけを通って到達できる場合、その中で営業キロが最も短い経路。
-    </li>
+    <li>地方交通線だけを通る経路のうち、営業キロが最も短いもの。</li>
+    <li>電車特定区間内だけを通る経路のうち、営業キロが最も短いもの。</li>
   </ol>
   <p>
-    それぞれの経路で特例を適用した後の大人運賃（割引なし）を計算し、一番安い経路を選びます。同額なら上のリストで先に出てきた経路を使います。途中で私鉄に乗る場合も、JRの部分がすべて同じ近郊区間なら比較の対象です。私鉄との接続駅はそのままにして、ひと続きのJR区間ごとに運賃を比べます。
+    地方交通線だけを通る場合や、全区間が電車特定区間に収まる場合は、使う運賃表が変わります。遠回りのほうが安くなることがあるので、こうした経路も調べます。
   </p>
+  <p>
+    大都市近郊区間の経路補正では、最も安い運賃が分かっても、まだ計算に使う経路が決まるとは限りません。同じ運賃になる経路が複数あるためです。
+  </p>
+  <p>
+    候補2〜4に加えて、入力した経路（候補1）も比較します。運賃も距離も同じであれば、入力した経路をそのまま使います。
+  </p>
+  <h3 id="suburban-comparison">運賃が同じときの選び方</h3>
+  <p>
+    経路ごとに該当する特例を適用して、割引なしの大人運賃を計算します。まず、入力した経路と候補2を比べます。次に、残った経路を候補3と比べ、最後に候補4と比べます。条件に合う経路がなければ、その候補は飛ばします。
+  </p>
+  <ArticleFlow
+    label="大都市近郊区間の経路を2本ずつ比べる手順"
+    branches={[
+      ["運賃が異なる？", "運賃の安いほうを残す"],
+      ["経路を探すときの距離が異なる？", "その距離が短いほうを残す"],
+      ["営業キロが異なる？", "営業キロの短いほうを残す"],
+    ]}
+    fallback="先に選んだ経路を残す"
+  />
+  <ul>
+    <li>
+      <strong>奈良〜紀伊小倉</strong>
+      の運賃は、王寺経由が1,980円、桜井経由が1,880円です。幹線と地方交通線を乗り継ぐ王寺経由には幹線の運賃表を、地方交通線だけを通る桜井経由には地方交通線の運賃表を使います。この区間では、営業キロが長い桜井経由のほうが100円安くなります。
+    </li>
+    <li>
+      <strong>川越〜西国分寺</strong>
+      の運賃は、大宮経由も高麗川経由も910円です。経路を探すときに使う距離も、どちらも49.4kmです。幹線だけを通る大宮経由では営業キロ、高麗川経由では八高線の換算キロを含む運賃計算キロを使っています。そこで営業キロを比べると、大宮経由は49.4km、高麗川経由は47.3kmなので、短いほうの高麗川経由を選びます。
+    </li>
+    <li>
+      <strong>古淵〜市ケ谷</strong>
+      では、八王子経由と東神奈川経由の運賃が同じです。どちらも幹線だけを通り、営業キロも58.5kmで同じなので、入力した経路をそのまま使います。
+    </li>
+  </ul>
   <h3>東京〜新宿を、品川・渋谷経由で入力する</h3>
   <p>
-    東京から山手線で品川・渋谷を回って新宿へ向かう経路は17.4kmです。通常モードで採用されるのは神田から中央線に入る10.3kmの経路で、運賃は
-    <strong>260円</strong>。補正禁止では近郊区間の比較を飛ばすため、17.4kmで
+    東京から品川・渋谷を経由して山手線で新宿まで行くと、営業キロは17.4kmです。通常モードでは、神田から中央線に入る経路（営業キロ10.3km）で計算するため、運賃は
+    <strong>260円</strong>
+    です。「補正禁止」を選ぶと、入力した品川・渋谷経由で計算するため、運賃は
     <strong>350円</strong>
     になります。
   </p>
@@ -152,63 +240,182 @@ const calculator = (stations: string) =>
     </a>
   </p>
 
-  <h2 id="overlap">2. 乗り換えのために往復する区間を控除する</h2>
+  <h2 id="overlap">2. 新幹線と乗り換えるために往復する区間を控除する</h2>
   <p>
-    新幹線の駅だけを並べると、並行する在来線とどこで重なるか見えないことがあります。そこで、対応表に載っている区間では、並行する在来線の駅を順に並べてみます。指定の分岐駅から乗換駅へ行き、同じ分岐駅に戻っていれば、前後の接続を確認して往復分を差し引きます。
+    新幹線の駅名だけを見ても、並行する在来線とどこで経路が重なるか分からないことがあります。そこで、対応表に載っている区間では、新幹線の区間を並行する在来線の駅順に置き換えて調べます。指定の分岐駅から乗換駅まで行って同じ分岐駅に戻る場合は、前後の接続を確認して往復分を差し引きます。
   </p>
-  <h3>米原〜京都〜大津京で、11.0kmが引かれる理由</h3>
+  <h3>福山〜岡山〜総社で、31.8kmが引かれる理由</h3>
+  <p>
+    山陽新幹線は伯備線が分岐する倉敷駅を通りません。そこで、岡山まで新幹線に乗り、総社方面の列車に乗り換えます。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/12.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第160条の4
+    </a>
+    の特例により、岡山駅や倉敷までの途中駅で改札の外に出なければ、倉敷〜岡山の往復分の運賃はかかりません。
+  </p>
+  <ArticleMap
+    height={317}
+    label="福山から新幹線で岡山へ行き、倉敷経由で総社へ。新幹線の区間を在来線の駅順で見ると倉敷〜岡山の15.9kmを往復するため、84.9kmから31.8kmを引いた53.1kmで運賃を計算する。"
+  >
+    <path d="M53 119 H82 M53 125 H82 M91 119 H111 M91 125 H111" />
+    <path d="M169 119 H255 M169 125 H255 M264 119 H285 V99 M264 125 H291 V99" />
+    <path d="M77 115 L87 122 L77 129 M250 115 L260 122 L250 129" />
+    <path d="M267 85 H161 M130 71 L117 58 M264 79 L255 85 L264 91" />
+    <rect x="174" y="206" width="143" height="78" />
+    <path d="M53 260 H82 M53 266 H82 M91 260 H119 M91 266 H119 M161 260 H187 M161 266 H187" />
+    <path d="M247 260 H255 M247 266 H255 M264 260 H285 V240 M264 266 H291 V240" />
+    <path d="M77 256 L87 263 L77 270 M250 256 L260 263 L250 270" />
+    <path d="M267 226 H247 M187 226 H161 M130 212 L117 199 M264 220 L255 226 L264 232" />
+    <text x="160" y="12" class="key">
+      実際の乗車　84.9km
+    </text>
+    <text x="32" y="122">
+      福山
+    </text>
+    <text x="140" y="122">
+      新幹線
+    </text>
+    <text x="288" y="85">
+      岡山
+    </text>
+    <text x="140" y="85">
+      倉敷
+    </text>
+    <text x="107" y="44">
+      総社
+    </text>
+    <text x="160" y="153" class="key">
+      在来線の駅順で重なりを確認
+    </text>
+    <text x="32" y="263">
+      福山
+    </text>
+    <text x="140" y="263" class="key">
+      倉敷
+    </text>
+    <text x="288" y="226">
+      岡山
+    </text>
+    <text x="140" y="226" class="key">
+      倉敷
+    </text>
+    <text x="107" y="185">
+      総社
+    </text>
+    <text x="217" y="263" class="note">
+      15.9km
+    </text>
+    <text x="217" y="226" class="note">
+      15.9km
+    </text>
+    <text x="160" y="303" class="key">
+      84.9 − 15.9 × 2 ＝ 53.1km
+    </text>
+  </ArticleMap>
   <ol>
     <li>
-      <strong>入力する経路</strong>　米原 → 京都（東海道新幹線）→ 山科 →
-      大津京。営業キロの合計は78.6kmです。
+      <strong>入力する経路</strong>　福山 → 岡山（山陽新幹線）→
+      倉敷（山陽本線）→ 総社（伯備線）。営業キロの合計は84.9kmです。
     </li>
     <li>
       <strong>重なりを確認</strong>
-      　米原〜京都を在来線の駅順で見ると、京都の手前に山科があります。乗換後の経路をつなげると「山科
-      → 京都 → 山科」が現れます。
+      　福山〜岡山を山陽本線の駅順で見ると、岡山の手前に倉敷があります。岡山から乗る列車も倉敷を通るため、駅を順に並べると「倉敷
+      → 岡山 → 倉敷」となります。
     </li>
     <li>
       <strong>運賃を計算する経路</strong>
-      　山科〜京都5.5kmの往復分を控除します。78.6 − 5.5 × 2 ＝{" "}
-      <strong>67.6km</strong>。山科から大津京へ進む経路として、乗車券は
-      <strong>1,170円</strong>です。
+      　倉敷〜岡山の片道は15.9kmです。往復分を引くと、84.9 − 15.9 × 2 ＝{" "}
+      <strong>53.1km</strong>。福山から倉敷を経て総社までの運賃は
+      <strong>990円</strong>です。
     </li>
   </ol>
   <p>
-    <a href={calculator("米原 京都 山科 大津京")}>
-      京都乗換の米原〜大津京を計算する
+    <a href={calculator("福山 新倉敷 岡山 北長瀬 庭瀬 中庄 倉敷 清音 総社")}>
+      岡山乗換の福山〜総社を計算する
     </a>
   </p>
 
   <h2 id="kyushu">3. 小倉・博多での区間外乗車を反映する</h2>
   <p>
-    小倉・博多で新幹線と在来線を乗り継ぐ経路には、旅客営業取扱基準規程第43条の2に基づく特例があります。西小倉側で適用する場合、吉塚側で適用する場合、両側で適用する場合があります。前後にも乗車区間があれば、どの方面から来て、どちらへ向かうかも確認します。
+    小倉・博多で新幹線と在来線を乗り継ぐ経路には、旅客営業取扱基準規程
+    第43条の2に基づく特例があります。経路によって、西小倉側だけ、吉塚側だけ、または両側で特例を使います。前後にも乗車区間があれば、どの方面から来て、どちらへ向かうかも確認します。
   </p>
   <p>
-    南小倉から柚須へ向かう途中で、小倉〜博多を山陽新幹線に乗る例です。小倉と博多の両方で特例が適用されます。乗る距離は75.0kmで、運賃は69.8km分の1,220円です。
+    たとえば、南小倉から柚須へ向かう途中、小倉から博多まで山陽新幹線に乗ると、小倉と博多の両方で特例が適用されます。実際に乗る距離は75.0kmですが、運賃は69.8km分の1,220円です。
   </p>
 
   <h2 id="article69">4. 第69条の指定区間を、定められた経路に置き換える</h2>
   <p>
-    旅客営業規則第69条により、運賃を入力した経路とは異なる経路で計算する区間があります。計算機は、登録した駅順と照らし合わせます。指定区間の手前から乗る場合や、その先まで乗る場合は、前後の接続駅も条件に含まれます。第69条の照合では、新幹線と並行する在来線の駅順も参照します。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第69条
+    </a>
+    により、入力した経路とは別の経路で運賃を計算する区間があります。きっぷナビは、入力した駅の並びを登録済みの駅順と照らし合わせます。指定区間の手前から乗る場合や、その先まで乗る場合は、前後の接続駅も条件に含まれます。置き換え先の途中駅（分岐駅を除く）がすでに経路に含まれていれば、反対側の線路を使っているとみなし、経路を置き換えません。第69条の照合では、新幹線と並行する在来線の駅順も参照します。
   </p>
   <h3>新函館北斗〜石倉を、鹿部経由で入力する</h3>
   <p>
-    函館本線の大沼〜森は、鹿部を回ると35.3km、大沼公園・駒ケ岳経由では22.5kmです。新函館北斗から鹿部経由で石倉へ向かうと、通常モードでは大沼〜森の部分を大沼公園経由に置き換えます。新函館北斗〜大沼と森〜石倉の距離は同じなので、全体の営業キロは57.0
+    函館本線の大沼〜森は、鹿部を回ると35.3km、大沼公園・駒ケ岳経由では22.5kmです。新函館北斗から鹿部経由で石倉へ向かうと、通常モードでは大沼〜森の部分を大沼公園経由に置き換えます。新函館北斗〜大沼と森〜石倉の距離は置き換えの前後で変わらないので、全体の営業キロは57.0
     − 35.3 ＋ 22.5 ＝ <strong>44.2km</strong>、運賃は1,040円
     になります。補正禁止では第69条の置き換えを省き、入力どおりの57.0km・1,380円を表示します。
   </p>
 
+  <OnumaMoriMap destination="森" />
   <h2 id="article157">5. 選択乗車に該当するかを調べる</h2>
   <p>
-    選択乗車は、定められた発着・経由条件のもとで別の経路にも乗車できる取扱いです。入力した経路が登録済みの組み合わせに当てはまれば、運賃計算に使う経路に置き換えます。
+    発着駅や経由地が所定の条件に合えば、別の経路でも乗車できる取り扱いを「選択乗車」といいます。きっぷナビでは、入力した経路が選択乗車の対象区間と一致すると、その部分を運賃計算に使う経路に置き換えます。置き換え先の途中駅（分岐駅を除く）がすでに経路に含まれている場合は、置き換えません。
   </p>
   <p>
-    宮木から辰野・岡谷・塩尻を通って広丘へ向かう例では、
+    宮木から辰野・岡谷・塩尻を通って広丘へ向かう例は、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/07.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第157条第19号
+    </a>
+    に該当します。運賃計算では、
     <strong>辰野 → 川岸 → 岡谷 → みどり湖 → 塩尻</strong>が、
     <strong>辰野 → 信濃川島 → 小野 → 塩尻</strong>
     に変わります。辰野に入る側は宮木、塩尻を出る側は広丘で、登録された接続条件に合います。通常は23.1km・440円、補正禁止では岡谷経由の26.1km・530円です。
   </p>
+
+  <ArticleMap
+    height={235}
+    label="宮木〜広丘のうち辰野〜塩尻だけを、岡谷経由から小野経由に置き換える。"
+  >
+    <path d="M129 206 L139 198 M177 170 L231 134 M231 110 L138 67 M117 43 V27" />
+    <path class="calculation" d="M142 170 L107 134 M98 106 L112 71" />
+    <text x="112" y="220">
+      宮木
+    </text>
+    <text x="156" y="184">
+      辰野
+    </text>
+    <text x="117" y="57">
+      塩尻
+    </text>
+    <text x="117" y="13">
+      広丘
+    </text>
+    <text x="252" y="120">
+      岡谷
+    </text>
+    <text x="93" y="120" class="key">
+      小野
+    </text>
+    <text x="256" y="74" class="note">
+      実際に乗る経路
+    </text>
+    <text x="61" y="166" class="note">
+      運賃計算の経路
+    </text>
+  </ArticleMap>
   <p>
     <a href={calculator("宮木 辰野 川岸 岡谷 みどり湖 塩尻 広丘")}>
       岡谷経由の宮木〜広丘を計算する
@@ -217,91 +424,285 @@ const calculator = (stations: string) =>
 
   <h2 id="article70">6. 第70条の太線区間を通る部分を補正する</h2>
   <p>
-    「太線区間」とは、旅客営業規則第70条の図で太線で示される東京付近の区間です。きっぷナビは対象となる駅間の連なりを取り出し、その部分が経路の途中にあるか、乗車駅から始まるか、降車駅で終わるかを区別します。入口と出口に対応する最短経路に置き換えます。全行程が太線区間の中で完結する場合は、この段階での置き換えを行いません。
+    「太線区間」とは、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/04.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第70条
+    </a>
+    の図に太線で描かれた東京付近の区間です。きっぷナビは、太線区間を通り抜けるのか、区間内の駅から乗るのか、区間内の駅で降りるのかを調べます。太線区間を通る部分は、入る駅と出る駅に応じた最短経路に置き換えます。
+  </p>
+  <p>
+    全行程が太線区間に収まるときは、第70条による経路補正は行いません。通常モードでは、手順1で大都市近郊区間の特例により、すでに最安経路を選んでいます。
+  </p>
+
+  <ArticleMap
+    height={196}
+    label="第70条の太線区間を通り抜ける場合と片方の駅が中にある場合は、中の経路を補正。全行程が中なら第70条の対象外。"
+  >
+    <rect x="52" y="2" width="216" height="192" />
+    <text x="160" y="20" class="key">
+      太線区間
+    </text>
+    {[
+      [26, 294, "通過 → 補正"],
+      [26, 198, "片方が中 → 補正"],
+      [122, 198, "全行程が中 → 第70条の対象外"],
+    ].map(([from, to, title], i) => (
+      <g transform={`translate(0 ${i * 55 + 47})`}>
+        <path d={`M${from} 0 H${to}`} />
+        <circle cx={from} cy="0" r="5" />
+        <circle cx={to} cy="0" r="5" />
+        <text x="160" y="20" class="note">
+          {title}
+        </text>
+      </g>
+    ))}
+  </ArticleMap>
+  <p>
+    東京〜上野間で新幹線を指定し、上野〜大宮間では新幹線を使わない場合、きっぷナビは第70条で経路を置き換えた後に、東京〜上野間が経路に残っているかを確認します。
+  </p>
+  <p>
+    東京と上野が新幹線で結ばれているか、在来線の「東京・神田・秋葉原・御徒町・上野」という駅の並びが残っていれば、計算を続けます。逆方向も同様です。どちらも残っていない場合は、指定した新幹線区間を利用できないと判定し、エラーを表示します。
   </p>
   <h2 id="validation">7. 補正した経路に重複が残っていないかを確かめる</h2>
   <p>
-    ここまでの処理が終わると、都区市内の中心駅につなぎ替える前に、経路の重複を調べます。新幹線と在来線の組み合わせについては、重複確認用の駅順に展開してもう一度検査します。近郊区間の候補を選ぶ際にも、元の折り返しが置き換えで消えてしまう前に入力を確認します。重複エラーになった場合は、入力した乗換駅の前後で、同じ区間へ戻っていないかを確認してください。
+    ここまでの補正が終わったら、都区市内の中心駅につなぎ替える前に、経路の重複を調べます。新幹線と在来線を乗り継ぐ経路では、重複の判定に使う順に駅を並べ直し、同じ区間を二度通っていないかを確かめます。
+  </p>
+  <p>
+    近郊区間の候補を選ぶときは、経路を置き換えると元の折り返しが分からなくなるため、置き換える前にも入力した経路を調べます。重複エラーが出たら、入力した乗換駅の前後で同じ区間を引き返していないか確認してください。
+  </p>
+
+  <p>
+    たとえば、仙台から東北新幹線で一ノ関へ行き、東北本線で仙台に戻ると、仙台〜一ノ関間の往復になります。帰りに一駅手前の東仙台で降りると、経路は重複しません。仙台〜一ノ関間の途中駅が着駅になると、新幹線と在来線を別の線路として扱うためです。
+    <a href="/articles/fare-test-cases#sendai-return">
+      仙台着と東仙台着の計算結果を比べる
+    </a>
   </p>
 
   <h2 id="endpoints">8. 券面の発着駅と、距離を測る起点を決める</h2>
   <p>
-    経路が決まったら、第86条・第87条の特定都区市内・東京山手線内の候補、次に第88条の「大阪・新大阪」の候補を調べます。この順番で最初に条件を満たした特例を使います。どれにも当てはまらなければ、それまでの経路で運賃を計算します。
+    経路が決まったら、きっぷナビは特定都区市内（
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/13.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第86条
+    </a>
+    ）と東京山手線内（
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/14.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第87条
+    </a>
+    ）の特例を調べます。次に「大阪・新大阪」の特例（
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/14.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第88条
+    </a>
+    ）を調べます。この順番で最初に条件を満たした特例を使います。どれにも当てはまらなければ、それまでの経路で運賃を計算します。
   </p>
   <h3 id="suburban-zone">大都市近郊区間内で完結する場合</h3>
   <p>
-    手順1で比べたのは、入力した発駅と着駅を結ぶ経路です。ここで通常モードが調べるのは、区域の中心駅と、反対側の駅を結ぶ経路です。たとえば発駅だけが東京都区内なら、同じ近郊区間内で東京駅から着駅までの擬制キロが最も短い経路を探します。距離条件に使うのは、その経路の
+    手順1では、入力した発駅と着駅を結ぶ経路を比べました。通常モードでは、ここで区域の中心駅ともう一方の駅を結ぶ経路を調べます。たとえば発駅だけが東京都区内なら、東京駅から着駅まで、同じ近郊区間の中で最短経路を探します。経路を探すときに使うのは、幹線では営業キロ、地方交通線では換算キロです。特例の距離条件を満たすかどうかは、その経路の
     <strong>営業キロ</strong>
-    です。実際に遠回りして乗る距離だけで200kmを超えても、それだけで「東京都区内」発にはなりません。
+    で判定します。遠回りして実際に乗る距離が200kmを超えても、それだけで「東京都区内」発にはなりません。
   </p>
   <p>
-    先に東京山手線内（東京駅から100km超・200km以下）、次に特定都区市内（中心駅から200km超）を調べます。経路と距離の条件を満たせば、特定都区市内や東京山手線内の表示をします。単駅指定を選んだ側は対象から外れます。発駅と着駅が同じ都区市内にあり、一度市外に出て戻る経路には別の判定があります。これは東京山手線内を除く都区市内について、区域の境界を2回またぐ経路が対象です。
+    先に東京山手線内（東京駅から100km超・200km以下）、次に特定都区市内（中心駅から200km超）を調べます。経路と距離の条件を満たせば、券面の発着地を「東京都区内」「東京山手線内」などの区域名で表示します。単駅指定を選んだ側は対象から外れます。
   </p>
   <p>
-    この中心駅までの経路探索は、判定する区間がJR線だけで同じ近郊区間に収まる場合の処理です。補正禁止モードではこの探索を省き、発着駅と計算経路から第86条・第87条の適用を判定します。
+    発駅と着駅が同じ都区市内にあり、一度区域の外に出て戻る経路には別の判定があります。対象は区域の境界を2回またぐ経路で、東京山手線内は除きます。
+  </p>
+  <p>
+    中心駅までの経路を探すのは、判定する区間がJR線だけで、同じ近郊区間に収まる場合です。補正禁止モードではこの探索を省き、発着駅と計算経路から第86条・第87条の適用を判定します。
   </p>
   <h3>品川〜熱海　在来線と新幹線で比べる</h3>
   <p>
-    東海道本線の在来線で品川から熱海へ向かう経路は、東京近郊区間内に収まります。品川から乗る距離は97.8kmでも、中心駅の東京から熱海までは104.6kmです。通常モードでは「東京山手線内
-    → 熱海」の2,090円、乗車駅単駅指定では「品川 → 熱海」の1,790円になります。
+    東海道本線の在来線で品川から熱海へ向かう経路は、
+    <a
+      href="https://www.jreast.co.jp/kippu/1103.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      東京近郊区間
+    </a>
+    内に収まります。品川から乗る距離は97.8kmでも、中心駅の東京から熱海までは104.6kmです。通常モードでは「東京山手線内
+    → 熱海」の2,090円、「乗車駅単駅指定」を選ぶと「品川 →
+    熱海」の1,790円になります。
   </p>
   <p>
     東海道新幹線の品川〜熱海は97.8kmですが、東京〜熱海は104.6kmです。そのため発駅を「東京山手線内」として104.6km・1,980円で計算します。補正禁止でも同じです。一方、「乗車駅単駅指定」を選べば、発駅は品川のままで97.8km・1,690円です。
-    着駅を指定するときは「降車駅単駅指定」を選びます。
+    株主優待を使う場合など、着駅を指定したいときは「降車駅単駅指定」を選びます。
   </p>
   <h2 id="result">9. 「入力経路」と「計算結果」を読み比べる</h2>
   <p>
-    入力した距離と結果が違うときは、まず券面の発着駅を確認し、その下の二つの距離表を見比べてください。「入力経路」は指定した駅順での会社別の距離、「計算結果」は補正と発着特例を反映した距離を示します。経由欄は、補正の途中で参照した駅をすべて列挙するものではありません。
+    入力した経路と計算結果で距離が違うときは、まず券面の発着駅を確認し、その下の二つの距離表を見比べてください。「入力経路」には指定した駅順での会社別の距離が、「計算結果」には経路の補正や発着駅の特例を適用した後の距離が表示されます。補正の途中で参照した駅がすべて経由欄に載るわけではありません。
   </p>
   <p>
-    有効日数の計算でも経路を使い分けます。通常・補正禁止では、新幹線を在来線の駅順に展開する前の経路で大都市近郊区間内に完結するかを判定します。該当すれば有効期間は1日、それ以外は計算結果の営業キロから求めます。距離帯の選び方と金額の計算は、
-    <a href="/articles/ordinary-ticket-fare">普通乗車券の運賃を計算する手順</a>
+    有効日数の計算でも経路を使い分けます。通常・補正禁止モードでは、新幹線の区間を在来線の駅順に置き換える前に、全区間が同じ大都市近郊区間に収まるかを判定します。該当すれば有効期間は1日、それ以外は計算結果の営業キロから求めます。距離帯の選び方と金額の計算は、
+    <a href="/articles/ordinary-ticket-fare">乗車券の運賃を計算する手順</a>
     で説明しています。
   </p>
 </ArticleLayout>
 <style>
-  h2[id],
-  h3[id] {
-    scroll-margin-top: 5rem;
-  }
   .flow {
-    margin: 1.5rem 0;
-    padding: 1rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 0.75rem;
-    background: #f8fafc;
-  }
-  figcaption {
-    font-weight: 700;
-    margin-bottom: 1rem;
-  }
-  .node,
-  .lane {
-    border: 1px solid #94a3b8;
-    border-radius: 0.5rem;
-    padding: 0.6rem 0.85rem;
-    background: white;
-  }
-  .node,
-  .arrow {
-    text-align: center;
-  }
-  .arrow {
-    color: #475569;
-    line-height: 1.6;
-  }
-  .paths {
+    --rail: 0.8rem;
+    --gap: 2rem;
+    --label-height: 2rem;
+    position: relative;
     display: grid;
-    gap: 0.75rem;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: calc(var(--rail) + var(--half-head));
+    max-width: 42rem;
   }
-  .lane strong {
-    display: block;
-    padding-bottom: 0.3rem;
+  .decision {
+    padding-bottom: var(--gap);
   }
-  @media (max-width: 36rem) {
-    .paths {
-      grid-template-columns: 1fr;
+  .question,
+  .terminal,
+  .process {
+    padding: 0.5rem;
+  }
+  .fork {
+    height: var(--label-height);
+    width: calc(50% + 0.3rem + var(--line));
+    border: var(--line) solid var(--arrow);
+    border-bottom: 0;
+    margin: 0.5rem auto 0;
+    position: relative;
+  }
+  .fork::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    height: calc(0.5rem + var(--line));
+    transform: translateX(-50%);
+    border-left: var(--line) solid var(--arrow);
+  }
+  .branches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .choice {
+    position: relative;
+    display: grid;
+  }
+  .choice > :is(.process, .terminal) {
+    display: grid;
+    place-items: center;
+  }
+  @media (max-width: 30rem) {
+    .choice > :is(.process, .terminal) {
+      padding-inline: 0.25rem;
     }
+    /* 「いいえ」が矢印だけの行では、その手前まで説明欄を広げる。 */
+    .choice:has(+ .direct) > :is(.process, .terminal) {
+      margin-right: -30%;
+    }
+  }
+  .answer {
+    position: absolute;
+    bottom: 100%;
+    line-height: var(--label-height);
+    font-size: 0.875rem;
+    white-space: nowrap;
+    color: var(--arrow);
+  }
+  .choice:first-child .answer {
+    right: calc(50% + 0.5rem);
+  }
+  .choice:last-child .answer {
+    left: calc(50% + 0.5rem);
+  }
+  .choice::before,
+  .continues:not(.direct)::after,
+  .bypass,
+  .bypass::before,
+  .bypass::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    color: var(--arrow);
+  }
+  .choice::before,
+  .continues:not(.direct)::after {
+    left: 50%;
+    transform: translateX(-50%);
+    background: currentColor;
+  }
+  .choice::before {
+    top: calc(-1 * var(--label-height));
+    bottom: 100%;
+  }
+  .continues:not(.direct)::after {
+    top: 100%;
+    height: var(--gap);
+  }
+  .direct::before {
+    bottom: calc(-1 * var(--gap));
+  }
+  .choice::before,
+  .continues:not(.direct)::after,
+  .bypass::after {
+    width: calc(2 * var(--half-head));
+    clip-path: var(--down-arrow);
+  }
+  .direct.skip::before,
+  .skip:not(.direct)::after {
+    width: var(--line);
+    clip-path: none;
+  }
+  .direct.skip::before {
+    bottom: calc(var(--gap) / -2 - var(--line));
+  }
+  .skip:not(.direct)::after {
+    height: calc(var(--gap) / 2 + var(--line));
+  }
+  .bypass {
+    grid-column: 1 / 2;
+    top: calc(var(--gap) / -2);
+    bottom: calc(var(--gap) / 2);
+    width: calc(25% - 0.15rem + var(--rail));
+    border-top: var(--line) solid;
+    background: linear-gradient(currentColor, currentColor) bottom left / 50%
+      var(--line) no-repeat;
+  }
+  .left {
+    left: calc(-1 * var(--rail));
+    border-left: var(--line) solid;
+  }
+  .right {
+    right: calc(-1 * var(--rail));
+    border-right: var(--line) solid;
+    background-position: bottom right;
+  }
+  /* 分岐元や行き先が画面外でも、進む向きを示す。 */
+  .bypass::before {
+    top: 50%;
+    border-inline: var(--half-head) solid transparent;
+    border-top: var(--head) solid;
+  }
+  .left::before {
+    left: calc(-1 * var(--half-head) - var(--line) / 2);
+  }
+  .right::before {
+    right: calc(-1 * var(--half-head) - var(--line) / 2);
+  }
+  .bypass::after {
+    background: currentColor;
+    top: calc(100% - var(--line));
+    left: calc(50% - var(--half-head));
+    height: calc(var(--gap) / 2 + var(--line));
   }
 </style>

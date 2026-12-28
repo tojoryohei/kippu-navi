@@ -12,22 +12,32 @@ export const articles = [
   {
     slug: "ordinary-ticket-fare",
     published: "2026-12-03",
-    updated: "2026-12-03",
-    related: ["ticket-route-correction", "jr-fare-system", "calculation-scope"],
-    title: "JRの普通乗車券の運賃を計算する手順",
+    updated: "2026-12-28",
+    related: [
+      "ticket-route-correction",
+      "fare-reversal",
+      "calculation-scope",
+      "fare-test-cases",
+    ],
+    title: "JRの運賃の計算手順",
     category: "仕組み",
     description:
-      "東京〜横浜の営業キロは28.8kmです。どの運賃表を使い、端数をどう処理すると530円になるのか。地方交通線や会社をまたぐ区間、学割の計算例も紹介します。",
+      "東京〜横浜の営業キロは28.8kmです。29kmに切り上げて運賃表の「26～30km」の欄を選びます。この欄の運賃530円を計算するときに使うのは、中央の28kmです。地方交通線や会社をまたぐ区間の運賃、学割の計算例も紹介します。",
   },
   {
     slug: "ticket-route-correction",
     published: "2026-12-03",
-    updated: "2026-12-03",
-    related: ["ordinary-ticket-fare", "calculation-scope"],
-    title: "普通乗車券の経路補正の仕組み",
+    updated: "2026-12-28",
+    related: [
+      "ordinary-ticket-fare",
+      "calculation-scope",
+      "ticket-pass-via",
+      "fare-test-cases",
+    ],
+    title: "乗車券の経路補正の仕組み",
     category: "仕組み",
     description:
-      "米原方面から新幹線に乗り京都で乗り換えて大津京へ向かうとき、なぜ山科〜京都の往復分を差し引くのでしょうか。きっぷナビの「通常」と「補正禁止」で、どの区間を運賃に含めるかを比べます。",
+      "福山から山陽新幹線で岡山へ行き、伯備線の列車に乗り換えて総社へ向かうと、営業キロの合計は84.9kmです。運賃は倉敷〜岡山の往復分を差し引いた53.1kmで計算します。きっぷナビの「通常」と「補正禁止」で、どの特例を適用するかを比べます。",
   },
   {
     slug: "jr-fare-system",
@@ -96,11 +106,50 @@ export const articles = [
   {
     slug: "calculation-scope",
     published: "2026-10-19",
-    updated: "2026-12-03",
-    related: ["split-ticket-case-study", "how-to-buy-split-pass"],
-    title: "きっぷナビの計算対象と購入前の確認事項",
+    updated: "2026-12-28",
+    related: [
+      "popular-routes",
+      "how-to-buy-split-pass",
+    ],
+    title: "きっぷナビで計算できる運賃と検索できる経路",
     category: "検証・計算範囲",
     description:
-      "自動検索はどこまで迂回するのか、乗る経路が決まっていたらどの検索を使うのか。穂積〜高蔵寺を例に説明します。",
+      "乗る路線が決まっていれば、経路を入力して運賃を調べたり、きっぷの分け方を比べたりできます。乗車駅と降車駅だけで経路も探せます。使える割引や検索の対象になる路線は、機能によって異なります。",
+  },
+  {
+    slug: "fare-reversal",
+    published: "2026-07-17",
+    updated: "2026-12-28",
+    related: [
+      "ordinary-ticket-fare",
+      "ticket-route-correction",
+    ],
+    title: "JRの運賃、一駅先までのほうが安くなるのはどんなとき？",
+    category: "仕組み",
+    description:
+      "函館から鹿部経由で東森へ行くときは、一駅先の森まで乗車券を買うと380円安くなります。ほしみ〜南永山と名古屋〜豊橋では、運賃の調整で一駅先までと同額になります。",
+  },
+  {
+    slug: "fare-test-cases",
+    published: "2026-12-13",
+    updated: "2026-12-28",
+    related: [
+      "ordinary-ticket-fare",
+      "ticket-route-correction",
+    ],
+    title: "運賃計算プログラムを作ったら試してほしいテストケース",
+    category: "検証・計算範囲",
+    description:
+      "天王寺〜宇治では、営業キロが4.1km長い経路のほうが50円安くなります。大久保〜秋葉原〜上野〜大宮などを含む12の例で、運賃表や特例を正しく選べているか、新幹線と在来線の経路の重複を判定できているかを確かめます。",
+  },
+  {
+    slug: "ticket-pass-via",
+    published: "2026-12-10",
+    updated: "2026-12-28",
+    related: ["ticket-route-correction", "ordinary-ticket-fare"],
+    title: "乗車券と定期券の経由印字",
+    category: "仕組み",
+    description:
+      "きっぷナビの通常モードで東京〜大宮を尾久経由と入力すると、乗車券の経由欄には「東北・山手・東北」と表示されます。館山〜勝浦の定期券では、内房線と外房線の境目から一駅先の「安房天津」が経由欄に載ります。",
   },
 ];

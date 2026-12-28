@@ -1,34 +1,9 @@
 ---
+import ArticleRoute from "@/components/article-route.astro";
+import ArticleMap from "@/components/article-map.astro";
 import ArticleLayout from "@/layouts/article-layout.astro";
 import { fareCalculationHref } from "@/lib/fare-route-link";
 
-const sources = [
-  {
-    title: "JR東日本　旅客営業規則 第16条の5（北千住・綾瀬間の取扱い）",
-    url: "https://www.jreast.co.jp/ryokaku/02_hen/01_syo/01_setsu/03.html",
-  },
-  {
-    title: "東京メトロ　千代田線 綾瀬・北千住間の運賃",
-    url: "https://www.tokyometro.jp/ticket/particularcase/ayase_kitasenju/index.html",
-  },
-  {
-    title: "JR東日本　運賃計算の特例（経路と営業キロ）",
-    url: "https://www.jreast.co.jp/kippu/1101.html",
-  },
-  {
-    title: "JR東日本　旅客営業規則 第77条（幹線運賃と距離帯）",
-    url: "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/index.html",
-  },
-  {
-    title:
-      "JR東日本　旅客営業規則 第77条の2・第77条の3（北海道・東日本の幹線運賃）",
-    url: "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/02.html",
-  },
-  {
-    title: "きっぷナビ　掲載例の計算に使用した乗車券の実装・運賃データ",
-    url: "https://github.com/tojoryohei/kippu-navi/tree/36a2172fba536e0c34e3ac1a080c8ba2336ee278/calculation-engine/internal/ticket",
-  },
-];
 const sections = [
   ["route", "運賃を計算する経路を決める"],
   ["distance", "営業キロと運賃計算に使う距離を求める"],
@@ -37,19 +12,29 @@ const sections = [
   ["total", "加算運賃・小児運賃・割引を反映する"],
 ];
 const branches = [
-  ["調整運賃の登録経路に一致？", "登録された調整運賃", "#adjusted"],
-  ["特定運賃の登録経路に一致？", "登録された特定運賃", "#specific"],
-  ["電車特定区間内完結？", "電車特定区間の運賃", "#electric"],
+  [
+    ["調整運賃の", "登録経路に一致？"],
+    ["登録された", "調整運賃"],
+  ],
+  [
+    ["特定運賃の", "登録経路に一致？"],
+    ["登録された", "特定運賃"],
+  ],
+  [
+    ["電車特定区間内で", "完結？"],
+    ["電車特定区間の", "運賃"],
+  ],
 ];
 const calculator = (stations: string) =>
   fareCalculationHref(stations.split(" "), "乗車券");
 ---
 
-<ArticleLayout slug="ordinary-ticket-fare" sources={sources}>
+<ArticleLayout slug="ordinary-ticket-fare">
   <p>
-    紙の普通乗車券1枚の運賃を計算します。例は特に断りのない限り、きっぷナビの通常モードで計算した大人の普通運賃です。割引は使いません。新幹線に乗る場合は、別に特急料金がかかります。
+    ここで計算するのは、紙の乗車券1枚の運賃です。特に断りのない限り、きっぷナビの通常モードで計算した大人の普通運賃を使います。
   </p>
   <nav aria-label="計算手順の目次">
+    <strong>この記事の手順</strong>
     <ol>
       {sections.map(([id, label]) => (
         <li>
@@ -60,29 +45,49 @@ const calculator = (stations: string) =>
   </nav>
   <h2 id="route">1. 運賃を計算する経路を決める</h2>
   <p>
-    運賃をどの経路で計算するか確認します。たとえば品川から西大井・新川崎を通って鶴見へ抜ける場合、前後の接続が特例の条件に合えば、品川〜鶴見は大井町・蒲田経由の距離で計算します。
+    実際に乗る経路と、運賃の計算に使う経路が異なることがあります。たとえば、品川から西大井・新川崎を通って鶴見へ向かう場合です。前後の接続が特例の条件に合えば、品川〜鶴見は大井町・蒲田経由の距離で計算します。
     <a href="/articles/ticket-route-correction">
       入力した経路がどの順番で補正されるかを実例で見る
     </a>
   </p>
   <p>
-    長距離では券面の発着駅も確認します。特定都区市内の制度が適用されると、「東京都区内」などの表示になり、原則として中心駅からの営業キロを用います。特定都区市内の距離条件は原則として中心駅から200km超、東京山手線内は東京駅から100km超・200km以下です。たとえば東京〜熱海を東海道新幹線で入力すると、通常モードで単駅指定をしない場合の表示は「東京山手線内
+    長距離の乗車券では、券面の発着駅も確認します。特定都区市内の制度が適用されると、券面には「東京都区内」などと表示され、原則として中心駅からの営業キロで運賃を計算します。特定都区市内の距離条件は、原則として中心駅から200km超です。東京山手線内の場合は、東京駅から100km超・200km以下です。
+  </p>
+  <p>
+    たとえば、通常モードで単駅指定をせずに東京〜熱海を東海道新幹線経由で入力すると、券面の表示は「東京山手線内
     → 熱海」です。<a href="#student">この乗車券の学割計算</a>
     も後で取り上げます。
   </p>
   <p>
-    大都市近郊区間内で完結する場合、通常モードでは候補経路ごとに特例適用後の運賃を比較します。結果を再現するときは計算モードも合わせてください。「最安」では発着駅の先へ延長した乗車券も比較するため、入力した駅と結果の発着駅が異なる場合があります。
+    同じ計算結果を確かめたいときは、計算モードも合わせてください。たとえば、通常モードで全区間が同じ大都市近郊区間に収まるときは、候補の経路ごとに特例を適用した後の運賃を比べます。「最安」モードでは、条件によって発駅や着駅の先まで区間を延ばした乗車券も比べるので、入力した駅と結果の発着駅が異なることがあります。
   </p>
   <h3 id="kitasenju-ayase">北千住〜綾瀬の2駅間を利用する場合</h3>
   <p>
-    北千住と綾瀬の間だけを乗る場合、JRで乗車券は発売されません。東京メトロではこの区間に160円の運賃が設定されています。きっぷナビでこの2駅を発着駅に指定すると、JRの運賃計算ではエラーになります。
+    北千住〜綾瀬の区間だけを利用する場合、JRでは乗車券を発売していません。
+    <a
+      href="https://www.tokyometro.jp/ticket/particularcase/ayase_kitasenju/index.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      東京メトロの北千住〜綾瀬間の運賃
+    </a>
+    は160円です。きっぷナビでこの2駅を発着駅に指定すると、JRの運賃計算ではエラーになります。
   </p>
   <p>
-    同じ区間を通って常磐線の亀有方面まで乗る場合は、JRの運賃で計算します。たとえば北千住から綾瀬を経て亀有まで乗るときは、北千住〜亀有の通しのJR運賃です。
+    綾瀬を通って常磐線の亀有方面まで乗る場合は、JRの運賃で計算します。たとえば北千住から亀有まで乗るなら、綾瀬で区切らず、北千住〜亀有の通しのJR運賃を使います。
   </p>
   <h2 id="distance">2. 営業キロと運賃計算に使う距離を求める</h2>
   <p>
-    営業キロは駅間に定められた距離です。経路上の各区間の値を0.1km単位のまま足します。1km未満の端数は、運賃計算の段階で切り上げます。たとえば東京〜横浜は28.8kmなので29kmの欄を探します。駅を一つ通るたびに切り上げると距離帯が変わってしまいます。
+    「営業キロ」は、駅と駅の間に定められた距離です。経路に沿って0.1km単位のまま足し、運賃表を見るときに合計の1km未満の端数を切り上げます。東京〜横浜なら、28.8kmを29kmに切り上げて「26～30km」の欄を見ます。駅ごとに切り上げると、合計が変わって別の距離帯に入ってしまいます。
+  </p>
+  <p>
+    地方交通線には、営業キロのほかに、営業キロの約1.1倍にあたる距離が定められています。JR四国・JR九州では
+    <strong>擬制キロ</strong>、JR北海道・JR東日本・JR東海・JR西日本では
+    <strong>換算キロ</strong>と呼びます。
+  </p>
+  <p>
+    幹線と地方交通線を乗り継ぐときは、幹線の営業キロに地方交通線の換算キロまたは擬制キロを足します。この合計を
+    <strong>運賃計算キロ</strong>といいます。
   </p>
   <p>
     運賃表に当てはめる距離は、路線の種類と会社によって変わります。以下は、区間ごとの特例運賃などが適用されないJR東日本の例です。駅間の営業キロと換算キロは
@@ -93,96 +98,162 @@ const calculator = (stations: string) =>
     東海道本線は幹線です。東京〜横浜の営業キロ28.8kmを29kmに切り上げ、JR東日本の幹線の普通運賃表に当てはめます。26～30kmの欄は530円です。
     <a href="#amount">530円の途中計算を見る</a>
   </p>
-  <h3>地方交通線だけを乗る場合　渋川~小野上</h3>
+  <h3>地方交通線だけを乗る場合　渋川〜小野上</h3>
   <p>
-    吾妻線は地方交通線です。渋川〜小野上の11.9kmを12kmに切り上げます。JR東日本の地方交通線の普通運賃表に当てはめます。11～15kmの
+    吾妻線は地方交通線です。渋川〜小野上の営業キロ11.9kmを12kmに切り上げ、JR東日本の地方交通線の普通運賃表に当てはめます。11～15kmの
     <strong>260円</strong>になります。
   </p>
   <h3>幹線と地方交通線を続けて乗る場合　八木原〜渋川〜市城</h3>
   <p>
-    上越線は幹線、吾妻線は地方交通線です。この経路では、幹線の営業キロと、地方交通線を幹線の賃率で計算するための「換算キロ」を足します。
+    幹線の上越線は営業キロ3.4km、地方交通線の吾妻線は換算キロ18.0kmを使います。全区間の営業キロは19.8kmですが、運賃計算キロは21.4kmです。
   </p>
+
+  <ArticleRoute
+    label="上越線の営業キロと吾妻線の換算キロを足す"
+    routes={[
+      {
+        stations: ["八木原", "渋川", "市城"],
+        bands: [
+          [
+            ["八木原", "渋川", "上越線", "terminal"],
+            ["渋川", "市城", "吾妻線", "terminal"],
+          ],
+          [
+            ["八木原", "渋川", "営業キロ 3.4km", "question"],
+            ["渋川", "市城", "換算キロ 18.0km", "question"],
+          ],
+          [["八木原", "市城", "運賃計算キロ 21.4km"]],
+        ],
+      },
+    ]}
+  />
   <table>
-    <caption>八木〜市城で足し合わせる距離</caption>
+    <caption>八木原〜市城で足し合わせる距離</caption>
     <thead>
       <tr>
         <th scope="col">区間</th>
-        <th scope="col">営業キロ</th>
+        <th scope="col" class="whitespace-nowrap">
+          営業キロ
+        </th>
         <th scope="col">運賃計算に使う距離</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <th scope="row">八木原〜渋川（上越線）</th>
-        <td>3.4km</td>
-        <td>3.4km</td>
+        <td class="whitespace-nowrap">3.4km</td>
+        <td>営業キロ 3.4km</td>
       </tr>
       <tr>
         <th scope="row">渋川〜市城（吾妻線）</th>
-        <td>16.4km</td>
-        <td>18.0km</td>
+        <td class="whitespace-nowrap">16.4km</td>
+        <td>換算キロ 18.0km</td>
       </tr>
       <tr>
         <th scope="row">合計</th>
-        <td>19.8km</td>
-        <td>21.4km</td>
+        <td class="whitespace-nowrap">19.8km</td>
+        <td>運賃計算キロ 21.4km</td>
       </tr>
     </tbody>
   </table>
   <p>
-    合計21.4kmを22kmに切り上げ、JR東日本の幹線の普通運賃表に当てはめます。21～25kmの欄は
+    運賃計算キロの21.4kmを22kmに切り上げ、JR東日本の幹線の普通運賃表に当てはめます。21～25kmの欄は
     <strong>440円</strong>
-    です。なお、同社の幹線・地方交通線をまたぐ場合でも営業キロが10km以下なら短距離用の金額を使います。他社の区間は各社の計算方法に従います。
+    です。ただし、JR東日本の幹線と地方交通線を乗り継いでも、営業キロが10km以下なら短距離用の運賃を使います。他社の区間は各社の計算方法に従います。
     <a href={calculator("八木原 渋川 金島 祖母島 小野上 小野上温泉 市城")}>
       八木原〜市城を計算機で確かめる
     </a>
   </p>
   <h2 id="rules">3. その経路に適用する運賃を選ぶ</h2>
   <p>
-    まず、乗る経路に決まった運賃があるかを調べます。図の上から順に確認し、「はい」ならその欄の運賃を使います。すべて「いいえ」なら手順4で距離帯から計算します。どちらの場合も、加算や割引は手順5で確認します。
+    まず、その区間に特別な運賃が定められているかを調べます。図の上から順に確認し、「はい」ならその欄の運賃を使います。すべて「いいえ」なら手順4で距離帯から計算します。どちらの場合も、加算や割引は手順5で確認します。
   </p>
-  <figure class="flow">
-    <figcaption>JRの運賃の選び方</figcaption>
-    {branches.map(([question, result, href]) => (
-      <div>
-        <div class="choice">
-          <strong>{question}</strong>
+  <figure class="article-diagram flow" aria-label="適用する運賃の判定手順">
+    {branches.map(([question, result]) => (
+      <>
+        <strong class="question">
           <span>
-            はい → <a href={href}>{result}</a>
+            {question.map((part) => (
+              <span class="phrase">{part}</span>
+            ))}
+          </span>
+        </strong>
+        <span class="yes arrow-head">はい</span>
+        <div class="process">
+          <span>
+            {result.map((part) => (
+              <span class="phrase">{part}</span>
+            ))}
           </span>
         </div>
-        <div class="next">↓ いいえ</div>
-      </div>
+        <span class="no">いいえ</span>
+      </>
     ))}
-    <div class="fallback">
-      <a href="#amount">会社・路線の種類・距離から普通運賃を計算する</a>
-    </div>
+    <div class="process">会社・路線の種類・距離から運賃を計算する</div>
   </figure>
   <h3 id="adjusted">調整運賃　岐阜羽島〜名古屋〜岐阜</h3>
   <p>
     岐阜羽島から東海道新幹線で名古屋へ行き、東海道本線に乗り換えて岐阜へ向かう経路には、調整運賃1,160円が登録されています。発売額はバリアフリー料金10円を加えて
     <strong>1,170円</strong>
-    です。（本来、バリアフリー料金は運賃と料金は異なるものです。しかし、きっぷナビでは発売額を運賃と表現することがあります。）
+    です。
+  </p>
+  <p>
+    <a href="/articles/fare-reversal#barrier-free">名古屋〜豊橋の例</a>
+    では、バリアフリー料金を加えると一駅先までの乗車券より高くなるため、運賃をあらかじめ10円引き下げています。
   </p>
   <h3 id="specific">特定運賃　東京〜西船橋</h3>
   <p>
-    東京から新日本橋・錦糸町を経て総武線で西船橋に向かうと、営業キロは20.6kmです。切り上げをした21kmをJR東日本の幹線の普通運賃に当てはめると440円ですが、この経路は特定運賃が設定されているため
+    東京から新日本橋・錦糸町を経て総武線で西船橋に向かうと、営業キロは20.6kmです。21kmに切り上げてJR東日本の幹線の運賃表を見ると440円です。この経路には特定運賃があるので、実際の運賃は
     <strong>350円</strong>
     です。特定運賃が使えるかは、発着駅だけでなく途中の経路も含めて判断します。
     <a href="/data/fares">収録されている調整運賃・特定運賃の一覧</a>
   </p>
   <h3 id="electric">電車特定区間　大阪〜新大阪</h3>
   <p>
-    東海道本線の大阪〜新大阪は3.8km。切り上げをした4kmで運賃計算を行います。全区間が電車特定区間に入り、4～6kmの運賃170円を使います。この経路はバリアフリー料金の対象でもあるため、大人の表示額は
+    東海道本線の大阪〜新大阪は3.8km。4kmに切り上げて運賃を計算します。全区間が電車特定区間に入り、4～6kmの運賃170円を使います。この経路はバリアフリー料金の対象でもあるため、大人の表示額は
     <strong>180円</strong>
     です。途中で電車特定区間の外に出ると、通しの乗車券にはこの表を使えません。
   </p>
   <h2 id="amount">4. 距離帯から金額を求める</h2>
-  運賃表は計算から求めることができます。
+  <p>
+    JR東日本の幹線の運賃は、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/02.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第77条の3
+    </a>
+    で定められています。300kmまでの賃率は1kmあたり16円96銭です。11～50kmでは、5kmごとに距離帯を区切ります。各距離帯の中央に当たるキロ数にこの賃率を掛け、規則に従って端数を処理し、消費税を計算します。短距離の運賃は別に定められています。
+  </p>
   <h3>幹線を1社だけで乗る場合　東京〜横浜</h3>
   <p>
-    東京から品川・川崎経由で横浜まで東海道本線に乗ります。JR東日本の幹線だけを通る28.8kmで、手順3の登録運賃には該当しません。運賃表で26～30kmの欄を見ると530円です。この530円は、距離帯の中央のキロ数に賃率を掛けて求めます。
+    東京から品川・川崎を経て横浜まで東海道本線に乗ると、営業キロは28.8kmです。全区間がJR東日本の幹線で、手順3で調べた特別な運賃は適用されません。運賃表の「26～30km」の欄にある530円は、次の手順で求めます。
   </p>
+
+  <ArticleMap
+    height={132}
+    label="28.8kmを切り上げた29kmで26〜30kmの欄を選び、その中央の28kmで530円を計算する。"
+  >
+    <rect x="10" y="46" width="300" height="40" />
+    <text x="205" y="14">
+      28.8kmを切り上げ
+    </text>
+    <path d="M220 28 V45 M215 38 L220 45 L225 38" />
+    {[26, 27, 28, 29, 30].map((km, i) => (
+      <text
+        class:list={[{ key: km === 28 || km === 29 }]}
+        x={40 + i * 60}
+        y="66"
+      >
+        {km}km
+      </text>
+    ))}
+    <path d="M160 87 V104 M155 97 L160 104 L165 97" />
+    <text x="160" y="119" class="key">
+      中央の28kmで金額を計算 → 530円
+    </text>
+  </ArticleMap>
   <ol>
     <li>
       28.8kmを切り上げて29km。26～30kmの距離帯では中央の<strong>28km</strong>
@@ -197,7 +268,7 @@ const calculator = (stations: string) =>
     </li>
   </ol>
   <p>
-    この賃率と端数処理はJR東日本のこの距離帯のものです。たとえば同社の幹線でも10km以下には短距離用の金額があり、100kmを超えると賃率を掛けた後の端数処理も変わります。運賃表を使う場合は、すでに端数処理と消費税を織り込んだ金額を読みます。
+    賃率や端数の処理は、会社や距離帯によって異なります。JR東日本の幹線でも、10km以下には短距離用の運賃があり、100kmを超えると賃率を掛けた後の端数の扱いが変わります。運賃表の金額には、端数の処理も消費税もすでに反映されています。
     <a
       href={calculator(
         "東京 有楽町 新橋 浜松町 田町 高輪ゲートウェイ 品川 大井町 大森 蒲田 川崎 鶴見 新子安 東神奈川 横浜",
@@ -206,9 +277,23 @@ const calculator = (stations: string) =>
       東京〜横浜を計算機で確かめる
     </a>
   </p>
+  <p>
+    東京〜蒲田の14.4kmなら11～15km帯の中央は13kmです。13×16.96＝220.48円を230円に切り上げ、消費税相当額を含めると260円になります。蒲田〜横浜も同じ距離帯なので、2枚の合計は520円です。
+  </p>
+  <p>
+    同じ11〜15kmの幹線でも、JR北海道の運賃は360円です。会社ごとに運賃の定め方が異なるので、JR北海道の幹線では
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/02.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第77条の2
+    </a>
+    の運賃表を使います。
+  </p>
   <h3>JRの会社をまたぐ場合　湯河原〜熱海〜三島</h3>
   <p>
-    東海道本線で湯河原から三島へ向かうと、熱海でJR東日本からJR東海に変わります。まず全区間の距離を使い、JR東海・JR西日本の計算方法で基準額を求めます。次に各社の区間について、その会社の運賃と同区間の基準額との差を求め、全区間の基準額に加えます。
+    東海道本線で湯河原から三島へ向かうと、熱海でJR東日本からJR東海に変わります。まず全区間の距離を使い、JR東海・JR西日本の計算方法で基準額を求めます。次に、経路を会社ごとに分け、各社の運賃とその区間の基準額との差を求めます。その差を全区間の基準額に加えます。
   </p>
   <ol>
     <li>
@@ -218,8 +303,8 @@ const calculator = (stations: string) =>
       JR東日本を利用するのは湯河原〜熱海だけです。5.5kmは4～6km帯で、JR東日本の運賃は200円、同区間の基準額は190円。加える差額は10円です。
     </li>
     <li>
-      これらを足した普通運賃は420円＋10円＝
-      <strong>430円</strong>です。
+      これらを足して、運賃は420円＋10円＝
+      <strong>430円</strong>となります。
     </li>
   </ol>
   <p>
@@ -232,7 +317,7 @@ const calculator = (stations: string) =>
   <p>
     千歳線・函館本線経由の営業キロは46.6km。47kmに切り上げてJR北海道の幹線の運賃表を見ると、46～50kmは1,210円です。この経路は新千歳空港〜南千歳を通るので加算運賃20円がかかり、
     <strong>1,230円</strong>
-    になります。大阪〜新大阪のバリアフリー料金が対象エリア内で完結するかで決まるのに対し、こちらは指定された区間を通ることで加算されます。
+    になります。この加算運賃は、指定の区間を通るとかかります。大阪〜新大阪の例で挙げたバリアフリー料金は、乗車区間の全体が対象エリアに収まるかどうかで決まります。
   </p>
   <h3>小児運賃　東京〜横浜</h3>
   <p>
@@ -243,65 +328,81 @@ const calculator = (stations: string) =>
   </p>
   <h3 id="student">学割　東京〜熱海を東海道新幹線で乗る場合</h3>
   <p>
-    東京〜熱海の東海道新幹線経由は営業キロ104.6km。大人普通乗車券は1,980円です。きっぷナビは「学割」を選ぶと、JRの営業キロが100kmを超えているかを判定し、対象なら2割引にします。1,980円×0.8＝1,584円から10円未満を切り捨て、
+    東海道新幹線の東京〜熱海は営業キロが104.6kmで、大人の乗車券は1,980円です。きっぷナビで「学割」を選ぶと、JRの営業キロが100kmを超えているかを判定し、対象なら2割引にします。1,980円×0.8＝1,584円から10円未満を切り捨て、
     <strong>1,580円</strong>です。新幹線の特急料金は別にかかります。
   </p>
   <p>
-    割引の対象会社や距離条件は制度ごとに異なります。分割する場合は乗車券1枚ずつ条件を判定するため、全行程で学割が使えても、短く分けた券では使えないことがあります。
+    割引を使える会社や距離の条件は、制度ごとに異なります。きっぷを分けて買うときは、1枚ごとに条件を満たす必要があります。通しなら学割を使えても、区間を分けると使えなくなることがあります。
   </p>
   <h3>他社線を含む場合</h3>
   <p>
-    きっぷナビで扱う連絡乗車券では、JR部分と他社線部分の内訳を分けます。たとえばJRの区間の先に他社線が続くときは、まず接続駅までのJR運賃を求め、他社線区間の収録運賃を加えます。小児の場合は、他社線の小児運賃を加えます。JRの割引が適用されるのはJR区間の運賃です。発売範囲は
+    きっぷナビで連絡乗車券の運賃を計算するときは、JRの区間と他社線の区間に分けます。たとえばJRから他社線に乗り継ぐ場合は、接続駅までのJR運賃に、きっぷナビに収録した他社線の運賃を加えます。小児の場合は、他社線の小児運賃を加えます。ただし、乗継割引が設定されている区間では、割引後の運賃を使います。JRの割引が適用されるのはJR区間の運賃です。発売範囲については
     <a href="/articles/calculation-scope">計算対象と購入前の確認事項</a>
-    で確認できます。
+    をご覧ください。
   </p>
 </ArticleLayout>
 <style>
-  h2[id],
-  h3[id] {
-    scroll-margin-top: 5rem;
-  }
   .flow {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 0.75rem;
-    padding: 1rem;
-    margin: 1.25rem 0;
-  }
-  figcaption {
-    font-weight: 700;
-    margin-bottom: 0.75rem;
-  }
-  .choice {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1.15fr) 3rem minmax(0, 1fr);
+    max-width: 42rem;
+  }
+  .question,
+  .process {
+    display: grid;
+    place-items: center;
+    padding: 0.5rem 0.15rem;
+  }
+  .phrase {
+    display: inline-block;
+  }
+  @media (max-width: 30rem) {
+    .flow {
+      font-size: 0.875rem;
+    }
+  }
+  .question {
+    grid-column: 1;
+  }
+  .yes,
+  .no {
+    position: relative;
+    color: var(--arrow);
+    font-size: 0.875rem;
+  }
+  .yes {
+    align-self: center;
+    padding-bottom: 1.5rem;
+  }
+  .no {
+    grid-column: 1;
+    height: 2.5rem;
+    display: flex;
     align-items: center;
-    gap: 0.5rem;
+    padding-left: calc(50% + 0.5rem);
   }
-  .choice strong,
-  .fallback {
-    border: 1px solid #94a3b8;
-    padding: 0.55rem 0.75rem;
-    border-radius: 0.4rem;
-    background: white;
+  .yes::before,
+  .no::before {
+    content: "";
+    position: absolute;
+    background: currentColor;
   }
-  .choice span,
-  .next {
-    font-size: 0.9rem;
+  .yes::before {
+    left: 0;
+    right: calc(var(--head) - 1px);
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--line);
   }
-  .next {
-    padding: 0.25rem 0.75rem;
+  .no::before {
+    top: 0;
+    height: 100%;
+    width: calc(2 * var(--half-head));
+    left: 50%;
+    transform: translateX(-50%);
+    clip-path: var(--down-arrow);
   }
-  .fallback {
-    width: fit-content;
-  }
-  @media (max-width: 32rem) {
-    .choice {
-      grid-template-columns: 1fr;
-      gap: 0.2rem;
-    }
-    .choice span {
-      margin-left: 1rem;
-    }
+  .process:last-child {
+    grid-column: 1 / -1;
   }
 </style>
