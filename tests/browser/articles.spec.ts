@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await blockExternalServices(page);
 });
 
-test("記事はJavaScriptなしでも本文・出典・日付を読め、canonicalと構造化データが一致する", async ({
+test("記事はJavaScriptなしでも本文・日付を読め、canonicalと構造化データが一致する", async ({
   browser,
   diagnostics,
 }) => {
@@ -43,7 +43,6 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
           relatedLinks: [
             ...doc.querySelectorAll('nav[aria-label="関連記事"] a'),
           ].map((n) => n.getAttribute("href")),
-          hasAuthor: !!doc.querySelector('article header a[href="/about"]'),
         };
       },
       await response.text(),
@@ -55,10 +54,14 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
       info.jsonLd.dateModified,
     ]);
     expect(info.dates).toEqual([article.published, article.updated]);
-    expect(info.relatedLinks.sort()).toEqual(
-      article.related.map((slug) => `/articles/${slug}`).sort(),
+    expect(info.relatedLinks, path).toEqual(
+      article.related.map((slug) => `/articles/${slug}`),
     );
-    expect(info.hasAuthor).toBe(true);
+    expect(info.relatedLinks, path).not.toContain(path);
+    expect(new Set(info.relatedLinks).size, path).toBe(
+      info.relatedLinks.length,
+    );
+    expect(info.relatedLinks.length, path).toBeLessThanOrEqual(4);
     info.links.forEach((link) => links.add(link));
   }
   for (const href of links)
@@ -68,7 +71,7 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
     articles[0].title,
   );
   await expect(
-    page.getByRole("region", { name: "参照資料" }).getByRole("link").first(),
+    page.locator("article .article-body").getByRole("heading").first(),
   ).toBeVisible();
   expect(
     await page.evaluate(

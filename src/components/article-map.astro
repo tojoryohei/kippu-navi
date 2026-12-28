@@ -1,0 +1,51 @@
+---
+interface Props {
+  label: string;
+  height: number;
+}
+const { label, height } = Astro.props;
+---
+
+<figure class="article-diagram map">
+  <svg viewBox={`-2 -4 324 ${height + 8}`} role="img" aria-label={label}>
+    <slot />
+  </svg>
+</figure>
+<style>
+  .map svg {
+    display: block;
+    width: 100%;
+    max-width: 22rem;
+    margin-inline: auto;
+    fill: currentColor;
+    font-size: 16px;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .map :global(path) {
+    stroke: var(--arrow);
+    stroke-width: 2;
+    fill: none;
+    stroke-linejoin: round;
+  }
+  .map :global(.calculation) {
+    stroke-dasharray: 5 4;
+  }
+  .map :global(.unused) {
+    stroke: #84929b;
+    stroke-dasharray: 2 4;
+  }
+  .map :global(rect) {
+    stroke: #728794;
+    rx: 8px;
+  }
+  .map :global(rect:not([fill])) {
+    fill: var(--diagram-blue);
+  }
+  .map :global(.key) {
+    font-weight: 700;
+  }
+  .map :global(.note) {
+    font-size: 14px;
+  }
+</style>
