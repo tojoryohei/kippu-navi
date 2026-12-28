@@ -4,6 +4,13 @@ import { fareRecords } from "@/lib/data-catalog";
 import { fareCalculationHref } from "@/lib/fare-route-link";
 const yen = (n: number | null) =>
   n === null || n === 0 ? "—" : `${n.toLocaleString("ja-JP")}円`;
+const sections = [
+  { id: "specific-fares", label: "特定運賃" },
+  { id: "adjusted-fares", label: "調整運賃" },
+].map((section) => ({
+  ...section,
+  records: fareRecords.filter((record) => record.category === section.label),
+}));
 ---
 
 <DataLayout
@@ -19,52 +26,58 @@ const yen = (n: number | null) =>
       特定運賃・調整運賃は計算エンジン内の区分です。発着駅が同じでも経由駅・券種・区分が異なれば別のレコードです。区間名をクリックすると、対象経路を入力した運賃計算ページを開きます。
     </p>
   </section>
-  {["特定運賃", "調整運賃"].map((category) => {
-    const records = fareRecords.filter(
-      (record) => record.category === category,
-    );
-    return (
-      <div
-        class="data-scroll"
-        role="region"
-        aria-label={`${category}一覧`}
-        tabindex="0"
-      >
-        <table class="data-table data-fare-table">
-          <caption class="p-3 text-left font-bold">
-            {category}：全{records.length}件
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">区間</th>
-              <th scope="col">金額</th>
+  <nav
+    aria-label="運賃区分の目次"
+    class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm"
+  >
+    {sections.map(({ id, label, records }) => (
+      <a class="text-link" href={`#${id}`}>
+        {label}（全{records.length}件）
+      </a>
+    ))}
+  </nav>
+  {sections.map(({ id, label, records }) => (
+    <div
+      id={id}
+      class="data-scroll scroll-mt-20"
+      role="region"
+      aria-label={`${label}一覧`}
+      tabindex="0"
+    >
+      <table class="data-table data-fare-table">
+        <caption class="p-3 text-left font-bold">
+          {label}（全{records.length}件）
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">区間</th>
+            <th scope="col">金額</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((r) => (
+            <tr id={r.id}>
+              <th scope="row">
+                <a href={fareCalculationHref(r.path, r.ticketType)}>
+                  {r.from}・{r.to}
+                </a>
+              </th>
+              <td>
+                <p class="data-ticket-type">{r.ticketType}</p>
+                {r.ticketType === "定期券" ? (
+                  <ul>
+                    <li>1箇月：{yen(r.oneMonth)}</li>
+                    <li>3箇月：{yen(r.threeMonth)}</li>
+                    <li>6箇月：{yen(r.sixMonth)}</li>
+                  </ul>
+                ) : (
+                  <p>{yen(r.fare)}</p>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {records.map((r) => (
-              <tr id={r.id}>
-                <th scope="row">
-                  <a href={fareCalculationHref(r.path, r.ticketType)}>
-                    {r.from}・{r.to}
-                  </a>
-                </th>
-                <td>
-                  <p class="data-ticket-type">{r.ticketType}</p>
-                  {r.ticketType === "定期券" ? (
-                    <ul>
-                      <li>1箇月：{yen(r.oneMonth)}</li>
-                      <li>3箇月：{yen(r.threeMonth)}</li>
-                      <li>6箇月：{yen(r.sixMonth)}</li>
-                    </ul>
-                  ) : (
-                    <p>{yen(r.fare)}</p>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  })}
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ))}
 </DataLayout>
