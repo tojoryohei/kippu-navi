@@ -98,7 +98,7 @@ offlineTest(
       );
     });
     expect(cached.some((p) => p.endsWith(".woff2"))).toBe(true);
-    expect(cached).toContain("/articles/jr-fare-system");
+    expect(cached).toContain("/articles/fare-reversal");
     expect(cached).not.toContain("/split/ticket");
     expect(cached).toContain("/split/auto/ticket");
     await page.reload();
@@ -133,7 +133,7 @@ offlineTest(
         page.getByRole("heading", { name: "計算結果", exact: true }),
       ).toBeVisible({ timeout: 60_000 });
     }
-    await page.goto("/articles/jr-fare-system");
+    await page.goto("/articles/fare-reversal");
     await expect(page.locator("h1")).toBeVisible();
     expect(
       await page.evaluate(async () => {

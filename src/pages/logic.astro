@@ -18,7 +18,7 @@ const metadata = {
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <header class="text-center mb-8">
-      <h1 class="page-title">{"計算の仕組み・技術情報"}</h1>
+      <h1 class="page-title">計算の仕組み・技術情報</h1>
       <p class="mt-8 text-slate-500">
         同じ経路でも、途中の駅できっぷを分けると安くなることがあります。東海道線などの例をもとに、運賃の決まり方と、きっぷナビが経路や分割駅を探す仕組みを説明します。
       </p>
@@ -30,38 +30,26 @@ const metadata = {
       <ul class="space-y-3 text-sm">
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">1.</span>
-          <a
-            href="#why-split"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"なぜきっぷを分割すると安くなるのか？"}
+          <a href="#why-split" class="text-link">
+            なぜきっぷを分割すると安くなるのか？
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">2.</span>
-          <a
-            href="#algorithm"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"経路と分割駅の探し方"}
+          <a href="#algorithm" class="text-link">
+            経路と分割駅の探し方
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">3.</span>
-          <a
-            href="#reversal-phenomenon"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"運賃の「逆転現象」への対応"}
+          <a href="#reversal-phenomenon" class="text-link">
+            運賃の「逆転現象」への対応
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">4.</span>
-          <a
-            href="#technical-info"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"技術情報"}
+          <a href="#technical-info" class="text-link">
+            技術情報
           </a>
         </li>
       </ul>
@@ -72,13 +60,11 @@ const metadata = {
       {/* 1. なぜきっぷを分割すると安くなるのか？ */}
       <section id="why-split" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">
-          {"1. なぜきっぷを分割すると安くなるのか？"}
+          1. なぜきっぷを分割すると安くなるのか？
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
-            {
-              "JRの運賃は、原則として乗る区間の営業キロをもとに決まります。途中の駅で乗車券を分けると安くなる理由は、主に次の5つです。"
-            }
+            JRの運賃は、原則として乗る区間の営業キロをもとに決まります。途中の駅で乗車券を分けると安くなる理由は、主に次の5つです。
           </p>
 
           <div class="space-y-8">
@@ -87,9 +73,7 @@ const metadata = {
                 ① キロ単価の非単調性
               </h3>
               <p class="mb-2">
-                {
-                  "運賃のキロ単価は一定ではなく、距離帯によって変動するため、分割した方が安価となる場合があります。"
-                }
+                1kmあたりの運賃は距離帯によって変わります。途中の駅できっぷを分けると、通しで買うより安くなることがあります。
               </p>
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
@@ -97,21 +81,23 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong>{" "}
+                    <strong class="me-1">通しで購入：</strong>
                     営業キロ28.8kmは「26km～30km」の運賃帯（28kmとして計算）となり、消費税や端数処理を経て
                     <strong>530円</strong>となります。
                   </li>
                   <li>
-                    <strong>蒲田駅で分割：</strong>{" "}
-                    横浜〜蒲田（14.4km）、蒲田〜東京（14.4km）はそれぞれ「10km～15km」の運賃帯（13kmとして計算）となり、260円×2枚で
+                    <strong class="me-1">蒲田駅で分割：</strong>
+                    横浜〜蒲田（14.4km）、蒲田〜東京（14.4km）はそれぞれ「11km～15km」の運賃帯（13kmとして計算）となり、260円×2枚で
                     <strong>520円</strong>となります。
                   </li>
                 </ul>
-                <p class="mt-2">結果として、分割するだけで10円安くなります。</p>
-                <div class="w-full flex justify-center my-8 overflow-x-auto">
+                <p class="mt-2">
+                  蒲田で分けると、通しで買うより10円安くなります。
+                </p>
+                <div class="w-full flex justify-center my-8">
                   <svg
                     viewBox="0 0 800 250"
-                    class="w-full max-w-3xl min-w-150 h-auto font-sans"
+                    class="w-full max-w-3xl min-w-0 h-auto font-sans"
                     aria-label="横浜から東京までの分割乗車券の運賃比較図"
                   >
                     <defs>
@@ -157,7 +143,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"530円（28.8km）"}
+                      530円（28.8km）
                     </text>
 
                     {/* 3. 下部の矢印1（横浜〜蒲田の分割運賃） */}
@@ -177,7 +163,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"260円（14.4km）"}
+                      260円（14.4km）
                     </text>
 
                     {/* 4. 下部の矢印2（蒲田〜東京の分割運賃） */}
@@ -197,7 +183,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"260円（14.4km）"}
+                      260円（14.4km）
                     </text>
 
                     {/* 5. 駅のノード（円）とラベル */}
@@ -267,9 +253,7 @@ const metadata = {
                 ② 特定区間運賃の利用
               </h3>
               <p class="mb-2">
-                {
-                  "私鉄などと競合する区間には、通常の距離制運賃よりも安い「特定運賃」が設定されていることがあり、その区間を独立させて分割することで全体が安くなります。"
-                }
+                私鉄などと競合する区間では、距離で計算した運賃より安い「特定運賃」が設定されていることがあります。その区間だけを別の乗車券にすると、合計額が安くなります。
               </p>
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
@@ -277,26 +261,26 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong>{" "}
-                    営業キロ37.4kmに対する通常計算で<strong>720円</strong>
+                    <strong class="me-1">通しで購入：</strong>
+                    営業キロ37.4kmで通常の運賃を計算すると<strong>720円</strong>
                     となります。
                   </li>
                   <li>
-                    <strong>渋谷駅で分割：</strong>{" "}
-                    営業キロ29.2kmに対する運賃は530円ですが、渋谷〜横浜間には東急東横線に対抗するための「特定運賃」が設定されており、特例として
+                    <strong class="me-1">渋谷駅で分割：</strong>
+                    横浜〜渋谷の運賃は営業キロ29.2kmで計算すると530円です。この区間には東急東横線に対抗するための「特定運賃」があり、実際の運賃は
                     <strong>440円</strong>
-                    となります。池袋〜渋谷間は通常の計算による
+                    です。渋谷〜池袋は通常の運賃で
                     <strong>210円</strong>です。
                   </li>
                 </ul>
                 <p class="mt-2">
                   これらを合計すると<strong>650円</strong>
-                  となり、特定運賃の恩恵を受けることで通しで買うよりも安くなります。
+                  で、通しで買うより安くなります。
                 </p>
-                <div class="w-full flex justify-center my-8 overflow-x-auto">
+                <div class="w-full flex justify-center my-8">
                   <svg
                     viewBox="0 0 800 250"
-                    class="w-full max-w-3xl min-w-150 h-auto font-sans"
+                    class="w-full max-w-3xl min-w-0 h-auto font-sans"
                     aria-label="横浜から池袋までの分割乗車券の運賃比較図"
                   >
                     <defs>
@@ -342,7 +326,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"720円（37.4km）"}
+                      720円（37.4km）
                     </text>
 
                     {/* 3. 下部の矢印1（横浜〜渋谷の分割運賃） */}
@@ -362,7 +346,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"440円（29.2km）"}
+                      440円（29.2km）
                     </text>
 
                     {/* 4. 下部の矢印2（渋谷〜池袋の分割運賃） */}
@@ -382,7 +366,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"210円（8.2km）"}
+                      210円（8.2km）
                     </text>
 
                     {/* 5. 駅のノード（円）とラベル */}
@@ -452,9 +436,7 @@ const metadata = {
                 ③ 長距離区間における距離帯間隔の拡大
               </h3>
               <p class="mb-2">
-                {
-                  "これは①とよく似ています。営業キロが長くなるにつれて運賃が上昇する間隔が広がるため（例：50kmまでは5kmごと、101km〜600kmは20kmごと）、短距離の乗車券を別途購入して長距離側の営業キロを調整することで、全体を低減できる場合があります。"
-                }
+                ①と同じく、距離帯によって差が出る例です。幹線の運賃表では、11～50kmは5kmごと、51～100kmは10kmごと、101～600kmは20kmごと、601km以上は40kmごとに距離帯が変わります。短い区間を別の乗車券にすると、残りの区間が低い運賃の距離帯に収まり、合計額が安くなることがあります。
               </p>
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
@@ -462,25 +444,25 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong>{" "}
-                    営業キロ611.0kmは「601km～640km」の運賃帯（620kmとして計算）となり
+                    <strong class="me-1">通しで購入：</strong>
+                    福山〜静岡の営業キロは611.0kmです。「601km～640km」の運賃帯に入るので、620kmとして計算し、運賃は
                     <strong>9,790円</strong>となります。
                   </li>
                   <li>
-                    <strong>焼津駅で分割：</strong>{" "}
-                    営業キロ597.5kmは「581km～600km」の運賃帯（590kmとして計算）となり、
+                    <strong class="me-1">焼津駅で分割：</strong>
+                    福山〜焼津の営業キロは597.5kmです。「581km～600km」の運賃帯に入るので、営業キロより7.5km短い590kmとして計算します。運賃は
                     <strong>9,460円</strong>
-                    となります。焼津から静岡は13.5kmで240円です。1.5km分は無駄になりますが、先述の7.5km分の運賃削減効果（通し運賃の620km帯から590km帯への引き下げによる差額）が上回るため、全体として安くなります。
+                    で、静岡まで通しで買うより330円安くなります。焼津〜静岡の13.5kmは240円です。
                   </li>
                 </ul>
                 <p class="mt-2">
-                  これらを合計すると<strong>9,700円</strong>
-                  となり、営業キロの幅を小さく調整することで通しで買うよりも安くなります。
+                  2枚の合計は<strong>9,700円</strong>
+                  で、通しで買うより90円安くなります。
                 </p>
-                <div class="w-full flex justify-center my-8 overflow-x-auto">
+                <div class="w-full flex justify-center my-8">
                   <svg
                     viewBox="0 0 800 250"
-                    class="w-full max-w-3xl min-w-150 h-auto font-sans"
+                    class="w-full max-w-3xl min-w-0 h-auto font-sans"
                     aria-label="福山から静岡までの分割乗車券の運賃比較図"
                   >
                     <defs>
@@ -526,7 +508,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"9,790円（611.0km）"}
+                      9,790円（611.0km）
                     </text>
 
                     {/* 3. 下部の矢印1（福山〜焼津の分割運賃） */}
@@ -546,7 +528,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"9,460円（597.5km）"}
+                      9,460円（597.5km）
                     </text>
 
                     {/* 4. 下部の矢印2（焼津〜静岡の分割運賃） */}
@@ -566,7 +548,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"240円（13.5km）"}
+                      240円（13.5km）
                     </text>
 
                     {/* 5. 駅のノード（円）とラベル */}
@@ -636,9 +618,7 @@ const metadata = {
                 ④ 電車特定区間運賃の適用
               </h3>
               <p class="mb-2">
-                {
-                  "割安な「電車特定区間」と通常の「幹線」をまたがって乗車する場合、全区間が割高な幹線の賃率で計算されてしまうため、境界付近で分割して電車特定区間を独立させます。"
-                }
+                割安な「電車特定区間」と通常の「幹線」をまたがって乗車する場合、全区間が割高な幹線の賃率で計算されてしまうため、境界付近で分割して電車特定区間を独立させます。
               </p>
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
@@ -646,21 +626,21 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong>{" "}
+                    <strong class="me-1">通しで購入：</strong>
                     営業キロ55.5kmは「51km～60km」の運賃帯で幹線の賃率として計算され、消費税や端数処理を経て
                     <strong>990円</strong>となります。
                   </li>
                   <li>
-                    <strong>法隆寺駅と木津駅で分割：</strong>{" "}
-                    3つの分割区間の営業キロはそれぞれ「16km～20km」の運賃帯（18kmとして計算）となり、幹線運賃のままだとそれぞれ330円となります。しかし、法隆寺駅で分割することにより久宝寺駅～法隆寺駅間が電車特定区間内完結で320円となり、合計は
+                    <strong class="me-1">法隆寺駅と木津駅で分割：</strong>
+                    3区間とも営業キロは「16km～20km」の運賃帯に収まり、18kmとして計算します。幹線の運賃なら各区間とも330円です。法隆寺駅で分けると、久宝寺駅～法隆寺駅は全区間が電車特定区間に収まるため320円になり、合計は
                     <strong>980円</strong>となります。
                   </li>
                 </ul>
                 <p class="mt-2">結果として、分割すると10円安くなります。</p>
-                <div class="w-full flex justify-center my-8 overflow-x-auto">
+                <div class="w-full flex justify-center my-8">
                   <svg
                     viewBox="0 0 800 300"
-                    class="w-full max-w-3xl min-w-150 h-auto font-sans"
+                    class="w-full max-w-3xl min-w-0 h-auto font-sans"
                     aria-label="電車特定区間を跨ぐ分割乗車券の運賃比較図"
                   >
                     <defs>
@@ -700,7 +680,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-base font-bold"
                     >
-                      {"電車特定区間内"}
+                      電車特定区間内
                     </text>
 
                     {/* 1. 路線（ベースとなる太い線） */}
@@ -731,7 +711,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"990円（55.5km）"}
+                      990円（55.5km）
                     </text>
 
                     {/* 3. 下部の矢印1（久宝寺〜法隆寺） */}
@@ -751,7 +731,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"320円（18.6km）"}
+                      320円（18.6km）
                     </text>
 
                     {/* 4. 下部の矢印2（法隆寺〜木津） */}
@@ -771,7 +751,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"330円（18.8km）"}
+                      330円（18.8km）
                     </text>
 
                     {/* 5. 下部の矢印3（木津〜大河原） */}
@@ -791,7 +771,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"330円（18.1km）"}
+                      330円（18.1km）
                     </text>
 
                     {/* 6. 駅のノード（円）とラベル */}
@@ -880,9 +860,7 @@ const metadata = {
                 ⑤ 特定都区市内制度の適用または回避
               </h3>
               <p class="mb-2">
-                {
-                  "分割することにより、特定都区市内の特例制度を利用して運賃計算経路を短縮したり、逆に特例の適用を避けるために境界駅で分割することで安くなることがあります。"
-                }
+                きっぷを分けると、特定都区市内の特例が適用され、運賃計算に使う経路が短くなることがあります。逆に、境界駅で分けて特例が適用されないようにすると、安くなることもあります。
               </p>
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-sm text-slate-700">
                 <p class="font-semibold mb-1">
@@ -890,24 +868,25 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2">
                   <li>
-                    <strong>通しで購入：</strong>{" "}
-                    営業キロ261.1kmは「261km～280km」の運賃帯で
+                    <strong class="me-1">通しで購入：</strong>
+                    営業キロ261.4kmは「261km～280km」の運賃帯で
                     <strong>4,840円</strong>となります。
                   </li>
                   <li>
-                    <strong>五日市駅で分割：</strong>{" "}
-                    五日市駅は広島市内にあるので、五日市〜網干（251.7km）は、「広島市内→網干」として中心駅の広島駅からの運賃計算です。広島～網干（239.6km）は「221～240km」の運賃帯（230kmとして計算）となり、
+                    <strong class="me-1">五日市駅で分割：</strong>
+                    宮島口〜五日市の9.7kmは200円です。五日市〜網干の営業キロは251.7kmですが、五日市駅は広島市内にあるため、乗車券は「広島市内→網干」となります。中心駅の広島駅から網干駅までは239.6kmです。「221～240km」の運賃帯に入るので、230kmとして計算し、運賃は
                     <strong>4,070円</strong>となります。
                   </li>
                 </ul>
                 <p class="mt-2">
-                  結果として、分割するだけで250円安くなります。
+                  2枚の合計は200円＋4,070円＝<strong>4,270円</strong>
+                  で、通しで買うより570円安くなります。
                 </p>
-                <div class="w-full flex justify-center my-8 overflow-x-auto">
+                <div class="w-full flex justify-center my-8">
                   {/* viewBoxで描画領域を定義（幅800, 高さ280に拡張してゾーンを収める） */}
                   <svg
                     viewBox="0 0 800 280"
-                    class="w-full max-w-3xl min-w-150 h-auto font-sans"
+                    class="w-full max-w-3xl min-w-0 h-auto font-sans"
                     aria-label="特定都区市内制度による分割乗車券の逆転現象の解説図"
                   >
                     <defs>
@@ -945,7 +924,7 @@ const metadata = {
                       fill="#374151"
                       class="text-lg font-bold"
                     >
-                      {"広島市内"}
+                      広島市内
                     </text>
 
                     {/* 2. 上部の矢印（宮島口〜網干の通し運賃） */}
@@ -956,7 +935,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"4,840円（261.1km）"}
+                      4,840円（261.4km）
                     </text>
                     <line
                       x1="100"
@@ -976,7 +955,7 @@ const metadata = {
                       fill="#4B5563"
                       class="text-xs font-bold"
                     >
-                      {"中心駅"}
+                      中心駅
                     </text>
 
                     {/* 4. 路線（ベースとなる太い線） */}
@@ -1006,7 +985,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"200円（9.7km）"}
+                      200円（9.7km）
                     </text>
 
                     {/* 6. 下部の矢印2（広島〜網干の特定都区市内運賃） */}
@@ -1026,7 +1005,7 @@ const metadata = {
                       fill="#1F2937"
                       class="text-sm font-bold"
                     >
-                      {"4,070円（239.6km）"}
+                      4,070円（239.6km）
                     </text>
 
                     {/* 7. 駅のノード（円）とラベル */}
@@ -1116,14 +1095,14 @@ const metadata = {
       {/* 2. 経路と分割駅の探し方 */}
       <section id="algorithm" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">
-          {"2. 経路と分割駅の探し方"}
+          2. 経路と分割駅の探し方
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
             乗車券の自動検索では、駅間の乗車券1枚の最安運賃をつなぎ、合計額が最も安い分け方を探します。定期券の自動検索では、先に分割候補の駅を絞ります。
           </p>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="grid auto-rows-fr grid-cols-1 md:grid-cols-2 gap-6">
             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <h3 class="text-lg font-bold mb-3 text-slate-900">
                 経路入力不要の自動探索
@@ -1166,31 +1145,33 @@ const metadata = {
       {/* 3. 運賃の「逆転現象」への対応 */}
       <section id="reversal-phenomenon" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">
-          {"3. 運賃の「逆転現象」への対応"}
+          3. 運賃の「逆転現象」への対応
         </h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <p>
-            {"目的地より先の駅まで買うほうが、乗車券が安くなることがあります。"}
-            {
-              "たとえば、区間を延ばすと特定都区市内の制度が適用され、運賃を中心駅から計算する場合です。"
-            }
+            目的地より先の駅まで買うほうが、乗車券が安くなることがあります。たとえば、区間を延ばすと特定都区市内の制度が適用され、運賃を中心駅から計算する場合です。
           </p>
           <p>
-            {
-              "きっぷナビでは経路特定区間や特定都区市内の規則を反映し、元の経路と、探索範囲内で区間を延ばした場合の運賃を比べます。"
-            }
+            きっぷナビでは経路特定区間や特定都区市内の規則を反映し、元の経路と、探索範囲内で区間を延ばした場合の運賃を比べます。
           </p>
           <p>
-            {
-              "ただし、区間変更を用いて運賃を安くする方法については採用していません。"
-            }
+            目的地より先までの乗車券は、乗る前に購入する前提です。旅行開始後の区間変更（
+            <a
+              class="text-link"
+              href="https://www.jreast.co.jp/ryokaku/02_hen/07_syo/02_setsu/04.html"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              旅客営業規則 第249条
+            </a>
+            ）を使うことで安く移動する方法は考えません。
           </p>
         </div>
       </section>
 
       {/* 4. 技術情報 */}
       <section id="technical-info" class="scroll-mt-20">
-        <h2 class="section-heading flex items-center">{"4. 技術情報"}</h2>
+        <h2 class="section-heading flex items-center">4. 技術情報</h2>
         <div class="space-y-6 text-slate-700 leading-relaxed">
           <h3 class="text-xl font-bold mb-4 text-slate-900 border-b pb-2">
             使用している技術
@@ -1251,7 +1232,7 @@ const metadata = {
                   </td>
                   <td class="p-3">Cloudflare Workers Static Assets</td>
                   <td class="p-3 text-slate-600">
-                    WASMとグラフBINを内容ハッシュ付きURLで配信し、UIだけの更新ではブラウザのエンジンキャッシュを再利用します。
+                    計算プログラム（WASM）と路線データを、ファイルの内容に応じて変わるURLで配信します。画面だけを更新した場合は、ブラウザに保存したファイルを再利用します。
                   </td>
                 </tr>
                 <tr>
@@ -1277,12 +1258,7 @@ const metadata = {
                 ① 営業キロを整数として扱う理由
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
-                {
-                  "運賃の計算では、営業キロを0.1km単位の整数で表します。たとえば10.1kmは「101」として扱います。"
-                }
-                {
-                  "区間の距離を整数のまま足すことで、小数を足し合わせるときの丸め誤差を防ぎます。"
-                }
+                運賃の計算では、営業キロを0.1km単位の整数で表します。たとえば10.1kmは「101」として扱います。区間の距離を整数のまま足すことで、小数を足し合わせるときの丸め誤差を防ぎます。
               </p>
             </div>
 
@@ -1291,10 +1267,8 @@ const metadata = {
                 ② 計算プログラムの再ダウンロードを省く仕組み
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
-                {"ブラウザではWebAssemblyで運賃を計算します。"}
-                {
-                  "計算プログラムと路線データのURLには、ファイルの内容から求めたハッシュ値を含めています。画面だけを更新したときはURLが変わらず、ブラウザに保存したファイルを再利用できます。"
-                }
+                ブラウザではWebAssemblyで運賃を計算します。画面を切り替えても同じWeb
+                Workerを使い、計算プログラムの初期化を繰り返さずに済むようにしています。計算プログラムと路線データのURLには、ファイルの内容から求めたハッシュ値を含めています。画面だけを更新したときはURLが変わらず、ブラウザに保存したファイルを再利用できます。
               </p>
             </div>
 
@@ -1303,12 +1277,11 @@ const metadata = {
                 ③ テストからデプロイまでの手順
               </h4>
               <p class="text-sm text-slate-700 leading-relaxed">
-                {
-                  "GitHub Rulesetによるメインブランチ保護と自動テスト、npmパッケージの検査（Takumi Guard）を使っています。"
-                }
-                {
-                  "テストデータをGitHub Actionsでキャッシュし、開発ブランチは共通のステージング環境で確認します。フロントエンドの配信とGo APIのデプロイは別々のWorkflowで管理します。"
-                }
+                GitHub
+                Rulesetによるメインブランチ保護と自動テスト、npmパッケージの検査（Takumi
+                Guard）を使っています。テストデータをGitHub
+                Actionsでキャッシュし、開発ブランチは共通のステージング環境で確認します。フロントエンドの配信とGo
+                APIのデプロイは別々のWorkflowで管理します。
               </p>
             </div>
           </div>

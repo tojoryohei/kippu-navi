@@ -180,38 +180,4 @@ export const articles = [
     description:
       "天王寺〜宇治では、営業キロが4.1km長い経路のほうが50円安くなります。大久保〜秋葉原〜上野〜大宮などを含む12の例で、運賃表や特例を正しく選べているか、新幹線と在来線の経路の重複を判定できているかを確かめます。",
   },
-  {
-    slug: "jr-fare-system",
-    published: "2026-07-17",
-    updated: "2026-12-03",
-    related: [
-      "ordinary-ticket-fare",
-      "popular-routes",
-      "split-ticket-case-study",
-    ],
-    title: "JR運賃の仕組みと会社・区間による違い",
-    category: "仕組み",
-    description:
-      "東京〜横浜は530円。蒲田で2枚に分けると、同じ区間を乗るのにどうして10円安くなるのでしょうか。",
-  },
-  {
-    slug: "merit-demerit",
-    published: "2026-07-17",
-    updated: "2026-12-03",
-    related: ["how-to-buy-split-ticket", "split-ticket-case-study"],
-    title: "分割きっぷのメリットと利用上の注意",
-    category: "購入・利用",
-    description:
-      "東京〜横浜は、蒲田で乗車券を分けると10円安くなります。旅行を取りやめた場合の払い戻し額も、通しの1枚と比べます。",
-  },
-  {
-    slug: "split-ticket-case-study",
-    published: "2026-10-19",
-    updated: "2026-12-03",
-    related: ["merit-demerit", "popular-routes"],
-    title: "分割きっぷで安くなる区間、安くならない区間",
-    category: "検証・計算範囲",
-    description:
-      "東京〜品川を新橋で分けると150円高くなります。分けて得する区間と合わせて、通しの1枚と比べました。",
-  },
 ];

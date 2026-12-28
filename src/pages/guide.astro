@@ -23,9 +23,9 @@ const metadata = {
       </h1>
       <p class="mt-8 text-slate-500">
         <a href="/split/auto/ticket" class="text-link mx-1">
-          {"分割きっぷ計算（経路自動検索）"}
+          分割きっぷ計算（経路自動検索）
         </a>
-        {"の使い方と、きっぷの買い方、改札の通り方を説明します。"}
+        の使い方と、きっぷの買い方、改札の通り方を説明します。
       </p>
       <p class="mt-4 text-sm text-slate-600">
         仕組みや計算例を詳しく知りたい方は、
@@ -45,44 +45,32 @@ const metadata = {
       <ul class="space-y-3 text-sm">
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">1.</span>
-          <a
-            href="#how-to-search"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"分割きっぷの調べ方"}
+          <a href="#how-to-search" class="text-link">
+            分割きっぷの調べ方
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">2.</span>
-          <a
-            href="#how-to-buy"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"分割きっぷの買い方"}
+          <a href="#how-to-buy" class="text-link">
+            分割きっぷの買い方
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">3.</span>
-          <a
-            href="#how-to-use"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"分割きっぷの使い方"}
+          <a href="#how-to-use" class="text-link">
+            分割きっぷの使い方
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">4.</span>
-          <a href="#faq" class="text-blue-600 hover:underline font-medium">
-            {"よくある質問（FAQ）"}
+          <a href="#faq" class="text-link">
+            よくある質問（FAQ）
           </a>
         </li>
         <li class="flex items-start">
           <span class="mr-2 text-slate-900 w-5 shrink-0">5.</span>
-          <a
-            href="#about-logic"
-            class="text-blue-600 hover:underline font-medium"
-          >
-            {"仕組みについて"}
+          <a href="#about-logic" class="text-link">
+            仕組みについて
           </a>
         </li>
       </ul>
@@ -92,9 +80,7 @@ const metadata = {
     <div class="content-panel space-y-12">
       {/* 1. 分割きっぷの調べ方 */}
       <section id="how-to-search" class="scroll-mt-20">
-        <h2 class="section-heading flex items-center">
-          {"1. 分割きっぷの調べ方"}
-        </h2>
+        <h2 class="section-heading flex items-center">1. 分割きっぷの調べ方</h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
           <div>
             <h3 class="text-lg font-bold text-slate-900 mb-2">
@@ -102,12 +88,11 @@ const metadata = {
             </h3>
             <p>
               <strong>安くなるから</strong>
-              {"です。"}
-              {"当サイトでは、乗車駅から降車駅までの最安解を求めるための"}
+              です。当サイトでは、乗車駅から降車駅までの最安解を求めるための
               <a href="/split/auto/ticket" class="text-link mx-1">
-                {"分割きっぷ計算（経路自動検索）"}
+                分割きっぷ計算（経路自動検索）
               </a>
-              {"を公開しています。"}
+              を公開しています。
             </p>
           </div>
 
@@ -116,14 +101,10 @@ const metadata = {
               乗車駅・降車駅の入力方法
             </h3>
             <p>
-              {
-                "検索ボックスに、乗車駅と降車駅を入力します。入力に合わせて候補の駅名がサジェストされます。"
-              }
+              「乗車駅」と「降車駅」に駅名を入力し、表示された候補から駅を選びます。
             </p>
             <p class="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 mt-2">
-              {
-                "※定期券およびIC定期券では、臨時駅を選択することはできません。また、IC定期券の場合、異なるエリア同士を選択することはできません。"
-              }
+              ※定期券・IC定期券では臨時駅を選べません。IC定期券の乗車駅と降車駅は、同じエリア内で選んでください。
             </p>
           </div>
 
@@ -132,26 +113,24 @@ const metadata = {
               計算結果画面について
             </h3>
             <p>
-              {
-                "計算が完了すると、通常通りに購入した場合（通し購入）と、きっぷを分割して購入した場合（分割購入）の運賃の比較が表示されます。"
-              }
+              計算結果では、全区間を1枚で買う場合（通し購入）と、途中の駅で分けて買う場合（分割購入）の運賃を比べられます。
             </p>
             <ul class="list-disc list-inside space-y-1.5 ml-2 mt-2 text-sm">
               <li>
-                <strong>分割駅の表示：</strong>{" "}
-                どの駅できっぷを分割すれば最も安くなるかが視覚的に示されます。
+                <strong class="me-1">分割駅の表示：</strong>
+                どの駅できっぷを分けると最も安くなるかが分かります。
               </li>
               <li>
-                <strong>運賃の比較：</strong>{" "}
-                分割することでいくら安くなるかの差額（オトク額）がひと目で分かります。
+                <strong class="me-1">運賃の比較：</strong>
+                「オトク額」は通し購入と分割購入の差額です。
               </li>
               <li>
-                <strong>経路の確認：</strong>{" "}
-                経由する路線や経由駅のリストを確認できます。
+                <strong class="me-1">経路の確認：</strong>
+                途中で通る路線と駅を一覧で確認できます。
               </li>
               <li>
-                <strong>パターンについて：</strong>{" "}
-                複数のパターンが表示された場合お好きなものを選んでください。
+                <strong class="me-1">パターンについて：</strong>
+                分け方が複数あるときは、好きなものを選んでください。
               </li>
             </ul>
           </div>
@@ -160,98 +139,69 @@ const metadata = {
 
       {/* 2. 分割きっぷの買い方 */}
       <section id="how-to-buy" class="scroll-mt-20">
-        <h2 class="section-heading flex items-center">
-          {"2. 分割きっぷの買い方"}
-        </h2>
+        <h2 class="section-heading flex items-center">2. 分割きっぷの買い方</h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
           <p>
             <a href="/split/auto/ticket" class="text-link mx-1">
-              {"分割きっぷ計算（経路自動検索）"}
+              分割きっぷ計算（経路自動検索）
             </a>
-            {"で出力された複数枚のきっぷを購入する手順です。"}
+            の計算結果に表示された複数枚のきっぷを購入する手順です。
           </p>
           <p>
             原則として、
             <strong>
-              分割きっぷは乗車駅で乗車する際に、降車駅までに利用する全てのきっぷを所持している必要があります。
+              分割きっぷを使うときは、列車に乗る前に、降車駅までのきっぷをすべて手元にそろえてください。
             </strong>
           </p>
-          <p>
-            {"ここで前提知識として、以下に記載する"}
-            <a
-              href="https://www.jreast.co.jp/ryokaku/02_hen/02_syo/01_setsu/02.html#20"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-link mx-1"
-            >
-              {"旅客営業規則 第20条"}
-            </a>
-            {"をご覧ください。"}
-          </p>
-          <blockquote class="bg-slate-50 p-4 text-slate-700 mt-2 space-y-2 border-l-4 border-slate-300">
+          <p>駅で買えるきっぷの範囲には、次のように原則と例外があります。</p>
+          <blockquote class="mt-2 space-y-2 border-l-4 border-slate-300 bg-slate-50 p-4 text-slate-700">
             <p class="text-sm">
-              {
-                "駅において発売する乗車券類は、その駅から有効なものに限って発売する。ただし、他駅から有効な乗車券類を発売することがある。"
-              }
+              駅において発売する乗車券類は、その駅から有効なものに限って発売する。ただし、他駅から有効な乗車券類を発売することがある。
             </p>
             <cite class="block text-xs text-slate-500 not-italic">
-              {"出典:"}
+              出典：
               <a
+                class="text-link mx-1"
                 href="https://www.jreast.co.jp/ryokaku/02_hen/02_syo/01_setsu/02.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-link mx-1"
               >
-                {
-                  "JR東日本：旅客営業規則＞第2編 旅客営業 -第2章 乗車券類の発売 -第1節 通則"
-                }
+                旅客営業規則 第20条第1項
               </a>
             </cite>
           </blockquote>
           <p>
             つまり、
             <strong>
-              必ずしも駅の券売機やみどりの窓口（きっぷうりば）で分割きっぷを購入できるとは限りません。
+              駅の券売機やみどりの窓口（きっぷうりば）では、分割きっぷを買えないことがあります。
             </strong>
           </p>
 
           <div class="space-y-4">
             <AccordionItem title="分割乗車券の購入方法">
               <p>
-                {"乗車券を分割購入したいときは"}
+                乗車券を分割購入したいときは
                 <a
                   href="https://www.eki-net.com"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-link mx-1"
                 >
-                  {"えきねっと"}
+                  えきねっと
                 </a>
-                {"や"}
+                や
                 <a
                   href="https://e5489.jr-odekake.net/e5489/cspc/CBTopMenuPC"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-link mx-1"
                 >
-                  {"e5489"}
+                  e5489
                 </a>
-                {"などのインターネット予約サービスを使うと便利です。"}
-                {
-                  "これらを利用すれば他駅発売の制限を受けませんが、受け取りできる駅が限られているため注意が必要です。"
-                }
-                {
-                  "近年、みどりの窓口（きっぷうりば）では、不正乗車防止の観点から発売してもらえる可能性は低くなりつつあります。"
-                }
+                などのインターネット予約サービスを使うと便利です。これらのサービスでは他駅発売の制限はありませんが、きっぷを受け取れる駅は限られます。近年、みどりの窓口（きっぷうりば）では、不正乗車防止の観点から発売してもらえる可能性は低くなりつつあります。
               </p>
               <p>
-                {"※近距離きっぷでも分割乗車券として利用できます。"}
-                {
-                  "ただ、出場時に乗車駅から分割駅までの運賃と一致しているかの確認に時間を要する可能性があります。"
-                }
-                {
-                  "指定席券売機（みどりの券売機）やみどりの窓口（きっぷうりば）があれば、駅名→駅名となる乗車券（マルス券）の購入がおすすめです。"
-                }
+                ※近距離きっぷでも分割乗車券として利用できます。ただし、改札を出るときに、きっぷの金額と乗車駅から分割駅までの運賃が一致するかどうかの確認に時間がかかることがあります。指定席券売機（みどりの券売機）やみどりの窓口（きっぷうりば）があれば、駅名→駅名となる乗車券（マルス券）の購入がおすすめです。
               </p>
             </AccordionItem>
 
@@ -260,12 +210,7 @@ const metadata = {
                 <div>
                   <p class="font-bold text-slate-800">【磁気定期券】</p>
                   <p>
-                    {
-                      "駅の券売機やみどりの窓口（きっぷうりば）で購入をしてください。購入後は有人改札へ行き「入場記録が無くても出場できる設定」をしてもらうことが多いです。"
-                    }
-                    {
-                      "発売を断られたら、分割駅まで移動して購入するか諦めてください。"
-                    }
+                    駅の券売機やみどりの窓口（きっぷうりば）で購入してください。分割定期券では、入場時と出場時に異なる定期券を使うため、出場時に入場記録がなく、自動改札機でエラーになることがあります。そのため、購入後に有人改札に行って、入場記録がなくても出場できるように設定してもらうことが多いです。発売を断られた場合は、分割駅まで行って購入するか、分割を見送ってください。
                   </p>
                 </div>
                 <hr class="border-slate-100" />
@@ -274,28 +219,23 @@ const metadata = {
                     【Kitaca／Suica定期券】
                   </p>
                   <p>
-                    {
-                      "各定期券を取り扱う駅の窓口で購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。"
-                    }
+                    各定期券を取り扱う駅の窓口で購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。
                   </p>
                 </div>
                 <hr class="border-slate-100" />
                 <div>
                   <p class="font-bold text-slate-800">【ICOCA定期券】</p>
                   <p>
-                    {
-                      "ICOCA定期券を取り扱う駅の窓口で購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。"
-                    }
-                    {"詳しくは"}
+                    ICOCA定期券を取り扱う駅の窓口で購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。詳しくは
                     <a
                       href="https://www.jr-odekake.net/icoca/purchase/icoca_teiki.html#two"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="text-link mx-1"
                     >
-                      {"こちら"}
+                      こちら
                     </a>
-                    {"をご覧ください。"}
+                    をご覧ください。
                   </p>
                 </div>
                 <hr class="border-slate-100" />
@@ -310,11 +250,9 @@ const metadata = {
                       rel="noopener noreferrer"
                       class="text-link mx-1"
                     >
-                      {"モバイルSuicaサポートページ"}
+                      モバイルSuicaサポートページ
                     </a>
-                    {
-                      "に沿って購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。"
-                    }
+                    に沿って購入してください。最大分割数は1回（2区間）までで、他社線を含めることはできません。
                   </p>
                 </div>
               </div>
@@ -325,46 +263,38 @@ const metadata = {
 
       {/* 3. 分割きっぷの使い方 */}
       <section id="how-to-use" class="scroll-mt-20">
-        <h2 class="section-heading flex items-center">
-          {"3. 分割きっぷの使い方"}
-        </h2>
+        <h2 class="section-heading flex items-center">3. 分割きっぷの使い方</h2>
         <div class="space-y-6 text-slate-800 leading-relaxed">
           <p>
             <a href="/split/auto/ticket" class="text-link mx-1">
-              {"分割きっぷ計算（経路自動検索）"}
+              分割きっぷ計算（経路自動検索）
             </a>
-            {"で出力された複数枚のきっぷを利用する手順です。"}
+            の計算結果に表示された複数枚のきっぷを利用する手順です。
           </p>
 
           <AccordionItem title="分割乗車券の利用方法">
             <ul class="list-disc list-inside space-y-2 ml-2 mt-2 text-sm">
               <li>
-                <strong>入場時：</strong>{" "}
-                最初に乗車する区間の乗車券（乗車駅が含まれる乗車券）だけを使って入場します。
+                <strong class="me-1">入場時：</strong>
+                入場するときは、最初の区間の乗車券だけを使います。
               </li>
               <li>
-                <strong>検札時：</strong>{" "}
-                車内検札がある場合は、所持している分割したすべての乗車券を提示してください。
+                <strong class="me-1">検札時：</strong>
+                車内検札では、分けて買った乗車券をすべて見せてください。
               </li>
               <li>
-                <strong>出場時：</strong> 目的地の駅で出場する際は、有人改札で
+                <strong class="me-1">出場時：</strong>
+                目的地の駅で出場する際は、有人改札で
                 <strong>分割したすべての乗車券</strong>を渡してください。
               </li>
             </ul>
             <div class="mt-4 p-3 bg-white border border-slate-200 rounded-lg space-y-2">
               <p class="font-bold text-slate-800">【例】東京駅から横浜駅まで</p>
               <p>
-                {
-                  "東京駅では「東京→蒲田」の乗車券だけを使って入場してください。"
-                }
-                {
-                  "このとき、蒲田駅を通過する東海道線で移動しても問題ありません。"
-                }
+                東京駅では「東京→蒲田」の乗車券だけを使って入場してください。このとき、蒲田駅を通過する東海道線で移動しても問題ありません。
               </p>
               <p>
-                {
-                  "横浜駅に着いたら、有人改札へ行き「東京→蒲田」と「蒲田→横浜」の両方の乗車券を渡せば出場できます。"
-                }
+                横浜駅に着いたら、有人改札へ行き「東京→蒲田」と「蒲田→横浜」の両方の乗車券を渡せば出場できます。
               </p>
             </div>
           </AccordionItem>
@@ -375,15 +305,15 @@ const metadata = {
                 <p class="font-bold text-slate-800">【磁気定期券】</p>
                 <ul class="list-disc list-inside space-y-1 ml-2 mt-1 text-sm">
                   <li>
-                    <strong>入場時：</strong>{" "}
+                    <strong class="me-1">入場時：</strong>
                     最初に乗車する区間の定期券だけを使って入場します。
                   </li>
                   <li>
-                    <strong>検札時：</strong>{" "}
+                    <strong class="me-1">検札時：</strong>
                     分割したすべての定期券を提示してください。
                   </li>
                   <li>
-                    <strong>出場時：</strong>{" "}
+                    <strong class="me-1">出場時：</strong>
                     最後に乗車する区間の定期券だけを使って出場します。
                   </li>
                 </ul>
@@ -395,14 +325,16 @@ const metadata = {
                 </p>
                 <ul class="list-disc list-inside space-y-1 ml-2 mt-1 text-sm">
                   <li>
-                    <strong>入場時：</strong> 自動改札機にタッチして入場します。
+                    <strong class="me-1">入場時：</strong>
+                    自動改札機にタッチして入場します。
                   </li>
                   <li>
-                    <strong>検札時：</strong>{" "}
+                    <strong class="me-1">検札時：</strong>
                     ICカードの券面、またはアプリ画面を提示してください。
                   </li>
                   <li>
-                    <strong>出場時：</strong> 自動改札機にタッチして出場します。
+                    <strong class="me-1">出場時：</strong>
+                    自動改札機にタッチして出場します。
                   </li>
                 </ul>
               </div>
@@ -414,25 +346,23 @@ const metadata = {
       {/* 4. よくある質問 */}
       <section id="faq" class="scroll-mt-20">
         <h2 class="section-heading flex items-center">
-          {"4. よくある質問（FAQ）"}
+          4. よくある質問（FAQ）
         </h2>
         <div class="space-y-4">
           <h3 class="text-lg font-bold text-slate-900 mb-2">【全般】</h3>
 
           <FaqItem question="分割きっぷは違法ではありませんか？">
             <p>
-              {"いいえ、全く問題ありません。"}
+              乗車する全区間をカバーする有効な乗車券を組み合わせて使えます。
               <a
+                class="text-link mx-1"
                 href="https://www.jreast.co.jp/ryokaku/02_hen/04_syo/02_setsu/03.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-link mx-1"
               >
-                {"旅客営業規則 第157条"}
+                旅客営業規則 第157条
               </a>
-              {
-                "にも、2枚以上のきっぷを併用して使用することが想定された条文が存在します。"
-              }
+              でも、選択乗車の対象となる普通乗車券と普通回数乗車券について「いずれも併用となるものを含む。」と明記しています。
             </p>
           </FaqItem>
 
@@ -440,27 +370,27 @@ const metadata = {
             <p>はい、あります。主に以下の2点です。</p>
             <ul class="list-disc list-outside ml-5 mt-2 space-y-1">
               <li>
-                {"払い戻しの際に、きっぷの枚数分"}
+                払いもどしの際に、きっぷの枚数分
                 <a
                   href="https://www.jreast.co.jp/kippu/22.html"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-link mx-1"
                 >
-                  {"手数料"}
+                  手数料
                 </a>
-                {"がかかる。"}
+                がかかる。
               </li>
               <li>
                 <a
+                  class="text-link mx-1"
                   href="https://www.jreast.co.jp/ryokaku/02_hen/07_syo/03_setsu/10.html"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-link mx-1"
                 >
-                  {"列車の運行不能・遅延等の場合の取扱方"}
+                  旅客営業規則 第282条
                 </a>
-                {"が通しのきっぷと異なる場合がある。"}
+                に定める列車の運行不能・遅延時の取扱いが、通しのきっぷと異なる場合がある。
               </li>
             </ul>
           </FaqItem>
@@ -471,108 +401,73 @@ const metadata = {
 
           <FaqItem question="SuicaなどのICカードを使って分割乗車できますか？">
             <p>
-              {
-                "分割駅で下車をして、自動改札機で「出場」と「入場」をする必要があります。"
-              }
-              {"なお、当サイトではIC運賃は考慮されていません。"}
+              分割駅で下車をして、自動改札機で「出場」と「入場」をする必要があります。なお、当サイトではIC運賃は考慮されていません。
             </p>
           </FaqItem>
 
           <FaqItem question="乗車駅が無人駅で乗車券を持たないまま乗車した場合はどうすればいいですか？">
             <p>
-              {
-                "原則として無人駅からの分割乗車券の利用はできませんのでご注意ください。"
-              }
-              {
-                "乗車券を持たないまま分割駅を通り過ぎ、車内や降車駅において分割乗車券を購入・精算することはできません。"
-              }
+              原則として無人駅からの分割乗車券の利用はできませんのでご注意ください。乗車券を持たないまま分割駅を通り過ぎ、車内や降車駅において分割乗車券を購入・精算することはできません。
             </p>
           </FaqItem>
 
           <FaqItem question="乗車駅で分割乗車券の1枚目だけを購入した場合は安くなりますか？">
             <p>
-              {"多くの場合は、差額精算となるため安くなりません。"}
-              {"変更区間に対する運賃の収受となる場合は安くなります。"}
-              {"詳しくは"}
+              多くの場合は、差額精算となるため安くなりません。変更区間に対する運賃の収受となる場合は安くなります。詳しくは
               <a
                 href="https://jreastfaq.jreast.co.jp/faq/show/1168"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-link mx-1"
               >
-                {"こちら"}
+                こちら
               </a>
-              {"をご覧ください。"}
+              をご覧ください。
             </p>
             <div class="mt-4 p-3 bg-white border border-slate-200 rounded-lg space-y-1">
               <p class="font-bold text-slate-800">【例】東京駅から横浜駅まで</p>
               <p>
-                {
-                  "東京→横浜は530円ですが、東京→蒲田と蒲田→横浜はそれぞれ260円です。"
-                }
-                {"よって、分割することで10円安く移動することができます。"}
-                {
-                  "このとき、東京駅の自動券売機で東京→蒲田の乗車券を購入することはできますが、蒲田→横浜の乗車券を購入することはできません。"
-                }
-                {
-                  "なぜならば、発売駅が乗車駅・降車駅のいずれでもない乗車券は、不正乗車防止の観点から自動券売機で発売制限が掛けられているからです。"
-                }
-                {
-                  "東京→蒲田の乗車券を使って横浜駅で精算をしても、東京駅からの差額精算となり530円－260円＝270円を支払うことになり安く移動することはできません。"
-                }
-                {
-                  "この例で520円で横浜まで乗るには、えきねっとで両方の乗車券を申し込み、東京駅で乗る前に2枚とも受け取っておく方法があります。"
-                }
+                東京→横浜は530円ですが、東京→蒲田と蒲田→横浜はそれぞれ260円です。よって、分割することで10円安く移動することができます。このとき、東京駅の自動券売機で東京→蒲田の乗車券を購入することはできますが、蒲田→横浜の乗車券を購入することはできません。なぜならば、発売駅が乗車駅・降車駅のいずれでもない乗車券は、不正乗車防止の観点から自動券売機で発売制限が掛けられているからです。東京→蒲田の乗車券を使って横浜駅で精算をしても、東京駅からの差額精算となり530円－260円＝270円を支払うことになり安く移動することはできません。この例で520円で横浜まで乗るには、えきねっとで両方の乗車券を申し込み、東京駅で乗る前に2枚とも受け取っておく方法があります。
               </p>
             </div>
           </FaqItem>
 
           <FaqItem question="分割した乗車券で、途中下車はできますか？">
             <p>
-              {"下車したい駅が含まれる乗車券次第です。"}
-              {"詳しくは"}
+              下車したい駅が含まれる乗車券次第です。詳しくは
               <a
                 href="https://www.jreast.co.jp/kippu/05.html"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-link mx-1"
               >
-                {"こちら"}
+                こちら
               </a>
-              {"をご覧ください。"}
-              {"もちろん、分割駅で降りることはできます。"}
+              をご覧ください。もちろん、分割駅で降りることはできます。
             </p>
           </FaqItem>
 
           <FaqItem question="特急券も分割する必要はありますか？">
             <div>
-              <p>{"特急券は分割せず、通しで購入して問題ありません。"}</p>
+              <p>特急券は分割せず、通しで購入して問題ありません。</p>
               <p class="text-xs">
-                {"※特急券も分割して購入したほうが安くなる場合があります。"}
+                ※特急券も分割して購入したほうが安くなる場合があります。
               </p>
             </div>
             <div>
               <p>
-                {
-                  "新幹線の自動改札機では、分割した乗車券や特急券の利用ができます。"
-                }
-                {
-                  "このとき、必ず実乗車経路と乗車券の経路が一致していることを確認してください。"
-                }
-                {"あるいは"}
+                新幹線の自動改札機では、分割した乗車券や特急券を使えます。実際に乗る経路と乗車券の経路が同じか、必ず確認してください。あるいは
                 <a
                   href="https://kippu-navi.com/split/route/ticket"
                   target="_blank"
                   class="text-link mx-1"
                 >
-                  {"経路入力検索"}
+                  経路入力検索
                 </a>
-                {"を利用してください。"}
+                を利用してください。
               </p>
               <p class="text-xs">
-                {
-                  "※新幹線や在来線特急の料金計算には現在対応していません。また、自動改札機には一度に投入できる枚数制限があります。"
-                }
+                ※新幹線や在来線特急の料金計算には現在対応していません。また、自動改札機には一度に投入できる枚数制限があります。
               </p>
             </div>
           </FaqItem>
@@ -582,41 +477,33 @@ const metadata = {
               <li>
                 <strong>学生割引乗車券</strong> および{" "}
                 <strong>小児の旅客運賃：</strong>
-                {
-                  "分割計算は対応を検討中です。乗車券の運賃計算ページでは、小児運賃と学割などの割引を選択できます。"
-                }
+                乗車券の経路入力検索と運賃計算では、小児運賃や学割などを選べます。経路自動検索では、割引を使わない大人の運賃で計算します。
               </li>
               <li>
                 <strong>通学定期券：</strong>
-                {
-                  "分割して購入することができないため、対応する予定はありません。"
-                }
-                {"詳しくは"}
+                分けて購入できないため、対応する予定はありません。詳しくは
                 <a
                   href="https://www.jreast.co.jp/railway/teiki/school.html/#basic_03"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-link mx-1"
                 >
-                  {"こちら"}
+                  こちら
                 </a>
-                {"をご覧ください。"}
+                をご覧ください。
               </li>
               <li>
                 <strong>オフピーク定期券：</strong>
-                {
-                  "分割して購入することができないため、対応する予定はありません。"
-                }
-                {"詳しくは"}
+                分けて購入できないため、対応する予定はありません。詳しくは
                 <a
                   href="https://jreastfaq.jreast.co.jp/faq/show/2956"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-link mx-1"
                 >
-                  {"こちら"}
+                  こちら
                 </a>
-                {"をご覧ください。"}
+                をご覧ください。
               </li>
             </ul>
           </FaqItem>
@@ -625,21 +512,14 @@ const metadata = {
 
       {/* 5. 仕組みについて */}
       <section id="about-logic" class="scroll-mt-20">
-        <h2 class="section-heading flex items-center">{"5. 仕組みについて"}</h2>
+        <h2 class="section-heading flex items-center">5. 仕組みについて</h2>
         <div class="space-y-4 text-slate-800 leading-relaxed">
           <p>
-            {
-              "きっぷナビがどのようにして最安経路や分割パターンを計算しているか、なぜ安くなるか、数学的な背景や探索アルゴリズムについて解説した技術資料を用意しています。"
-            }
-          </p>
-          <p>
-            {
-              "安い経路の探し方や、同じ金額になる分け方も表示する理由は、「計算の仕組み・技術情報」で説明しています。"
-            }
+            「計算の仕組み・技術情報」では、きっぷを分けると安くなる理由と、最も安い経路や分け方を探すアルゴリズムを、数学的な背景も含めて解説しています。同じ金額になる分け方を複数表示する理由も紹介しています。
           </p>
           <div class="pt-2">
             <a href="/logic" class="text-link mx-1">
-              {"計算の仕組み・技術情報を見る"}
+              計算の仕組み・技術情報を見る
             </a>
           </div>
         </div>
@@ -655,7 +535,7 @@ const metadata = {
           では、運賃計算と同じ入力画面で乗車駅・経由路線・降車駅を入力します。経由路線上の途中駅すべてを分割候補にします。
         </p>
         <p>
-          「詳細オプション」で最大分割数と分割禁止駅を指定できます。禁止駅は経路順の一覧からチェックして選択します。最安モードの乗車券では、対象の新幹線区間を在来線経由に置き換え、延長なしの通常補正後の途中駅を表示します。置き換えで重複する区間は新幹線のまま残し、各券の延長先は候補に含めません。経路変更で対象外になった指定は解除されます。
+          「詳細オプション」で最大分割数と分割禁止駅を指定できます。駅が経路順に並んでいるので、分割したくない駅にチェックを入れてください。乗車券の「最安」モードでは、対象の新幹線区間を在来線経由に置き換えます。区間を延ばさずに通常の経路補正を行い、補正後の途中駅を一覧に表示します。置き換えで重複する区間は新幹線のまま残し、各券の延長先は候補に含めません。経路変更で対象外になった指定は解除されます。
         </p>
         <p>
           <a href="/split/route/pass" class="text-link">
@@ -664,10 +544,10 @@ const metadata = {
           もタブで選択でき、1・3・6箇月から期間を選べます。経路とモードは券種を切り替えても引き継がれます。定期券の比較額にはバリアフリー料金・加算額も含まれます。新幹線・他社線は定期券運賃計算と同じ入力制限です。
         </p>
         <p>
-          通常は入力経路を分割し、各券を通常モードで補正・計算します。最安は全体経路を延長せずに補正してから分割し、各券の評価時に延長も検討します。補正禁止は入力経路を分割し、各券を既存の補正禁止モードで計算します。
+          「通常」と「補正禁止」では、入力した経路を先に分け、選んだモードで1枚ずつ運賃を計算します。「最安」では、まず区間を延ばさずに経路全体を補正し、その後で分割します。各券の運賃を比べる段階で、区間を延ばす場合も検討します。
         </p>
         <p>
-          分割前運賃は、元の入力経路を同じモードで計算した金額です。分割なしも候補に含め、最安パターンが複数ある場合は2件目以降を展開して確認できます。計算はすべて端末内で行います。
+          「分割前」は、入力した経路を同じモードで通しの1枚として計算した金額です。分けずに買う場合も比較に含めます。最安額になる分け方が複数あるときは、一覧を開くと2件目以降も確認できます。計算はすべて端末内で行います。
         </p>
       </section>
     </div>
