@@ -10,7 +10,7 @@ const metadata = {
   <div class="py-12 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto space-y-8">
     {/* ページヘッダー */}
     <div class="text-center mb-4">
-      <h1 class="page-title">{"このサイトについて"}</h1>
+      <h1 class="page-title">このサイトについて</h1>
     </div>
 
     {/* コンテンツコンテナ（白背景のカード風） */}
@@ -56,10 +56,10 @@ const metadata = {
         <h2 class="section-heading">記事の作成・確認方針</h2>
         <div class="space-y-4 leading-relaxed text-slate-700">
           <p>
-            解説記事は、きっぷナビ運営者が公開ソースの実装とJR各社の一次資料を確認して作成しています。著者名はサイト内で共通にし、各記事に更新日と参照資料を表示します。JR各社の公式サービスではありません。
+            きっぷナビの運営者が、公開しているプログラムの処理内容とJR各社の一次資料を確認して解説記事を書いています。各記事に著者名と更新日を表示します。JR各社の公式サービスではありません。
           </p>
           <p>
-            計算例では条件・経路・各券の金額を保存し、計算の実行と、発売箇所での確認・実際の購入・乗車を区別します。操作画面は説明内容と一致していることを確認し、変更があれば説明と画像を更新します。
+            各計算例には、計算の条件と経路、きっぷ1枚ごとの金額を記録しています。計算結果と、発売箇所での確認や実際の購入・乗車で分かったことは分けて記載します。操作画面は説明内容と一致していることを確認し、変更があれば説明と画像を更新します。
           </p>
           <p>
             改稿時には本文と構造化データの日付をそろえます。根拠や結果に疑問がある場合は
@@ -76,45 +76,33 @@ const metadata = {
       </section>
       {/* セクション：サイトの目的 */}
       <section>
-        <h2 class="section-heading">{"サイトの目的"}</h2>
+        <h2 class="section-heading">サイトの目的</h2>
         <div class="text-slate-700 leading-relaxed space-y-4">
           <p>
-            {
-              "当サイトでは、運賃計算や分割きっぷの最安解を自動探索するプログラムを公開しています。"
-            }
+            きっぷナビでは、JRの運賃を計算するプログラムと、きっぷをどう分けると最も安くなるかを調べるプログラムを公開しています。
           </p>
           <p>
-            {
-              "これらのプログラムは大学の卒業研究の一環として開発されたものです。"
-            }
-            {
-              "厳密な最安値の算出を目指していますが、必ずしも正確な出力を保証するものではありません。"
-            }
-            {"万が一、実際とは異なる計算結果が表示された場合は"}
-            <a href="/contact" class="text-link font-bold mx-1">
-              {"お問い合わせ"}
+            どちらも大学の卒業研究の一環として開発しました。最安値を正確に求められるよう開発していますが、計算結果の正確さは保証できません。計算結果が実際の運賃と違っていた場合は
+            <a href="/contact" class="text-link mx-1">
+              お問い合わせ
             </a>
-            {"よりご連絡いただけますと幸いです。"}
+            よりご連絡いただけますと幸いです。
           </p>
           <p class="pt-2 border-t border-slate-100 mt-4">
-            {
-              "※「なぜきっぷを分割すると安くなるのか」という仕組みや、当サイトが採用している経路探索アルゴリズムに関する詳細な解説は、"
-            }
-            <a href="/logic" class="text-link font-bold mx-1">
-              {"計算の仕組み・技術情報"}
+            ※「なぜきっぷを分割すると安くなるのか」という仕組みや、当サイトが採用している経路探索アルゴリズムに関する詳細な解説は、
+            <a href="/logic" class="text-link mx-1">
+              計算の仕組み・技術情報
             </a>
-            {"のページをご覧ください。"}
+            のページをご覧ください。
           </p>
         </div>
       </section>
 
       {/* セクション：用語の表記について */}
       <section>
-        <h2 class="section-heading">{"用語の表記について"}</h2>
+        <h2 class="section-heading">用語の表記について</h2>
         <p class="text-slate-700 text-sm mb-4 leading-relaxed">
-          {
-            "当サイトでは、分かりやすさを重視するため、旅客営業規則での正式名称と異なる表記を使用しております。"
-          }
+          当サイトでは、分かりやすさを重視するため、旅客営業規則での正式名称と異なる表記を使用しております。
         </p>
         <div class="overflow-x-auto rounded-xl border border-slate-200">
           <table class="w-full text-sm text-left border-collapse">
@@ -129,12 +117,12 @@ const metadata = {
               <tr class="hover:bg-slate-50/50 transition-colors">
                 <td class="py-3 px-4 font-medium text-slate-800">乗車券</td>
                 <td class="py-3 px-4 font-semibold text-slate-900">きっぷ</td>
-                <td class="py-3 px-4">普通乗車券や定期乗車券</td>
+                <td class="py-3 px-4">乗車券や定期券</td>
               </tr>
               <tr class="hover:bg-slate-50/50 transition-colors">
                 <td class="py-3 px-4 font-medium text-slate-800">普通乗車券</td>
                 <td class="py-3 px-4 font-semibold text-slate-900">乗車券</td>
-                <td class="py-3 px-4">1回限りの片道乗車券</td>
+                <td class="py-3 px-4">片道の乗車券</td>
               </tr>
               <tr class="hover:bg-slate-50/50 transition-colors">
                 <td class="py-3 px-4 font-medium text-slate-800">
@@ -166,28 +154,19 @@ const metadata = {
 
       {/* セクション：免責事項 */}
       <section>
-        <h2 class="section-heading">{"免責事項"}</h2>
+        <h2 class="section-heading">免責事項</h2>
         <div class="text-slate-800 leading-relaxed">
           <ul class="list-disc list-outside pl-5 space-y-4">
             <li class="font-medium">
-              {
-                "このサイトの情報や計算結果をもとにきっぷを購入するときは、旅客営業規則等を確認して"
-              }
+              このサイトの情報や計算結果をもとにきっぷを購入するときは、旅客営業規則等を確認して
               <strong class="text-red-500">
-                {"必ずご自身の責任で購入・ご利用ください。"}
+                必ずご自身の責任で購入・ご利用ください。
               </strong>
             </li>
             <li class="font-medium">
-              {
-                "きっぷを購入したとき、鉄道事業者と旅客の間で運送等の契約が成立します。"
-              }
-              {"運送等の契約は、分割したそれぞれのきっぷで交わされます。"}
-              {
-                "当サイトではプログラムによる計算結果の情報提供のみを行っており、上記契約には一切関与いたしません。"
-              }
-              {"当サイトの計算結果によって生じた損害やトラブル等について、"}
+              きっぷを購入したとき、鉄道事業者と旅客の間で運送等の契約が成立します。運送等の契約は、分割したそれぞれのきっぷで交わされます。当サイトではプログラムによる計算結果の情報提供のみを行っており、上記契約には一切関与いたしません。当サイトの計算結果によって生じた損害やトラブル等について、
               <strong class="text-red-500">
-                {"当サイトの運営者は一切の責任を負いません。"}
+                当サイトの運営者は一切の責任を負いません。
               </strong>
             </li>
           </ul>
@@ -196,7 +175,7 @@ const metadata = {
 
       {/* セクション：運営者情報 */}
       <section>
-        <h2 class="section-heading">{"運営者情報"}</h2>
+        <h2 class="section-heading">運営者情報</h2>
         <ul class="text-slate-600 leading-relaxed space-y-3">
           <li class="flex items-start">
             <span class="w-28 font-medium text-slate-500 shrink-0">運営者</span>
@@ -231,10 +210,10 @@ const metadata = {
               お問い合わせ
             </span>
             <span class="text-slate-800">
-              <a href="/contact" class="text-link font-bold">
-                {"お問い合わせフォーム"}
+              <a href="/contact" class="text-link">
+                お問い合わせフォーム
               </a>
-              {"よりご連絡ください。"}
+              よりご連絡ください。
             </span>
           </li>
           <li class="flex items-start">
@@ -248,9 +227,9 @@ const metadata = {
                 rel="noopener noreferrer"
                 class="text-link font-bold"
               >
-                {"GitHub"}
+                GitHub
               </a>
-              {"にてソースコードを公開しています。"}
+              にてソースコードを公開しています。
             </span>
           </li>
         </ul>

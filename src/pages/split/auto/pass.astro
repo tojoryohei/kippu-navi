@@ -56,9 +56,7 @@ import Calculator from "@/app/split/components/form-with-search-params";
           </h1>
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
             <p>
-              {
-                "計算したい区間の乗車駅・降車駅と期間を入力・選択してください。JR在来線の候補経路から、条件内で安い分割パターンを比較します。"
-              }
+              計算したい区間の乗車駅・降車駅と期間を入力・選択してください。JR在来線の候補経路から、条件内で安い分割パターンを比較します。
             </p>
           </div>
         </div>
@@ -75,27 +73,12 @@ import Calculator from "@/app/split/components/form-with-search-params";
 
         <CalculatorResources
           links={[
-            {
-              href: "/split/route/pass",
-              title: "経路入力検索",
-              description:
-                "経由路線と期間を入力して、その経路の分割パターンを比較します。",
-            },
-            {
-              href: "/guide#how-to-search",
-              title: "使い方",
-              description: "駅と定期期間の入力方法を確認します。",
-            },
-            {
-              href: "/guide#how-to-buy",
-              title: "購入方法",
-              description: "分割定期券を購入する手順を確認します。",
-            },
-            {
-              href: "/articles/how-to-buy-split-pass",
-              title: "分割定期券の買い方",
-              description: "モバイルSuicaの申請画面と購入手順。",
-            },
+            "/articles/how-auto-search-works",
+            "/articles/how-to-buy-split-pass",
+            "/split/route/pass",
+            "/split/auto/ic-pass",
+            "/guide#how-to-search",
+            "/articles/calculation-scope",
           ]}
         />
       </div>

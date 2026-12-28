@@ -1,0 +1,284 @@
+---
+import react from "@/app/articles/split-search-server-cost/react.png";
+import wasm from "@/app/articles/split-search-server-cost/wasm.png";
+import cloudflare from "@/app/articles/split-search-server-cost/cloudflare.png";
+import workers from "@/app/articles/split-search-server-cost/workers.png";
+import cloudRun from "@/app/articles/split-search-server-cost/cloud-run.png";
+import ArticleLayout from "@/layouts/article-layout.astro";
+---
+
+<ArticleLayout slug="split-search-server-cost">
+  <h2>東京〜横浜を検索すると、APIは何を返す？</h2>
+  <p>
+    乗車券の自動検索で東京〜横浜を調べると、通しで530円、蒲田で分けると520円と表示されます。サーバーでは分け方ごとに運賃を比べ、最も安くなる組み合わせの駅名をブラウザーに返します。
+  </p>
+  <p>
+    <a href="/developers/api">公開API</a>
+    の応答から、駅名が並ぶ部分を抜き出しました。
+  </p>
+  <pre><code>{JSON.stringify({normal:["東京","横浜"],results:[["東京","蒲田","横浜"]]},null,2)}</code></pre>
+  <p>
+    <code>normal</code>には通しで買う場合の発着駅が入ります。
+    <code>results</code>
+    には、最も安くなる分け方ごとに駅名の配列が入ります。「東京・蒲田・横浜」なら、隣り合う駅を組にすると、東京〜蒲田と蒲田〜横浜の2枚になります。同額の分け方が複数あれば、配列もその数だけ並びます。
+  </p>
+  <h2>東京〜蒲田と蒲田〜横浜の運賃は端末で計算する</h2>
+  <p>
+    ブラウザーは、受け取った駅名の配列をWeb Workerに渡します。Web
+    Workerは、画面の操作とは別に計算を進める仕組みです。ここで、Goで書いた計算エンジンをWebAssembly形式で実行します。同じ区間でも、計算にかかる時間は端末の性能やブラウザー、ほかのアプリの使用状況によって変わります。
+  </p>
+  <p>
+    「東京・蒲田・横浜」の3駅だけでは、東京から蒲田までにどの路線でどの駅を通るかは分かりません。計算エンジンは、受け取った駅名を駅IDに変換し、端末に読み込んだ駅と線路のデータ（路線グラフ）を使って経路を探します。
+  </p>
+  <p>
+    蒲田で分けることは決まっているので、東京〜蒲田と蒲田〜横浜の経路をそれぞれ調べ、乗車券ごとに経由・営業キロ・運賃を求めます。比較のために、東京〜横浜を通しの1枚で買う場合も別に計算します。
+  </p>
+  <p>
+    乗車券なら東京〜蒲田と蒲田〜横浜が各260円。画面には合計520円と、通しで買った場合の530円との差額10円が表示されます。定期券では同じ駅で分けても期間によって金額が変わるため、選んだ月数とIC定期券かどうかも指定して計算します。
+  </p>
+  <figure
+    class="article-diagram architecture"
+    tabindex="0"
+    aria-label="ブラウザー内で運賃を計算し、Cloudflareを介してCloud Runに分割駅を問い合わせる構成図。"
+  >
+    <div class="network">
+      <div class="browser">
+        <strong>利用者のブラウザー</strong>
+      </div>
+      <div class="edge">
+        <strong>Cloudflare</strong>
+      </div>
+      <div class="cloud">
+        <strong>Google Cloud</strong>
+      </div>
+      {[
+        {
+          icon: react,
+          title: "React",
+          detail: "計算フォーム",
+          x: 30,
+          y: 66,
+          width: 210,
+        },
+        {
+          icon: wasm,
+          title: "Web Worker",
+          detail: "Go / WASM で運賃計算",
+          x: 358,
+          y: 66,
+          width: 218,
+        },
+        {
+          icon: cloudflare,
+          title: "Static Assets",
+          detail: "HTML・WASM など",
+          x: 30,
+          y: 306,
+          width: 210,
+        },
+        {
+          icon: workers,
+          title: "Workers",
+          detail: "探索結果をキャッシュ",
+          x: 358,
+          y: 306,
+          width: 218,
+        },
+        {
+          icon: cloudRun,
+          title: "Cloud Run",
+          detail: "分割駅を探索",
+          x: 781,
+          y: 306,
+          width: 195,
+        },
+      ].map(({ icon, title, detail, x, y, width }) => (
+        <div
+          class="service"
+          style={{ left: x + "px", top: y + "px", width: width + "px" }}
+        >
+          <img src={icon.src} alt="" width="40" height="40" />
+          <div>
+            <strong>{title}</strong>
+            <br />
+            {detail}
+          </div>
+        </div>
+      ))}
+      <span class="compute arrow-head">計算を依頼</span>
+      <span class="assets arrow-head">静的配信</span>
+      <span class="search arrow-head">自動分割検索　/api/split/auto/*</span>
+      <span class="miss arrow-head">
+        キャッシュミス時
+        <br />
+        ID トークン
+      </span>
+    </div>
+  </figure>
+  <h2>同じ条件の検索には、保存しておいた結果を使う</h2>
+  <p>
+    本番では、CloudflareがAPIの応答を一時的に保存します。同じ条件で検索したときにこのキャッシュが残っていれば、Cloudflareが保存済みの駅名を返します。Cloud
+    Runで分割駅を探し直す必要はありません。運賃の内訳は、この場合も駅名を受け取った端末で計算します。
+  </p>
+  <p>
+    検索サーバーの費用を月0円に抑えられるかどうかは、Cloud
+    Runの利用量で決まります。Cloud Runには
+    <a
+      href="https://cloud.google.com/run/pricing?hl=ja"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      無料枠
+    </a>
+    があり、ひと月の利用量がその枠を超えると、超えた分に料金がかかります。
+  </p>
+  <p>
+    検索結果を再利用すれば、サーバーで分割駅を探す回数が減ります。乗車券ごとの運賃も端末で計算するので、その分だけサーバーの処理も減ります。ただし、初めて使う端末には計算エンジンと路線データを配信する必要があります。
+  </p>
+  <h2>サーバーにつながらないときは、分割駅も端末で探す</h2>
+  <p>
+    オフラインのときやAPIがタイムアウトしたときも、端末で必要なデータを使える場合は、専用のWeb
+    Workerが分割駅を探します。
+  </p>
+  <p>
+    乗る経路を自分で指定した場合は、最初からブラウザー内で分割駅を探します。
+    <a href="/articles/how-split-search-works">
+      経路入力検索で分割駅を選ぶ仕組み
+    </a>
+    を、東京〜横浜の例で解説しています。
+  </p>
+</ArticleLayout>
+
+<style>
+  .architecture {
+    container-type: inline-size;
+    overflow-x: auto;
+    text-align: left;
+    text-wrap: nowrap;
+  }
+  .network {
+    position: relative;
+    width: 1019px;
+    height: 436px;
+    margin: auto;
+
+    font:
+      14px/1.65 Helvetica,
+      sans-serif;
+  }
+  @container (min-width: 776px) and (max-width: 1018px) {
+    .network {
+      /* 縮小後も他の図と同じ線幅・矢じりにする。 */
+      --scale: 0.76;
+      zoom: var(--scale);
+      --line: calc(2px / var(--scale));
+      --head: calc(9px / var(--scale));
+      --half-head: calc(5px / var(--scale));
+    }
+  }
+  .network > div,
+  .network > span {
+    position: absolute;
+  }
+  .browser,
+  .edge,
+  .cloud {
+    left: 14px;
+    width: 579px;
+    height: 150px;
+    padding: 9px 19px;
+    border: 1.5px solid #8497ac;
+    background: #f5f8fb;
+    border-radius: 10px;
+    font-size: 18px;
+    top: 14px;
+  }
+  .edge {
+    top: 252px;
+    background: #fff8f1;
+    border-color: #df9450;
+  }
+  .cloud {
+    top: 252px;
+    left: 769px;
+    width: 219px;
+    background: #f4f8ff;
+    border-color: #779dd0;
+  }
+  .service {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-left: 11px;
+    height: 78px;
+    border: 1px solid #c3ced9;
+    border-radius: 8px;
+    background: white;
+  }
+  .service strong {
+    font-size: 17px;
+  }
+  .network span {
+    color: var(--arrow);
+    text-align: center;
+  }
+  .miss {
+    line-height: 40px;
+  }
+  .compute {
+    left: 240px;
+    width: 118px;
+  }
+  .compute,
+  .miss {
+    border: 0;
+    background: linear-gradient(currentColor, currentColor) center/100%
+      var(--line) no-repeat;
+  }
+  .compute {
+    top: 65px;
+    line-height: 40px;
+    height: 80px;
+  }
+  .miss {
+    top: 305px;
+    left: 576px;
+    width: 205px;
+  }
+  .assets {
+    top: 144px;
+    left: 60px;
+    width: 101px;
+    line-height: 108px;
+    border-right: var(--line) solid;
+    height: 162px;
+  }
+  .search {
+    top: 144px;
+    left: 201px;
+    width: 266px;
+    height: 66px;
+    padding-top: 35px;
+    border-left: var(--line) solid;
+    border-bottom: var(--line) solid;
+    border-radius: 0 0 0 10px;
+  }
+  .search::before {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: -1px;
+    height: 98px;
+    border-right: var(--line) solid;
+  }
+  .network .assets::after {
+    transform: rotate(-90deg);
+    right: -6px;
+    top: 0;
+  }
+  .network .search::after {
+    transform: rotate(90deg);
+    right: -5px;
+    top: 152px;
+  }
+</style>

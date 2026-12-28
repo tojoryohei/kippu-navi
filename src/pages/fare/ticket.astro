@@ -50,11 +50,11 @@ import Calculator from "@/app/fare/components/form-with-search-params";
           <div class="inline-flex items-center justify-center p-4 bg-slate-100 rounded-full mb-4 shadow-sm">
             <RiGuideLine className="w-8 h-8 text-slate-700" />
           </div>
-          <h1 class="page-title mb-3">{"JR乗車券運賃計算機"}</h1>
+          <h1 class="page-title mb-3">JR乗車券運賃計算機</h1>
 
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
-            <p>{"乗車駅・降車駅および経由路線を入力してください。"}</p>
-            <p>{"指定した経路の乗車券運賃を計算します。"}</p>
+            <p>乗車駅・降車駅および経由路線を入力してください。</p>
+            <p>指定した経路の乗車券運賃を計算します。</p>
           </div>
         </div>
 
@@ -71,33 +71,12 @@ import Calculator from "@/app/fare/components/form-with-search-params";
 
         <CalculatorResources
           links={[
-            {
-              href: "/articles/ordinary-ticket-fare",
-              title: "普通乗車券の運賃を計算する手順",
-              description:
-                "東京〜横浜を例に、営業キロから運賃を計算する方法を説明します。",
-            },
-            {
-              href: "/split/route/ticket",
-              title: "経路入力検索",
-              description:
-                "経由路線を入力して、その経路の分割パターンを比較します。",
-            },
-            {
-              href: "/guide#how-to-search",
-              title: "使い方",
-              description: "駅と経由路線の入力方法を確認します。",
-            },
-            {
-              href: "/logic",
-              title: "計算の仕組み",
-              description: "きっぷナビが経路を探し、運賃を計算する仕組み。",
-            },
-            {
-              href: "/articles/jr-fare-system",
-              title: "JR運賃の解説",
-              description: "乗る距離や路線によって運賃が変わる理由。",
-            },
+            "/articles/ordinary-ticket-fare",
+            "/articles/ticket-route-correction",
+            "/articles/ticket-pass-via",
+            "/articles/fare-reversal",
+            "/split/route/ticket",
+            "/articles/calculation-scope",
           ]}
         />
       </div>

@@ -502,15 +502,13 @@ test("駅候補のアクセシビリティ通知を画面に露出させない",
 });
 
 const routes = [
-  "/articles/split-ticket-case-study",
   "/articles/calculation-scope",
   "/",
   "/about",
   "/articles",
   "/articles/how-to-buy-split-pass",
   "/articles/how-to-buy-split-ticket",
-  "/articles/jr-fare-system",
-  "/articles/merit-demerit",
+  "/articles/fare-reversal",
   "/articles/popular-routes",
   "/articles/what-is-split-ticket",
   "/changelog",
@@ -537,12 +535,45 @@ const calculatorRoutes = [
   "/split/route/pass",
 ];
 
-test("計算ページ下部を関連リンクに整理する", async ({ request }) => {
+test("計算ページの関連情報は券種に合った6件で、リンク先が存在する", async ({
+  page,
+  request,
+}) => {
+  const targets = new Set<string>();
   for (const route of calculatorRoutes) {
     const html = await (await request.get(route)).text();
-    expect(html, route).toContain("関連情報");
+    const links = await page.evaluate((html) => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return [
+        ...doc.querySelectorAll(
+          'section[aria-labelledby="calculator-resources-title"] a[href]',
+        ),
+      ].map((link) => link.getAttribute("href")!);
+    }, html);
+    expect(links, route).toHaveLength(6);
+    expect(new Set(links).size, route).toBe(6);
+    expect(links, route).not.toContain(route);
+    expect(links.includes("/articles/popular-routes"), route).toBe(
+      route.startsWith("/split/") && route.endsWith("/ticket"),
+    );
+    if (route.startsWith("/split/")) {
+      expect(links, route).toContain(
+        route.startsWith("/split/auto/")
+          ? "/articles/how-auto-search-works"
+          : "/articles/how-split-search-works",
+      );
+    }
+    links.forEach((link) => targets.add(link));
   }
+  for (const href of targets) {
+    const [path, id] = href.split("#");
+    const response = await request.get(path);
+    expect(response.status(), href).toBe(200);
+    if (id) expect(await response.text(), href).toContain(`id="${id}"`);
+  }
+});
 
+test("分割乗車券のFAQと使い方はガイドにまとめる", async ({ request }) => {
   const splitTicketHtml = await (
     await request.get("/split/auto/ticket")
   ).text();

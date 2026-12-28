@@ -19,6 +19,7 @@ export default function SplitResults({
   const [showAllPatterns, setShowAllPatterns] = useState(false);
   const additionalPatternsId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const directionArrow = searchedTypeLabel === "乗車券" ? "→" : "↔";
   const buttonClassName =
     "max-w-full px-5 py-2.5 bg-white border border-gray-300 text-gray-600 font-medium rounded-full hover:bg-gray-50 transition-colors shadow-sm inline-flex items-center justify-center gap-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
   const renderPattern = (
@@ -44,9 +45,7 @@ export default function SplitResults({
                   利用区間
                 </span>
                 <span>
-                  {segment.departureStation}{" "}
-                  {searchedTypeLabel === "乗車券" ? "→" : "↔"}{" "}
-                  {segment.arrivalStation}
+                  {`${segment.departureStation} ${directionArrow} ${segment.arrivalStation}`}
                 </span>
               </div>
 
@@ -54,9 +53,7 @@ export default function SplitResults({
                 <div className="flex-1">
                   <div className="text-lg font-bold text-gray-800 flex items-center flex-wrap gap-2">
                     <span>{segment.fare.departureStation}</span>
-                    <span className="text-gray-400">
-                      {searchedTypeLabel === "乗車券" ? "→" : "↔"}
-                    </span>
+                    <span className="text-gray-400">{directionArrow}</span>
                     <span>{segment.fare.arrivalStation}</span>
                     {segment.fare.totalEigyoKilo > 0 && (
                       <span className="text-sm font-normal text-gray-600 ml-1">
@@ -100,9 +97,7 @@ export default function SplitResults({
           <div>
             <div className="text-lg font-bold">
               <span>{result.normal.departureStation}</span>
-              <span className="text-gray-400 mx-2">
-                {searchedTypeLabel === "乗車券" ? "→" : "↔"}
-              </span>
+              <span className="text-gray-400 mx-2">{directionArrow}</span>
               <span>{result.normal.arrivalStation}</span>
               {result.normal.totalEigyoKilo > 0 && (
                 <span className="text-sm font-normal text-gray-600 ml-1">
@@ -139,7 +134,7 @@ export default function SplitResults({
                 <div className="flex justify-between items-center">
                   <div>
                     <h3 className="font-bold text-xl text-blue-800">
-                      {"最安分割運賃"}
+                      最安分割運賃
                     </h3>
                     {isCheaper ? (
                       <p className="text-red-600 font-bold mt-1 text-lg">

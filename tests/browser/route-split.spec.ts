@@ -854,8 +854,9 @@ test("京橋から選べない路線を欄に表示し、訂正後は後続区�
   page,
 }) => {
   await localCalculationOnly(page);
-  const route =
-    "ＪＲ俊徳道[おおさか東]鴫野[片町線]京橋[環状線１]大阪[山陽本線]姫路[姫新]美作落合";
+  const correctRoute =
+    "ＪＲ俊徳道[おおさか東]鴫野[片町線]京橋[環状線　内]大阪[山陽本線]姫路[姫新]美作落合";
+  const route = correctRoute.replace("[環状線　内]", "[東海道]");
   await page.goto("/split/route/ticket?" + new URLSearchParams({ route }));
   await expect(
     page.getByText("この路線は選択できません", { exact: true }).first(),
@@ -863,16 +864,17 @@ test("京橋から選べない路線を欄に表示し、訂正後は後続区�
   await expect(page.getByRole("combobox").last()).toHaveValue("美作落合");
   expect(await routeRequests(page)).toEqual([]);
   await expect(page.locator(".line-select-single-value").nth(2)).toHaveText(
-    "環状線１",
+    "東海道",
   );
   await page.locator(".line-select-control").nth(2).click();
   await expect(
-    page.getByRole("option", { name: "環状線１", exact: true }),
+    page.getByRole("option", { name: "東海道", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("option", { name: "環状線　内", exact: true }).click();
   await expect(page.getByRole("combobox").last()).toHaveValue("美作落合");
   await page.getByRole("button", { name: "乗車券を計算", exact: true }).click();
   await lastResult(page, "success_route_split_ticket");
+  expect(new URL(page.url()).searchParams.get("route")).toBe(correctRoute);
 });
 
 test("分割禁止駅の候補を待つ間に経路を編集すると初回計算を取り消す", async ({

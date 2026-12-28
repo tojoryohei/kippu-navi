@@ -64,6 +64,26 @@ test("データ一覧は絞り込みなしで全件表示し、駅別距離と�
   );
   await expect(page).toHaveURL(/#station-\d+$/);
   await page.goto("/data/fares");
+  const fareNav = page.getByRole("navigation", {
+    name: "運賃区分の目次",
+    exact: true,
+  });
+  for (const [id, category] of [
+    ["specific-fares", "特定運賃"],
+    ["adjusted-fares", "調整運賃"],
+  ] as const) {
+    const count = fareRecords.filter(
+      (record) => record.category === category,
+    ).length;
+    await expect(
+      fareNav.getByRole("link", { name: `${category}（全${count}件）` }),
+    ).toHaveAttribute("href", `#${id}`);
+  }
+  await fareNav.getByRole("link", { name: /調整運賃/ }).click();
+  await expect(page).toHaveURL(/#adjusted-fares$/);
+  await expect(
+    page.getByRole("region", { name: "調整運賃一覧", exact: true }),
+  ).toBeInViewport();
   const fares = page
     .getByRole("region", { name: /^(特定運賃|調整運賃)一覧$/ })
     .locator("tbody tr");

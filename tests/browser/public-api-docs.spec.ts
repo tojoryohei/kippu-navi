@@ -197,8 +197,8 @@ test("ビルドした各ページのMarkdownをWorkerが内容交渉で配信す
   for (const [path, phrase] of [
     ["/", "# きっぷナビへようこそ"],
     [
-      "/articles/split-ticket-case-study",
-      "# 分割きっぷで安くなる区間、安くならない区間",
+      "/articles/popular-routes",
+      "# 分割きっぷの計算例：どの駅で分けると、いくら変わる？",
     ],
     ["/split/auto/ticket", "分割"],
     ["/developers/api", "# きっぷナビ 公開APIの使い方"],

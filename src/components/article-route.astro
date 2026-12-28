@@ -1,0 +1,136 @@
+---
+type Section = [
+  from: string,
+  to: string,
+  label: string,
+  style?: "question" | "process" | "terminal" | "jr-east" | "jr-central",
+];
+interface Props {
+  label: string;
+  routes: {
+    title?: string;
+    stations: string[];
+    highlight?: string[];
+    area?: { from: string; to: string; label: string };
+    bands?: Section[][];
+  }[];
+}
+const { label, routes } = Astro.props;
+---
+
+<figure class="article-diagram routes" aria-label={label}>
+  {routes.map(({ title, stations, highlight, area, bands }) => (
+    <div>
+      {title && <strong>{title}</strong>}
+      <div class="track" style={{ "--segments": stations.length - 1 }}>
+        {area && (
+          <span
+            class="area question"
+            style={{
+              gridColumn: `${stations.indexOf(area.from) + 1} / ${stations.indexOf(area.to) + 1}`,
+            }}
+          >
+            {area.label}
+          </span>
+        )}
+        {stations.map((station, i) => (
+          <span
+            class:list={[
+              "station",
+              { highlight: highlight?.includes(station) },
+            ]}
+            style={{ gridColumn: i + 1 }}
+          >
+            {station}
+          </span>
+        ))}
+        {bands?.map((row, i) =>
+          row.map(([from, to, text, kind = "process"]) => (
+            <span
+              class:list={["section", kind]}
+              style={{
+                gridRow: i + 2,
+                gridColumn: `${stations.indexOf(from) + 1} / ${stations.indexOf(to) + 1}`,
+              }}
+            >
+              {text}
+            </span>
+          )),
+        )}
+      </div>
+    </div>
+  ))}
+</figure>
+<style>
+  .routes {
+    max-width: 32rem;
+    display: grid;
+    gap: 1.25rem;
+  }
+  .track {
+    display: grid;
+    /* 最後の幅0の列まで、駅の中心と区間の端を揃える。 */
+    grid-template-columns: repeat(var(--segments), minmax(0, 1fr)) 0;
+    margin-inline: 2em;
+    row-gap: 0.4em;
+    position: relative;
+  }
+  strong + .track {
+    margin-top: 0.4em;
+  }
+  .track:has(.area) {
+    isolation: isolate;
+    --area-space: 1.8em;
+  }
+  .area {
+    grid-row: 1;
+    z-index: -1;
+    margin-inline: -1.65em;
+    padding-top: 0.1em;
+  }
+  .track::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--area-space, 0em) + 2em);
+    width: 100%;
+    border-top: var(--line) solid var(--arrow);
+  }
+  .station {
+    grid-row: 1;
+    margin-top: var(--area-space, 0em);
+    justify-self: start;
+    width: max-content;
+    transform: translateX(-50%);
+    padding-bottom: 1em;
+  }
+  .area ~ .station {
+    padding-bottom: 1.35em;
+  }
+  .station::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(2em + 1px);
+    transform: translate(-50%, -50%);
+    width: 0.8em;
+    height: 0.8em;
+    border: var(--line) solid var(--arrow);
+    border-radius: 50%;
+    background: white;
+  }
+  .highlight {
+    font-weight: 700;
+  }
+  .highlight::after {
+    color: #155542;
+    background: currentColor;
+    border-color: currentColor;
+  }
+  .section {
+    margin-inline: 1px;
+    display: grid;
+    place-items: center;
+    padding-block: 0.25em;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

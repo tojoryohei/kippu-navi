@@ -1,0 +1,53 @@
+---
+import ArticleMap from "./article-map.astro";
+interface Props {
+  destination: "東森" | "森";
+}
+const { destination } = Astro.props;
+---
+
+<ArticleMap
+  height={destination === "東森" ? 230 : 195}
+  label={
+    destination === "東森"
+      ? "鹿部経由では東森の一駅先が森。森まで買うと大沼公園経由で計算する。"
+      : "大沼から森まで鹿部経由で乗り、大沼公園経由で運賃を計算する。"
+  }
+>
+  {destination === "東森" && <path d="M180 200 L165 187" />}
+  <path d="M169 159 L242 113 M258 85 L245 49 L132 33" />
+  <path
+    class="calculation"
+    d="M135 159 L124 148 M96 120 L81 106 M60 78 L41 35"
+  />
+  <path d="M90 28 L48 23" class:list={[{ unused: destination === "東森" }]} />
+  {destination === "東森" && (
+    <text x="197" y="214">
+      函館
+    </text>
+  )}
+  <text x="148" y="173">
+    大沼
+  </text>
+  <text x="111" y="134">
+    大沼公園
+  </text>
+  <text x="66" y="92">
+    駒ケ岳
+  </text>
+  <text x="137" y="68" class="note">
+    運賃計算 22.5km
+  </text>
+  <text x="263" y="99">
+    鹿部
+  </text>
+  <text x="111" y="30" class:list={[{ key: destination === "東森" }]}>
+    東森
+  </text>
+  <text x="35" y="21" class="key">
+    森
+  </text>
+  <text x="250" y="172" class="note">
+    {destination === "東森" ? "鹿部経由で東森下車" : "乗車区間 35.3km"}
+  </text>
+</ArticleMap>

@@ -1,0 +1,92 @@
+/* 記事の図で共通の配色と寸法。各図では配置と接続先を指定する。 */
+.article-diagram {
+  --line: 2px;
+  --head: 9px;
+  --half-head: 5px;
+  --arrow: #455969;
+  --diagram-blue: #e8f2fa;
+  --diagram-green: #e9f6f1;
+  --diagram-gray: #f4f5f6;
+  --down-arrow: polygon(
+    calc(50% - var(--line) / 2) 0,
+    calc(50% + var(--line) / 2) 0,
+    calc(50% + var(--line) / 2) calc(100% - var(--head)),
+    100% calc(100% - var(--head)),
+    50% 100%,
+    0 calc(100% - var(--head)),
+    calc(50% - var(--line) / 2) calc(100% - var(--head))
+  );
+  margin: 1.5rem auto;
+  color: #19394a;
+  font-size: clamp(0.875rem, 4vw, 1rem);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 26rem) {
+  .article-diagram {
+    margin-inline: -0.875rem;
+  }
+}
+
+.article-diagram .no {
+  white-space: nowrap;
+}
+
+.article-diagram :is(.question, .process, .terminal, .jr-east, .jr-central) {
+  border: 1px solid #728794;
+  border-radius: 0.5rem;
+  word-break: auto-phrase;
+}
+.article-diagram .question {
+  background: var(--diagram-blue);
+  font-weight: 600;
+}
+.article-diagram .process {
+  background: var(--diagram-green);
+}
+.article-diagram .terminal {
+  background: var(--diagram-gray);
+}
+.article-diagram .jr-east {
+  background: #dcf4df;
+  border-color: #348042;
+  font-weight: 700;
+}
+.article-diagram .jr-central {
+  background: #ffe5c7;
+  border-color: #b65b00;
+}
+
+.article-diagram .arrow-head::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-block: var(--half-head) solid transparent;
+  border-left: var(--head) solid currentColor;
+}
+
+.article-diagram .stack,
+.article-diagram.stack {
+  display: grid;
+  gap: var(--gap, 24px);
+}
+.article-diagram .stack > :not(:last-child),
+.article-diagram.stack > :not(:last-child) {
+  position: relative;
+}
+.article-diagram .stack > :not(:last-child)::after,
+.article-diagram.stack > :not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(2 * var(--half-head));
+  height: var(--gap, 24px);
+  background: var(--arrow);
+  clip-path: var(--down-arrow);
+}

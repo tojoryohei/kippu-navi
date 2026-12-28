@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await blockExternalServices(page);
 });
 
-test("記事はJavaScriptなしでも本文・出典・日付を読め、canonicalと構造化データが一致する", async ({
+test("記事はJavaScriptなしでも本文・日付を読め、canonicalと構造化データが一致する", async ({
   browser,
   diagnostics,
 }) => {
@@ -43,7 +43,6 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
           relatedLinks: [
             ...doc.querySelectorAll('nav[aria-label="関連記事"] a'),
           ].map((n) => n.getAttribute("href")),
-          hasAuthor: !!doc.querySelector('article header a[href="/about"]'),
         };
       },
       await response.text(),
@@ -55,10 +54,15 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
       info.jsonLd.dateModified,
     ]);
     expect(info.dates).toEqual([article.published, article.updated]);
-    expect(info.relatedLinks.sort()).toEqual(
-      article.related.map((slug) => `/articles/${slug}`).sort(),
+    expect(info.relatedLinks, path).toEqual(
+      article.related.map((slug) => `/articles/${slug}`),
     );
-    expect(info.hasAuthor).toBe(true);
+    expect(info.relatedLinks, path).not.toContain(path);
+    expect(new Set(info.relatedLinks).size, path).toBe(
+      info.relatedLinks.length,
+    );
+    expect(info.relatedLinks.length, path).toBeGreaterThanOrEqual(2);
+    expect(info.relatedLinks.length, path).toBeLessThanOrEqual(4);
     info.links.forEach((link) => links.add(link));
   }
   for (const href of links)
@@ -68,7 +72,7 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
     articles[0].title,
   );
   await expect(
-    page.getByRole("region", { name: "参照資料" }).getByRole("link").first(),
+    page.locator("article .article-body").getByRole("heading").first(),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -83,22 +87,39 @@ test("記事はJavaScriptなしでも本文・出典・日付を読め、canonic
     page.locator('a[href="/articles/calculation-scope"]').first(),
   ).toBeVisible();
   await page.goto("/articles/popular-routes");
-  const alternative = page
-    .locator("details")
-    .filter({ has: page.locator("summary", { hasText: "検索結果2：7枚" }) });
-  await expect(
-    alternative.getByRole("table", { includeHidden: true }),
-  ).toBeHidden();
-  await alternative.locator(":scope > summary").click();
-  await expect(alternative.getByRole("table")).toBeVisible();
+  const single = page.locator("#shinagawa");
+  await expect(single.locator("details")).toHaveCount(0);
+  await expect(single.getByRole("table")).toHaveCount(2);
+
+  const multiple = page.locator("article section").filter({
+    has: page.getByRole("heading", { name: "名古屋〜京都", exact: true }),
+  });
+  const first = multiple.locator("summary", { hasText: "検索結果1" });
+  const second = multiple.locator("summary", { hasText: "検索結果2" });
+  const tables = multiple.getByRole("table", { includeHidden: true });
+  await expect(first.getByText("内訳を閉じる")).toBeVisible();
+  await expect(tables.nth(0)).toBeVisible();
+  await expect(second.getByText("内訳を見る")).toBeVisible();
+  await expect(tables.nth(1)).toBeHidden();
+  await second.click();
+  await expect(second.getByText("内訳を閉じる")).toBeVisible();
+  await expect(tables.nth(1)).toBeVisible();
+  await expect(tables.nth(0)).toBeVisible();
+  await first.press("Enter");
+  await expect(first.getByText("内訳を見る")).toBeVisible();
+  await expect(tables.nth(0)).toBeHidden();
+  await expect(tables.nth(1)).toBeVisible();
+  await second.press("Enter");
+  await expect(second.getByText("内訳を見る")).toBeVisible();
+  await expect(tables.nth(1)).toBeHidden();
   await context.close();
 });
 
 test("計算例のリンクから乗車駅・降車駅を復元する", async ({ page }) => {
-  await page.goto("/articles/split-ticket-case-study");
+  await page.goto("/articles/popular-routes");
   await page
+    .locator("#shinagawa")
     .getByRole("link", { name: "この乗車駅・降車駅を計算機に入力する" })
-    .last()
     .click();
   await expect(page).toHaveURL(/from=.*&to=/);
   await expect(page.getByRole("combobox").first()).toHaveValue("東京");
@@ -141,7 +162,7 @@ for (const width of [375, 1280]) {
       resources.getByRole("link", { name: /分割きっぷの仕組み/ }),
     ).toBeVisible();
     await resources.getByRole("link", { name: /実際の計算例/ }).click();
-    await expect(page).toHaveURL("/articles/split-ticket-case-study");
+    await expect(page).toHaveURL("/articles/popular-routes");
     await expect(page.locator("table").first()).toBeVisible();
     expect(
       await page.evaluate(

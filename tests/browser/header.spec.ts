@@ -70,7 +70,7 @@ test("スマホは子項目を常時表示し、遷移とサイズ変更でス�
       farePrefetched = true;
     }
   });
-  await page.goto("/articles/jr-fare-system");
+  await page.goto("/articles/fare-reversal");
   await expect(page.locator("astro-island")).toHaveCount(0);
   await expect(page.locator("footer a").first()).toHaveAttribute(
     "data-astro-prefetch",

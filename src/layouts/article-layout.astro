@@ -1,13 +1,19 @@
 ---
+import "@/components/article-diagram.css";
 import Layout from "@/layouts/layout.astro";
 import { articles } from "@/data/articles";
 interface Props {
   slug: string;
-  sources: { title: string; url: string }[];
 }
-const { slug, sources } = Astro.props;
+const { slug } = Astro.props;
 const article = articles.find((a) => a.slug === slug)!;
 const { published, updated } = article;
+const relatedArticles = article.related.map((slug) => {
+  const related = articles.find((item) => item.slug === slug);
+  if (!related)
+    throw new Error(`関連記事が見つかりません: ${article.slug} → ${slug}`);
+  return related;
+});
 const path = `/articles/${slug}`;
 const metadata = {
   title: article.title,
@@ -37,21 +43,12 @@ const jsonLd = {
     set:html={JSON.stringify(jsonLd)}
   />
   <div class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-    <nav
-      aria-label="パンくず"
-      class="mb-6 text-sm text-slate-500 [&_a]:text-blue-700 [&_a:hover]:underline"
-    >
-      <a href="/articles">解説記事</a> / {article.category}
-    </nav>
+    <a href="/articles" class="text-link mb-6 inline-block text-sm">
+      <span aria-hidden="true">←</span> 解説記事一覧へ
+    </a>
     <article class="content-panel">
       <header class="mb-8 border-b border-slate-200 pb-6">
         <h1 class="page-title">{article.title}</h1>
-        <p class="mt-4 text-sm text-slate-600">
-          著者：
-          <a class="text-link" href="/about">
-            きっぷナビ運営者
-          </a>
-        </p>
         <p class="mt-2 text-sm text-slate-600">
           公開日：<time datetime={published}>{published}</time> / 記事更新日：
           <time datetime={updated}>{updated}</time>
@@ -61,35 +58,20 @@ const jsonLd = {
       <div class="article-body">
         <slot />
       </div>
-      <section class="mt-10" aria-label="参照資料">
-        <h2 class="section-heading">参照した一次資料</h2>
-        <ul class="mt-3 space-y-3">
-          {sources.map((source) => (
+      <nav aria-label="関連記事" class="mt-12">
+        <h2 class="section-heading">あわせて読む</h2>
+        <ul class="mt-3 grid auto-rows-fr gap-3 sm:grid-cols-2">
+          {relatedArticles.map((a) => (
             <li>
               <a
-                class="text-link"
-                href={source.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                class="article-card flex h-full items-center justify-between gap-4 rounded-lg border border-slate-300 bg-white px-4 py-3 leading-relaxed text-blue-700"
+                href={`/articles/${a.slug}`}
               >
-                {source.title}
+                <span class="article-card-title">{a.title}</span>
+                <span aria-hidden="true">→</span>
               </a>
             </li>
           ))}
-        </ul>
-      </section>
-      <nav aria-label="関連記事" class="mt-8">
-        <h2 class="section-heading">あわせて読む</h2>
-        <ul class="mt-3 grid gap-3 sm:grid-cols-2">
-          {articles
-            .filter((a) => article.related.includes(a.slug))
-            .map((a) => (
-              <li>
-                <a class="text-link" href={`/articles/${a.slug}`}>
-                  {a.title}
-                </a>
-              </li>
-            ))}
         </ul>
       </nav>
     </article>
@@ -107,6 +89,13 @@ const jsonLd = {
     @apply section-heading mt-8;
   }
   .article-body :global(h3) {
+    font-size: 1.125rem;
+  }
+  .article-body :global(h4) {
+    font-size: 1rem;
+  }
+  .article-body :global(h3),
+  .article-body :global(h4) {
     font-weight: 700;
     margin: 1.5rem 0 0.75rem;
   }
@@ -123,10 +112,15 @@ const jsonLd = {
     width: 100%;
     font-size: 0.9rem;
   }
+  .article-body :global(caption) {
+    margin-bottom: 0.6rem;
+    font-weight: 600;
+    text-wrap: balance;
+  }
   .article-body :global(th),
   .article-body :global(td) {
     border: 1px solid #cbd5e1;
-    padding: 0.6rem;
+    padding: 0.6rem min(1.5vw, 0.6rem);
     text-align: left;
   }
   .article-body :global(th) {

@@ -1,31 +1,15 @@
 ---
-interface ResourceLink {
-  href: string;
-  title: string;
-  description: string;
-}
+import { calculatorResources } from "@/data/calculator-resources";
 
 interface Props {
-  links: ResourceLink[];
+  links: (keyof typeof calculatorResources)[];
 }
 
 const { links } = Astro.props;
-const visibleLinks = [
-  ...links,
-  {
-    href: "/articles/calculation-scope",
-    title: "計算の対象と注意点",
-    description: "対応券種・経路の探索範囲・購入前の確認事項。",
-  },
-  {
-    href: "/articles/split-ticket-case-study",
-    title: "実際の計算例",
-    description: "経路・各券の金額と、安くならない例を確認。",
-  },
-].filter(
-  (link, index, all) =>
-    all.findIndex((item) => item.href === link.href) === index,
-);
+const visibleLinks = links.map((href) => ({
+  href,
+  ...calculatorResources[href],
+}));
 ---
 
 <section
@@ -35,14 +19,14 @@ const visibleLinks = [
   <h2 id="calculator-resources-title" class="section-heading">
     関連情報
   </h2>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid auto-rows-fr gap-3 sm:grid-cols-2">
     {visibleLinks.map((link) => (
       <a
         href={link.href}
-        class="group rounded-xl border border-slate-200 bg-slate-50 p-4 transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        class="article-card group rounded-xl border border-slate-200 bg-slate-50 p-4 hover:bg-blue-50"
       >
-        <span class="flex items-center justify-between gap-2 font-bold text-blue-700">
-          {link.title}
+        <span class="flex items-center justify-between gap-2 text-blue-700">
+          <span class="article-card-title">{link.title}</span>
           <span
             aria-hidden="true"
             class="transition-transform group-hover:translate-x-0.5"

@@ -1,0 +1,240 @@
+---
+interface Props {
+  label: string;
+  branches: [question: string, yes: string, kind?: "terminal"][];
+  fallback: string;
+  fallbackKind?: "process" | "terminal";
+  loop?: {
+    start: string;
+    finished: string;
+    result: string;
+    advance: string;
+  };
+}
+const {
+  label,
+  branches,
+  fallback,
+  fallbackKind = "process",
+  loop,
+} = Astro.props;
+---
+
+<figure class="article-diagram" aria-label={label}>
+  <div class:list={["flow", { repeating: loop }]}>
+    {loop && <div class="terminal start">{loop.start}</div>}
+    {branches.map(([question, yes, kind]) => (
+      <>
+        <div class="question">{question}</div>
+        <span class="yes arrow-head">はい</span>
+        <div class:list={[kind ?? "process", { join: loop }]}>{yes}</div>
+        <span class="no">いいえ</span>
+      </>
+    ))}
+    <div class:list={[fallbackKind, "fallback", { join: loop }]}>
+      {fallback}
+    </div>
+    {loop && (
+      <>
+        <div class="process advance">{loop.advance}</div>
+        <div class="question check">
+          {loop.finished}
+          <span class="return">いいえ</span>
+        </div>
+      </>
+    )}
+  </div>
+  {loop && (
+    <div class="finish">
+      <span class="down">はい</span>
+      <div class="terminal">{loop.result}</div>
+    </div>
+  )}
+</figure>
+<style>
+  figure {
+    max-width: 42rem;
+  }
+  .start {
+    grid-column: 1;
+    margin-bottom: 2.5rem;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr);
+  }
+  .flow > div,
+  .finish .terminal {
+    display: grid;
+    place-items: center;
+    padding: 0.5rem;
+    min-height: 3rem;
+  }
+  .question,
+  .no {
+    grid-column: 1;
+  }
+  .fallback,
+  .advance {
+    grid-column: 1/-1;
+  }
+  .yes,
+  .no,
+  .down {
+    position: relative;
+    color: var(--arrow);
+    font-size: 0.875rem;
+  }
+  .yes {
+    align-self: center;
+    padding-bottom: 1.5rem;
+  }
+  .no,
+  .down {
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    padding-left: calc(50% + var(--half-head));
+  }
+  .yes::before,
+  .no::before,
+  .down::before {
+    content: "";
+    position: absolute;
+    background: currentColor;
+  }
+  .yes::before {
+    left: 0;
+    right: calc(var(--head) - 1px);
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--line);
+  }
+  .no::before,
+  .down::before {
+    top: 0;
+    height: 100%;
+    width: calc(2 * var(--half-head));
+    left: 50%;
+    transform: translateX(-50%);
+    clip-path: var(--down-arrow);
+  }
+  .repeating,
+  .finish {
+    --rail: 1rem;
+    margin-right: calc(2 * var(--rail) + var(--half-head));
+  }
+  .repeating {
+    position: relative;
+  }
+  .repeating > div {
+    position: relative;
+  }
+  .repeating::before,
+  .check::before,
+  .join::before,
+  .join::after,
+  .advance::before,
+  .start::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    color: var(--arrow);
+  }
+  /* 各分岐の結果を内側の縦線に集め、次に調べる位置を決める。 */
+  .join::before {
+    top: 50%;
+    left: 100%;
+    width: calc(var(--rail) + 1px);
+    border-top: var(--line) solid;
+  }
+  .join::after {
+    top: 50%;
+    right: calc(-1 * var(--rail) - 1px);
+    height: calc(50% + 2.5rem + 2px);
+    border-right: var(--line) solid;
+  }
+  .join ~ .join::after {
+    top: calc(-2.5rem - 1px);
+    height: calc(100% + 5rem + 2px);
+  }
+  .join ~ .fallback::after {
+    height: calc(100% + 2.5rem + 1.25rem + 2px);
+    width: calc(50% + var(--rail) + 2px);
+    border-bottom: var(--line) solid;
+  }
+  .advance {
+    margin-top: 2.5rem;
+  }
+  .repeating::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    right: calc(-2 * var(--rail) - var(--half-head) + var(--line) / 2);
+    border-inline: var(--half-head) solid transparent;
+    border-bottom: var(--head) solid var(--arrow);
+  }
+  .advance::before,
+  .check::before,
+  .start::after {
+    bottom: calc(100% + 1px);
+    left: 50%;
+    width: calc(2 * var(--half-head));
+    height: calc(1.25rem + var(--line));
+    transform: translateX(-50%);
+    clip-path: var(--down-arrow);
+    background: currentColor;
+  }
+  /* 終了判定の「いいえ」から最初の分岐へ戻る。 */
+  .repeating::before {
+    grid-row: 2 / auto;
+    top: -1.25rem;
+    left: calc((100% - 3rem) / 4);
+    right: calc(-2 * var(--rail));
+    bottom: 0;
+    border-top: var(--line) solid;
+    border-right: var(--line) solid;
+  }
+  .start::after {
+    bottom: auto;
+    top: calc(100% + 1px);
+    height: 2.5rem;
+  }
+  .check {
+    grid-column: 1 / -1;
+    margin: 2.5rem 3rem 0;
+  }
+  .check::before {
+    height: 2.5rem;
+  }
+  .return {
+    position: absolute;
+    padding-bottom: 1.5rem;
+    font-weight: 400;
+    left: calc(100% + 1px);
+    width: calc(3rem + 2 * var(--rail));
+    top: 0;
+    bottom: 0;
+    color: var(--arrow);
+    font-size: 0.875rem;
+    display: grid;
+    place-items: center;
+  }
+  .return::before {
+    content: "";
+    position: absolute;
+    inset: 50% 0 -1px;
+    border-top: var(--line) solid;
+    background: white;
+  }
+
+  @media (max-width: 30rem) {
+    figure.article-diagram {
+      font-size: 0.875rem;
+    }
+    .flow > div,
+    .finish .terminal {
+      padding: 0.5rem 0.25rem;
+    }
+  }
+</style>

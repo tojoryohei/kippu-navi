@@ -1182,7 +1182,7 @@ export default function SplitForm({
               : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
           }`}
         >
-          {"乗車券"}
+          乗車券
         </button>
         <button
           type="button"
@@ -1193,7 +1193,7 @@ export default function SplitForm({
               : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
           }`}
         >
-          {"定期券"}
+          定期券
         </button>
         <button
           type="button"
@@ -1204,7 +1204,7 @@ export default function SplitForm({
               : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
           }`}
         >
-          {"IC定期券"}
+          IC定期券
         </button>
       </div>
 
@@ -1223,7 +1223,7 @@ export default function SplitForm({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"1箇月"}
+            1箇月
           </button>
           <button
             type="button"
@@ -1237,7 +1237,7 @@ export default function SplitForm({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"3箇月"}
+            3箇月
           </button>
           <button
             type="button"
@@ -1251,7 +1251,7 @@ export default function SplitForm({
                   : "text-slate-500 hover:text-slate-800 hover:bg-white/30 cursor-pointer"
             }`}
           >
-            {"6箇月"}
+            6箇月
           </button>
         </div>
       </div>
@@ -1422,36 +1422,26 @@ export default function SplitForm({
         )}
       </div>
       <div className="mt-8 pt-6 border-t border-gray-200 text-sm text-gray-500">
-        <h2 className="font-bold text-gray-600 mb-2">💡 当システムについて</h2>
+        <h2 className="font-bold text-gray-600 mb-2">分割駅と運賃の調べ方</h2>
         <p className="mb-4 leading-relaxed">
-          {isIcPass
-            ? "乗車駅と降車駅を入力するだけで、分割IC定期券の最安解を自動計算するツールです。経路は自動探索します。IC定期券（Kitaca・Suica・ICOCAエリア）に対応しています。1枚のICカードに情報を書き込めるように最大分割数は1回に制限しています。"
-            : isPass
-              ? "乗車駅と降車駅を入力するだけで、分割定期券の最安解を自動計算するツールです。経路は自動探索します。"
-              : "乗車駅と降車駅を入力するだけで、分割乗車券の最安解を自動計算するツールです。経路は自動探索します。"}
+          乗車駅と降車駅から
+          {isIcPass || isPass ? "候補の中で" : "1枚の乗車券をつないで"}
+          {isIcPass ? "IC定期券" : isPass ? "定期券" : "乗車券"}
+          の合計額が最も安くなる分け方を調べます。
+          {isIcPass &&
+            "Kitaca・Suica・ICOCAの各エリアに対応しています。1枚のICカードに両区間の情報を書き込めるよう、分割は1回までです。"}
         </p>
-
-        <h2 className="font-bold text-gray-600 mb-2">ご利用手順</h2>
         <ol className="list-decimal list-inside space-y-1 ml-1">
           <li>
-            <strong>種類の選択：</strong>
-            {isIcPass
-              ? "「IC定期券」タブにて、定期の期間(1/3/6箇月)を選択してください。"
-              : isPass
-                ? "「定期券」タブにて、定期の期間(1/3/6箇月)を選択してください。"
-                : "「乗車券」タブで運賃を計算できます。"}
+            {isIcPass || isPass
+              ? `「${isIcPass ? "IC定期券" : "定期券"}」タブで期間を1・3・6箇月から選びます。`
+              : "「乗車券」タブを選びます。"}
           </li>
           <li>
-            <strong>駅の入力:</strong>{" "}
-            「乗車駅」と「降車駅」に駅名を入力し、候補から選択します。
+            「乗車駅」と「降車駅」に駅名を入力し、候補から駅を選びます。乗車駅と降車駅は「⇅」で入れ替えられます。
           </li>
           <li>
-            <strong>駅の入れ替え:</strong> 検索フォームの入力を逆にしたい場合は
-            ⇅ ボタンを押すことで切り替わります。
-          </li>
-          <li>
-            <strong>最安分割運賃の計算:</strong>{" "}
-            計算ボタンを押すと、自動で最安分割運賃とそれぞれのきっぷ情報が出力されます。
+            計算ボタンを押すと、最も安い合計額と、きっぷごとの金額が表示されます。
           </li>
         </ol>
       </div>

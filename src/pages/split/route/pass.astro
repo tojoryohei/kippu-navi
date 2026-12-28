@@ -56,8 +56,8 @@ import Calculator from "@/app/fare/components/form-with-search-params";
           </h1>
 
           <div class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5">
-            <p>{"乗車駅・降車駅および経由路線を入力してください。"}</p>
-            <p>{"入力経路の分割定期券と分割前の運賃を比較します。"}</p>
+            <p>乗車駅・降車駅および経由路線を入力してください。</p>
+            <p>入力経路の分割定期券と分割前の運賃を比較します。</p>
           </div>
         </div>
 
@@ -98,32 +98,12 @@ import Calculator from "@/app/fare/components/form-with-search-params";
 
         <CalculatorResources
           links={[
-            {
-              href: "/split/route/pass",
-              title: "分割定期券計算（経路入力検索）",
-              description: "定期券の分割パターンを比較できます。",
-            },
-            {
-              href: "/split/auto/pass",
-              title: "経路自動検索",
-              description:
-                "乗車駅・降車駅と期間から、安くなる経路と分割パターンを探します。",
-            },
-            {
-              href: "/guide#route-split",
-              title: "使い方",
-              description: "駅と経由路線の入力方法を確認します。",
-            },
-            {
-              href: "/logic",
-              title: "計算の仕組み",
-              description: "きっぷナビが経路を探し、運賃を計算する仕組み。",
-            },
-            {
-              href: "/articles/jr-fare-system",
-              title: "JR運賃の解説",
-              description: "乗る距離や路線によって運賃が変わる理由。",
-            },
+            "/articles/how-split-search-works",
+            "/articles/ticket-pass-via",
+            "/articles/how-to-buy-split-pass",
+            "/split/auto/pass",
+            "/guide#route-split",
+            "/articles/calculation-scope",
           ]}
         />
       </div>

@@ -1,0 +1,994 @@
+---
+import ArticleMap from "@/components/article-map.astro";
+import ArticleLayout from "@/layouts/article-layout.astro";
+import { fareCalculationHref } from "@/lib/fare-route-link";
+
+const ticketHref = (route: string) =>
+  "/fare/ticket?route=" + encodeURIComponent(route);
+const uncorrectedTicketHref = (route: string) =>
+  ticketHref(route) + "&mode=uncorrect";
+const hongodaiFare = (line: string) =>
+  ticketHref(
+    `本郷台[京浜東北線]南浦和[武蔵野]武蔵浦和[埼京線]大宮[${line}]高崎[上越]渋川[吾妻]群馬大津`,
+  );
+---
+
+<ArticleLayout slug="fare-test-cases">
+  <p>
+    どのテストでも、大人1人が片道の乗車券を紙のきっぷで買う場合の運賃を計算します。金額が合っていても、計算の起点を取り違えていることがあります。券面の発着駅や営業キロも比べてみてください。
+  </p>
+  <p>
+    計算結果を比べる際は、
+    <a href="/articles/calculation-scope#fare-rules">
+      きっぷナビが旅客営業規則をどう解釈しているか
+    </a>
+    もご確認ください。
+  </p>
+  <h2>東京〜西船橋で440円になったら、特定運賃を確認する</h2>
+  <p>
+    東京から新日本橋・錦糸町を経由して総武本線で西船橋まで行くと、営業キロは20.6kmです。1km未満を切り上げて21kmとし、JR東日本の幹線の普通運賃表で21〜25kmの欄を見ると、440円です。
+  </p>
+  <p>
+    ところが、実際にきっぷを買うと<strong>350円</strong>
+    です。東京〜西船橋には、区間ごとに金額を定めた特定運賃が適用されます。
+  </p>
+  <p>
+    440円と表示されたら、この経路が特定運賃の対象に含まれているか、距離から求めた金額をそのまま返していないかを確認してください。341円なら、同じ区間のIC運賃を参照している可能性があります。
+  </p>
+  <p>
+    <a href="/data/fares">特定運賃一覧</a>
+    で「東京・西船橋」の乗車券の金額を確認できます。区間名を選ぶと、対象の経路を入力した運賃計算ページが開きます。
+  </p>
+  <h2>北千住〜綾瀬だけを指定するとエラーになるのはなぜ？</h2>
+  <p>
+    きっぷナビで北千住〜綾瀬を指定すると、どちらの方向でもJRの運賃計算はエラーになります。JRでは、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/01_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第16条の5
+    </a>
+    により、この区間だけの乗車券を発売していません。
+  </p>
+  <p>
+    北千住〜綾瀬だけを利用する場合、<strong>大人のきっぷは160円</strong>です。
+    <a
+      href="https://www.tokyometro.jp/ticket/particularcase/ayase_kitasenju/index.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      東京メトロ
+    </a>
+    が千代田線の普通券として発売しています。
+  </p>
+  <p>
+    北千住から綾瀬を通って亀有まで乗るときは、北千住〜綾瀬を含む全区間にJRの運賃が適用されます。北千住と綾瀬が経路に含まれるだけで、乗車券を発売できないと判定していないか確認してください。
+  </p>
+  <h2>日根野〜関西空港で加算するのは何円？</h2>
+  <p>
+    JR関西空港線の駅は、日根野、りんくうタウン、関西空港の3つです。まずは隣り合う駅どうし、次に日根野から関西空港までを通しで計算してみてください。区間名を選ぶと、運賃計算ページで結果を確認できます。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">区間</th>
+        <th scope="col">加算運賃</th>
+        <th scope="col">きっぷの発売額</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">
+          <a href={fareCalculationHref(["日根野", "りんくうタウン"], "乗車券")}>
+            日根野〜りんくうタウン
+          </a>
+        </th>
+        <td class="whitespace-nowrap">160円</td>
+        <td class="whitespace-nowrap">340円</td>
+      </tr>
+      <tr>
+        <th scope="row">
+          <a
+            href={fareCalculationHref(["りんくうタウン", "関西空港"], "乗車券")}
+          >
+            りんくうタウン〜関西空港
+          </a>
+        </th>
+        <td class="whitespace-nowrap">170円</td>
+        <td class="whitespace-nowrap">370円</td>
+      </tr>
+      <tr>
+        <th scope="row">
+          <a
+            href={fareCalculationHref(
+              ["日根野", "りんくうタウン", "関西空港"],
+              "乗車券",
+            )}
+          >
+            日根野〜関西空港
+          </a>
+        </th>
+        <td class="whitespace-nowrap">
+          <strong>220円</strong>
+        </td>
+        <td class="whitespace-nowrap">
+          <strong>460円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    駅間ごとに加算額を登録し、通った区間の分を順に足すと、日根野〜関西空港の加算額は160円＋170円＝330円になります。ところが、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/12.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第85条の2第3号
+    </a>
+    では、日根野〜関西空港を通して乗る場合の加算額を別に定めています。
+  </p>
+  <p>
+    日根野〜関西空港の営業キロは11.1kmです。距離に応じた運賃230円に、加算運賃220円と鉄道駅バリアフリー料金10円を加えると、発売額は
+    <strong>460円</strong>です。
+  </p>
+  <p>
+    隣り合う駅どうしの2区間はどちらも正しく計算できるのに、通しで570円と表示されたら、加算額の選び方を確認してください。関西空港線に入る駅と出る駅の組み合わせに応じて、加算額を選ぶ必要があります。
+  </p>
+  <h2>大都市近郊区間では、最短経路がいちばん安い？</h2>
+  <p>
+    <a
+      href="https://www.jreast.co.jp/kippu/1103.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      大都市近郊区間の特例
+    </a>
+    が適用されると、実際に乗る経路より安い経路の運賃で乗車できます。通る路線によって運賃の計算に使う距離や運賃表が変わるので、最短経路だけを調べると、もっと安い経路を見落とすことがあります。
+  </p>
+  <p>
+    各表の経由駅を選ぶと、「補正禁止」でその経路の運賃を確認できます。「通常」に切り替えて「運賃計算をする」を押すと、どちらの経路が選ばれるかを確認できます。
+  </p>
+  <h3>新入〜呼野は、地方交通線だけを通る新飯塚経由が130円安い</h3>
+  <p>
+    福岡近郊区間の新入〜呼野では、折尾経由なら幹線と地方交通線を乗り継ぎます。新飯塚経由で通る筑豊本線・後藤寺線・日田彦山線は、いずれも地方交通線です。
+  </p>
+  <p>
+    JR九州では、地方交通線の営業キロの約1.1倍にあたる距離を「擬制キロ」と呼びます。折尾経由では、幹線の営業キロ23.6kmに地方交通線の擬制キロ26.7kmを足すと、運賃計算キロは50.3kmです。地方交通線だけを通る新飯塚経由の擬制キロは50.4kmです。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">主な経由駅</th>
+        <th scope="col">
+          <a
+            href={uncorrectedTicketHref(
+              "新入[筑豊本線]折尾[鹿児島線]西小倉[日豊]城野[日田彦山]呼野",
+            )}
+          >
+            折尾・西小倉・城野
+          </a>
+        </th>
+        <th scope="col">
+          <a
+            href={uncorrectedTicketHref(
+              "新入[筑豊本線]新飯塚[後藤寺線]田川後藤寺[日田彦山]呼野",
+            )}
+          >
+            新飯塚・田川後藤寺
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">全区間の営業キロ</th>
+        <td>47.9km</td>
+        <td>45.8km</td>
+      </tr>
+      <tr>
+        <th scope="row">幹線の営業キロ</th>
+        <td>23.6km</td>
+        <td>なし</td>
+      </tr>
+      <tr>
+        <th scope="row">地方交通線の擬制キロ</th>
+        <td>26.7km</td>
+        <td>50.4km</td>
+      </tr>
+      <tr>
+        <th scope="row">上記2項目の合計</th>
+        <td>
+          <strong>50.3km</strong>
+        </td>
+        <td>
+          <strong>50.4km</strong>
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">運賃</th>
+        <td>1,300円</td>
+        <td>
+          <strong>1,170円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    折尾経由の運賃計算キロも、新飯塚経由の擬制キロも、1km未満の端数を切り上げると51kmです。折尾経由の運賃は1,300円です。
+  </p>
+  <p>
+    地方交通線だけを通る新飯塚経由では、営業キロも使います。45.8kmを切り上げると46kmです。擬制キロが51kmで営業キロが46kmの場合は、特別な運賃が適用されて1,170円になります。通常モードで折尾経由を入力しても、
+    <strong>新飯塚経由（1,170円）</strong>が選ばれます。
+  </p>
+  <h3>奈良〜紀伊小倉は、営業キロが2.5km長い桜井経由が100円安い</h3>
+  <p>
+    大阪近郊区間の奈良〜紀伊小倉では、奈良から高田までの経路を変えて比べます。王寺経由では関西本線と和歌山線を乗り継ぎ、桜井経由では桜井線で高田へ向かいます。高田から紀伊小倉まではどちらも和歌山線です。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">経路</th>
+        <th scope="col">
+          <a href={uncorrectedTicketHref("奈良[関西]王寺[和歌山線]紀伊小倉")}>
+            王寺経由（幹線＋地方交通線）
+          </a>
+        </th>
+        <th scope="col">
+          <a
+            href={uncorrectedTicketHref(
+              "奈良[桜井線]（和）高田[和歌山線]紀伊小倉",
+            )}
+          >
+            桜井経由（地方交通線のみ）
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">全区間の営業キロ</th>
+        <td>93.0km</td>
+        <td>95.5km</td>
+      </tr>
+      <tr>
+        <th scope="row">幹線の営業キロ</th>
+        <td>15.4km</td>
+        <td>なし</td>
+      </tr>
+      <tr>
+        <th scope="row">地方交通線の換算キロ</th>
+        <td>85.4km</td>
+        <td>105.0km</td>
+      </tr>
+      <tr>
+        <th scope="row">上記2項目の合計</th>
+        <td>
+          <strong>100.8km</strong>
+        </td>
+        <td>
+          <strong>105.0km</strong>
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">運賃</th>
+        <td>1,980円</td>
+        <td>
+          <strong>1,880円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    きっぷナビでは、まず幹線の営業キロと地方交通線の換算キロの合計が最も短い経路を探します。王寺経由は関西本線の15.4kmと和歌山線の85.4kmを足して100.8kmです。桜井経由は桜井線も和歌山線も地方交通線なので、全区間の換算キロ105.0kmで比べます。
+  </p>
+  <p>
+    この条件では王寺経由が最短です。運賃計算キロ100.8kmを切り上げると101kmで、幹線の運賃表では1,980円です。
+  </p>
+  <p>
+    一方、JR西日本の地方交通線だけを通る場合は、営業キロで運賃を計算します。そこで、
+    <strong>地方交通線だけを通る経路のうち、営業キロが最も短い経路</strong>
+    も別に探します。該当するのは桜井経由です。営業キロ95.5kmを切り上げると96kmで、地方交通線の運賃表では1,880円です。
+  </p>
+  <p>
+    通常モードで王寺経由を入力して、桜井経由の95.5km、1,880円が選ばれることを確認してみてください。
+  </p>
+  <h3>天王寺〜宇治は、営業キロが4.1km長い大阪・京都経由が50円安い</h3>
+  <p>
+    大阪近郊区間の天王寺〜宇治では、奈良・木津経由も大阪・京都経由も幹線だけを通ります。営業キロが長い大阪・京都経由のほうが安くなるのは、使う運賃表が違うためです。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">主な経由駅</th>
+        <th scope="col">営業キロ</th>
+        <th scope="col">適用する運賃表</th>
+        <th scope="col">発売額</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">
+          <a href={uncorrectedTicketHref("天王寺[関西]木津[奈良線]宇治")}>
+            奈良・木津
+          </a>
+        </th>
+        <td class="whitespace-nowrap">64.3km</td>
+        <td>幹線</td>
+        <td class="whitespace-nowrap">1,170円</td>
+      </tr>
+      <tr>
+        <th scope="row">
+          <a
+            href={uncorrectedTicketHref(
+              "天王寺[環状線　内]大阪[東海道]京都[奈良線]宇治",
+            )}
+          >
+            大阪・京都
+          </a>
+        </th>
+        <td class="whitespace-nowrap">68.4km</td>
+        <td>電車特定区間</td>
+        <td class="whitespace-nowrap">
+          <strong>1,120円</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    どちらも61〜70kmの距離帯ですが、奈良・木津経由では奈良〜木津〜城陽が電車特定区間の外にあります。一方、大阪・京都経由では、全区間が電車特定区間に収まります。運賃1,110円に鉄道駅バリアフリー料金10円を加えて1,120円です。
+  </p>
+  <p>
+    通常モードで木津経由を入力しても、
+    <strong>大阪・京都経由の68.4km、1,120円</strong>
+    が選ばれます。きっぷナビでは、全区間が電車特定区間に収まる経路も別に調べ、各経路の金額を比べています。
+  </p>
+  <h2>特定都区市内・東京山手線内の特例と出口駅</h2>
+  <p>
+    区域内の駅から乗るとき、区域を出る直前に通る駅を「出口駅」と呼びます。通常は、運賃計算に使う経路と同じ出口駅を通って、中心駅から着駅までの距離を調べます。
+    <strong>
+      ただし、JR線だけを利用し、全区間が同じ大都市近郊区間に収まる場合は、中心駅から着駅までの経路を探し直して、特定都区市内・東京山手線内の特例を適用するかどうかを判定します。
+    </strong>
+  </p>
+  <h3>神田〜浪花はなぜ「東京山手線内」発にならないのか</h3>
+  <p>
+    発駅に「神田」、着駅に「浪花」を指定し、経由駅は指定しません。期待する結果は
+    <strong>神田発・浪花着、営業キロ99.0km、1,790円</strong>です。
+  </p>
+  <p>
+    神田は東京山手線内の駅です。特例の適用を判定するには、中心駅の東京から浪花までの営業キロを調べます。ここで、神田からの最短経路をそのまま東京まで延ばすと、発駅の判定を誤ります。
+  </p>
+  <h4>運賃を求める経路と、特例を判定する経路</h4>
+  <p>
+    この区間は
+    <a
+      href="https://www.jreast.co.jp/kippu/1103.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      東京近郊区間
+    </a>
+    内で完結するため、最も安くなる経路で運賃を計算できます。神田から秋葉原へ出て、総武線で浅草橋・錦糸町を経て西船橋まで進みます。西船橋からは京葉線で南船橋を経て蘇我へ向かい、そこから外房線で浪花まで行くと、営業キロは99.0kmです。
+  </p>
+  <p>
+    東京からの経路でも出口駅を<strong>秋葉原駅</strong>
+    に固定すると、東京〜神田の1.3kmが加わって100.3kmになります。これでは「東京山手線内」発と誤って判定してしまいます。
+  </p>
+
+  <ArticleMap
+    height={187}
+    label="東京から浪花まで神田・秋葉原経由に固定すると100.3kmだが、新日本橋を通れば99.7kmで100kmを超えない。"
+  >
+    <path d="M36 115 L46 95 M57 67 L63 48 M96 34 H177 M218 48 L279 117" />
+    <path class="calculation" d="M50 124 L97 112 M149 88 L191 48" />
+    <text x="29" y="129">
+      東京
+    </text>
+    <text x="53" y="81">
+      神田
+    </text>
+    <text x="67" y="34">
+      秋葉原
+    </text>
+    <text x="134" y="102" class="key">
+      新日本橋
+    </text>
+    <text x="206" y="34">
+      錦糸町
+    </text>
+    <text x="291" y="131">
+      浪花
+    </text>
+    <text x="160" y="10" class="note">
+      神田からの経路を延長　100.3km
+    </text>
+    <text x="160" y="172" class="note">
+      東京から探し直す　99.7km
+    </text>
+  </ArticleMap>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">経路の用途</th>
+        <th scope="col">発着駅と主な経由駅</th>
+        <th scope="col">営業キロ</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">運賃の計算</th>
+        <td>神田 → 秋葉原 → 浅草橋 → … → 浪花</td>
+        <td class="whitespace-nowrap">99.0km</td>
+      </tr>
+      <tr>
+        <th scope="row">出口駅を固定した場合の判定</th>
+        <td>東京 → 神田 → 秋葉原 → … → 浪花</td>
+        <td class="whitespace-nowrap">100.3km</td>
+      </tr>
+      <tr>
+        <th scope="row">実際の特例判定</th>
+        <td>東京 → 新日本橋 → … → 浪花</td>
+        <td class="whitespace-nowrap">
+          <strong>99.7km</strong>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    東京からなら、<strong>東京駅</strong>
+    を出口にして新日本橋経由で浪花まで99.7kmです。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/14.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第87条
+    </a>
+    で定める距離の条件は、中心駅の東京からの営業キロが100kmを超え、200km以下であることです。99.7kmではこの条件を満たさないので、東京山手線内の特例は適用されません。
+  </p>
+  <p>
+    テストでは、
+    <strong>発駅が「神田」、営業キロが99.0km</strong>
+    になることを確認してください。東京発の99.7kmでも同じ1,790円なので、金額だけでは計算の起点を取り違えても気づけません。
+  </p>
+  <p>
+    <a href="/articles/ticket-route-correction#suburban-zone">
+      大都市近郊区間内で特定都区市内・東京山手線内を判定する手順
+    </a>
+  </p>
+  <h3>本郷台〜群馬大津で、途中だけ新幹線に乗ると乗車券が330円安くなる理由</h3>
+  <p>
+    神田〜浪花では、全区間が東京近郊区間に収まるので、中心駅からの経路を探し直しました。途中の一区間だけ新幹線を使い、東京近郊区間の外に出る場合はどうでしょうか。
+  </p>
+  <p>
+    本郷台から南浦和・武蔵浦和を経て大宮へ向かい、高崎・渋川を経て吾妻線の群馬大津まで行きます。変えるのは大宮〜高崎の路線だけです。
+  </p>
+  <p>
+    入力経路の営業キロはどちらも219.1kmです。次の表の路線名を選ぶと、きっぷナビの通常モードでそれぞれの計算結果を確認できます。金額は乗車券のみで、新幹線の特急料金は別にかかります。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">大宮〜高崎</th>
+        <th scope="col">
+          <a href={hongodaiFare("高崎線")}>高崎線</a>
+        </th>
+        <th scope="col">
+          <a href={hongodaiFare("上越新幹線")}>上越新幹線</a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">入力経路の営業キロ</th>
+        <td class="whitespace-nowrap">219.1km</td>
+        <td class="whitespace-nowrap">219.1km</td>
+      </tr>
+      <tr>
+        <th scope="row">判定時の経由駅</th>
+        <td>浦和</td>
+        <td>武蔵浦和</td>
+      </tr>
+      <tr>
+        <th scope="row">横浜駅からの判定距離</th>
+        <td class="whitespace-nowrap">199.1km</td>
+        <td class="whitespace-nowrap">200.6km</td>
+      </tr>
+      <tr>
+        <th scope="row">券面の発着駅</th>
+        <td>本郷台 → 群馬大津</td>
+        <td>横浜市内 → 群馬大津</td>
+      </tr>
+      <tr>
+        <th scope="row">計算結果の営業キロ</th>
+        <td class="whitespace-nowrap">217.6km</td>
+        <td class="whitespace-nowrap">200.6km</td>
+      </tr>
+      <tr>
+        <th scope="row">運賃</th>
+        <td class="whitespace-nowrap">4,180円</td>
+        <td class="whitespace-nowrap">3,850円</td>
+      </tr>
+      <tr>
+        <th scope="row">有効期間</th>
+        <td>1日</td>
+        <td>3日</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <ArticleMap
+    height={215}
+    label="大宮〜高崎が在来線なら浦和経由で判定し本郷台発、新幹線なら武蔵浦和経由で判定し横浜市内発となる。"
+  >
+    <path d="M118 60 L86 112 M114 126 H215 M232 112 L220 98 M187 74 L148 56" />
+    <text x="160" y="12" class="note">
+      横浜から群馬大津までの判定距離
+    </text>
+    <text x="127" y="46">
+      大宮
+    </text>
+    <text x="208" y="84">
+      浦和
+    </text>
+    <text x="77" y="126" class="key">
+      武蔵浦和
+    </text>
+    <text x="244" y="126">
+      南浦和
+    </text>
+    <text x="160" y="168" class="note">
+      大宮から高崎線 → 浦和経由で199.1km
+    </text>
+    <text x="160" y="197" class="note">
+      大宮から新幹線 → 武蔵浦和経由で200.6km
+    </text>
+  </ArticleMap>
+  <p>
+    本郷台は横浜市内の駅です。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/13.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第86条
+    </a>
+    に基づき「横浜市内」発になるかを判定するには、中心駅の横浜から群馬大津までの営業キロが200kmを超えるかどうかを調べます。
+  </p>
+  <h4>高崎線を使うと、横浜駅から199.1km</h4>
+  <p>
+    全区間が東京近郊区間に収まるので、神田〜浪花の例と同じように、中心駅からの経路を改めて探します。南浦和から武蔵浦和を回らずに浦和を経て大宮へ進むと、横浜〜群馬大津は199.1kmです。200kmを超えないため、本郷台から横浜までの18.5kmも含めた217.6kmで計算します。
+  </p>
+  <h4>途中で新幹線を使うと、横浜駅から200.6km</h4>
+  <p>
+    大宮〜高崎で新幹線に乗ると、全区間が東京近郊区間に収まらなくなります。南浦和から大宮までは指定どおり武蔵浦和を経由するので、横浜駅からの営業キロは200.6kmです。200kmを超えるため、乗車券は「横浜市内」発になり、横浜駅から運賃を計算します。
+  </p>
+  <p>
+    大宮〜高崎の路線を変えたときは、
+    <strong>手前の南浦和〜大宮で判定に使う経路も変わる</strong>
+    ことを確認してください。営業キロが同じでも、全区間が近郊区間に収まるかどうかを判定するまでは、新幹線と在来線を区別する必要があります。
+  </p>
+  <h3>北新地〜茶屋町は、なぜ京橋へ遠回りすると330円安くなるのか</h3>
+  <p>
+    北新地から岡山県の茶屋町まで、尼崎への行き方を変えて比べます。一つはJR東西線でそのまま尼崎へ行く経路です。もう一つは反対方向の京橋へ行き、大阪環状線で大阪に出てから尼崎へ向かう経路です。尼崎から先はどちらも神戸・岡山経由です。
+  </p>
+
+  <ArticleMap
+    height={177}
+    label="北新地から直接尼崎へ向かうと出口は加島。京橋・大阪を回って尼崎に向かうと出口は塚本。"
+  >
+    <rect x="66" y="2" width="252" height="173" />
+    <path d="M49 18 H104 L137 51 M172 76 L185 84 M227 95 H257 L279 134 M266 146 L239 144 M181 141 H127 L100 70 M74 44 L49 30" />
+    <text x="239" y="22" class="note">
+      大阪市内
+    </text>
+    <text x="28" y="18">
+      尼崎
+    </text>
+    <text x="95" y="56" class="key">
+      加島
+    </text>
+    <text x="151" y="65" class="key">
+      塚本
+    </text>
+    <text x="206" y="95">
+      大阪
+    </text>
+    <text x="210" y="141">
+      北新地
+    </text>
+    <text x="287" y="148">
+      京橋
+    </text>
+  </ArticleMap>
+  <p>
+    尼崎の一つ手前が<strong>大阪市内の出口駅</strong>
+    です。JR東西線では加島駅、東海道本線では塚本駅に当たります。表の出口駅を選ぶと、それぞれの経路で計算できます。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">大阪市内の出口駅</th>
+        <th scope="col">
+          <a
+            href={ticketHref(
+              "北新地[ＪＲ東西]尼崎[東海道]神戸[山陽本線]岡山[宇野線]茶屋町",
+            )}
+          >
+            加島駅
+          </a>
+        </th>
+        <th scope="col">
+          <a
+            href={ticketHref(
+              "北新地[ＪＲ東西]京橋[環状線　内]大阪[東海道]神戸[山陽本線]岡山[宇野線]茶屋町",
+            )}
+          >
+            塚本駅
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">北新地からの営業キロ</th>
+        <td class="whitespace-nowrap">192.6km</td>
+        <td class="whitespace-nowrap">199.2km</td>
+      </tr>
+      <tr>
+        <th scope="row">大阪駅からの判定距離</th>
+        <td class="whitespace-nowrap">200.4km</td>
+        <td class="whitespace-nowrap">191.4km</td>
+      </tr>
+      <tr>
+        <th scope="row">券面の発着駅</th>
+        <td>大阪市内 → 茶屋町</td>
+        <td>北新地 → 茶屋町</td>
+      </tr>
+      <tr>
+        <th scope="row">計算結果の営業キロ</th>
+        <td class="whitespace-nowrap">
+          <strong>200.4km</strong>
+        </td>
+        <td class="whitespace-nowrap">
+          <strong>199.2km</strong>
+        </td>
+      </tr>
+      <tr>
+        <th scope="row">運賃</th>
+        <td class="whitespace-nowrap">3,740円</td>
+        <td class="whitespace-nowrap">3,410円</td>
+      </tr>
+      <tr>
+        <th scope="row">有効期間</th>
+        <td>3日</td>
+        <td>2日</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    茶屋町までの経路は大阪近郊区間内に収まりません。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/13.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第86条
+    </a>
+    の距離条件を判定するときは、指定した経路の出口駅を通って、中心駅の大阪から茶屋町までの営業キロを求めます。
+  </p>
+  <ul>
+    <li>
+      <strong>加島駅が出口の場合</strong>、大阪 → 京橋 → 北新地 → 加島 →
+      尼崎とたどります。大阪〜京橋〜北新地の7.8kmを足すと、192.6＋7.8＝200.4km。200kmを超えるため「大阪市内」発です。
+    </li>
+    <li>
+      <strong>塚本駅が出口の場合</strong>、大阪 → 塚本 →
+      尼崎とたどります。北新地〜京橋〜大阪の7.8kmを引くと、199.2−7.8＝191.4km。200kmを超えないため「北新地」発のまま、199.2kmで計算します。
+    </li>
+  </ul>
+  <h4>北新地発の特例で塚本経由に置き換えないのか？</h4>
+  <p>
+    北新地から加島を経由して尼崎以遠の立花方面などへ向かう場合、大阪発・塚本経由で運賃を計算する特例があります。ただし、第86条で運賃を計算する場合は対象外です。
+  </p>
+  <blockquote class="mt-2 space-y-2 border-l-4 border-slate-300 bg-slate-50 p-4 text-slate-700">
+    <p class="text-sm">
+      ただし、第86条の規定により普通旅客運賃を計算する場合を除く。
+    </p>
+    <cite class="block text-xs text-slate-500 not-italic">
+      出典：
+      <a
+        href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/14.html"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        旅客営業規則 第89条
+      </a>
+      （抜粋）
+    </cite>
+  </blockquote>
+  <p>
+    先に第89条で塚本経由に置き換えると、加島経由の200.4kmを見落とします。加島経由を入力したときに「大阪市内」発になるかを確認すると、特例の適用順序までテストできます。
+  </p>
+  <h2>東北新幹線に赤羽駅はないのに、なぜ運賃計算では赤羽を経由する？</h2>
+  <p>
+    東京都の大久保駅から中央・総武線各駅停車で秋葉原へ行き、京浜東北線で上野へ向かいます。上野で東北新幹線に乗り換え、大宮で降ります。きっぷナビで
+    <a
+      href={ticketHref(
+        "（中）大久保[中央線]御茶ノ水[御茶水支線]秋葉原[京浜東北線]上野[東北新幹線]大宮",
+      )}
+    >
+      （中）大久保 → 秋葉原 → 上野 → 大宮
+    </a>
+    を通常モードで計算すると、入力経路の営業キロは38.3kmですが、乗車券は
+    <strong>28.8km、530円</strong>です。新幹線の特急料金は別にかかります。
+  </p>
+  <p>
+    東北新幹線に赤羽駅はありません。ところが、
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/01_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第16条の2
+    </a>
+    では、上野〜大宮の東北新幹線と東北本線を同じ線路として扱います。上野から大宮まで東北本線の駅を順に見ていくと、途中に赤羽があります。
+  </p>
+  <p>
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/04.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第70条
+    </a>
+    の図で、太線区間の入口は新宿、出口は赤羽です。新宿〜赤羽は、太線区間内で最も短い経路の営業キロで計算します。
+  </p>
+  <ArticleMap
+    height={230}
+    label="大久保から秋葉原経由で上野まで在来線に乗り、上野から大宮まで東北新幹線に乗る。運賃計算では新宿〜赤羽だけを秋葉原・上野経由の19.8kmから池袋経由の10.3kmに補正する。"
+  >
+    <rect x="65" y="41" width="252" height="187" />
+    <path d="M58 171 L79 182 M121 191 L229 183 M259 168 L263 143" />
+    <path d="M62 18 L153 54 M60 24 L151 60 M193 76 L249 116 M189 81 L245 121" />
+    <path class="calculation" d="M105 180 L128 126 M143 102 L163 77" />
+    <text x="40" y="13">
+      大宮
+    </text>
+    <text x="133" y="15" class="note">
+      東北新幹線
+    </text>
+    <text x="173" y="65" class="key">
+      赤羽
+    </text>
+    <text x="273" y="60" class="note">
+      太線区間
+    </text>
+    <text x="133" y="114">
+      池袋
+    </text>
+    <text x="29" y="158">
+      大久保
+    </text>
+    <text x="100" y="192" class="key">
+      新宿
+    </text>
+    <text x="265" y="130">
+      上野
+    </text>
+    <text x="257" y="182">
+      秋葉原
+    </text>
+  </ArticleMap>
+  <p>
+    <strong>
+      新宿〜赤羽だけを、秋葉原・上野経由の19.8kmから池袋経由の10.3kmに置き換えます。
+    </strong>
+    大久保〜新宿の1.4kmと赤羽〜大宮の17.1kmを足すと、合計は28.8kmです。
+  </p>
+  <p>
+    新幹線の駅だけを調べると、上野〜大宮の途中にある赤羽を見落とします。テストでは、太線区間の出口を赤羽と判定できているかを確認してください。
+  </p>
+  <h2>小倉から新幹線で博多へ。西戸崎までの経路で重複する駅はどこ？</h2>
+  <p>
+    小倉から山陽新幹線で博多へ行き、鹿児島本線で吉塚へ戻ります。吉塚からは篠栗線で長者原へ、そこから香椎線で西戸崎へ向かいます。新幹線の停車駅と在来線で通る駅を書き出しても、同じ駅は二度出てきません。
+  </p>
+  <p>
+    ところが、きっぷナビで降車駅を香椎から西戸崎に変えると、乗車券1枚の運賃を計算できなくなります。次の表で降車駅を選び、通常モードの結果を比べてみてください。
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">降車駅</th>
+        <th scope="col">計算結果</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">
+          <a
+            href={ticketHref(
+              "小倉[新幹線]博多[鹿児島線]吉塚[篠栗線]長者原[香椎線]香椎",
+            )}
+          >
+            香椎
+          </a>
+        </th>
+        <td class="whitespace-nowrap">77.4km、1,440円</td>
+      </tr>
+      <tr>
+        <th scope="row">
+          <a
+            href={ticketHref(
+              "小倉[新幹線]博多[鹿児島線]吉塚[篠栗線]長者原[香椎線]西戸崎",
+            )}
+          >
+            西戸崎
+          </a>
+        </th>
+        <td>「経路が重複しています。」</td>
+      </tr>
+    </tbody>
+  </table>
+  <h3>博多での折り返しはどう扱う？</h3>
+  <p>
+    小倉から新幹線で博多に着き、吉塚を経て篠栗線の柚須方面へ向かう場合、吉塚〜博多の区間外乗車の特例があります。きっぷナビでは、この往復分を除いてから経路の重複を調べます。博多で折り返すところまでは、香椎で降りる場合も西戸崎まで行く場合も同じです。
+  </p>
+  <h3>新幹線に香椎駅はないのに、計算上は香椎を二度通る</h3>
+  <p>
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/01_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第16条の3
+    </a>
+    は、乗車券の発売や営業キロの打ち切りなど、指定された取扱いについて第16条の2第1項を準用しています。きっぷナビでは、経路が一周するかを調べるときに、小倉〜博多の新幹線と並行する鹿児島本線を同じ線路として扱います。
+  </p>
+  <p>
+    鹿児島本線を小倉から博多方面へ駅順で見ると、吉塚の手前に
+    <strong>香椎</strong>
+    があります。博多での折り返しを除き、重複の判定に使う駅を順に並べると、香椎から吉塚・長者原を経て香椎に戻ることが分かります。
+  </p>
+
+  <ArticleMap
+    height={215}
+    label="重複判定では山陽新幹線の区間を小倉から香椎を経て吉塚まで在来線の駅順でたどる。吉塚から長者原を経て香椎に戻ると一周する。香椎から西戸崎は別に計算する。"
+  >
+    <path
+      transform="translate(268 46) rotate(167)"
+      d="M0 -3 H49 M0 3 H49 M44 -7 L54 0 L44 7 M58 -3 H105 M58 3 H105"
+    />
+    <path
+      transform="translate(134 89) rotate(127)"
+      d="M0 -3 H41 M0 3 H41 M36 -7 L46 0 L36 7 M50 -3 H78 M50 3 H78"
+    />
+    <path d="M97 163 L213 153 M224 137 L163 89 M151 152 L160 158 L152 165 M188 117 L185 106 L197 106" />
+    <path class="unused" d="M124 77 L64 83" />
+    <text x="160" y="12" class="note">
+      博多での折り返しを除いた判定経路
+    </text>
+    <text x="188" y="37" class="note">
+      山陽新幹線
+    </text>
+    <text x="289" y="41">
+      小倉
+    </text>
+    <text x="145" y="75" class="key">
+      香椎
+    </text>
+    <text x="35" y="86">
+      西戸崎
+    </text>
+    <text x="76" y="165">
+      吉塚
+    </text>
+    <text x="242" y="151">
+      長者原
+    </text>
+    <text x="154" y="126" class="key">
+      一周
+    </text>
+    <text x="160" y="198" class="note">
+      2度目の香椎で計算を打ち切る
+    </text>
+  </ArticleMap>
+  <p>
+    小倉 → … → <strong>香椎</strong> → 千早 → 箱崎 → 吉塚 → 柚須 → 原町 → 長者原
+    → 伊賀 → 土井 → 舞松原 → 香椎神宮 → <strong>香椎</strong> → 和白 → … →
+    西戸崎
+  </p>
+  <p>
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/02.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第68条第4項第1号
+    </a>
+    により、環状線を一周した駅で営業キロの計算を打ち切ります。今回は
+    <strong>二度目の香椎まで</strong>
+    なら1枚で計算できます。そこから西戸崎まで進む場合は、香椎から先を別に計算します。
+  </p>
+  <p>
+    テストでは、香椎までならエラーにならず、西戸崎までならエラーになることを確認してください。新幹線の停車駅だけを調べると、重複を見落として西戸崎までの運賃を通算してしまいます。
+  </p>
+  <h2 id="sendai-return">仙台から一ノ関まで、新幹線で行って在来線で戻ると？</h2>
+  <p>
+    <a href={ticketHref("仙台[東北新幹線]一ノ関[東北]仙台")}>
+      仙台から東北新幹線で一ノ関へ行き、東北本線で仙台に戻る経路
+    </a>
+    では、途中で同じ駅を二度通りません。それでも、きっぷナビでは「経路が重複しています。」と表示します。帰りに一駅手前の東仙台で降りると、このエラーは出ません。
+  </p>
+  <ArticleMap
+    height={292}
+    label="仙台から東北新幹線で一ノ関へ行き、東北本線で戻る。仙台着は同じ線路を往復するため乗車券1枚では発券不可。東仙台着は別の線路として扱うため1枚の乗車券で発券可能。"
+  >
+    {["仙台", "東仙台"].map((to, index) => (
+      <g transform={`translate(0 ${index * 154})`}>
+        <text x="160" y="12" class="font-bold">
+          仙台 → {to}
+        </text>
+        <path
+          transform="translate(49 62) rotate(-14.5)"
+          d="M0 -3 H31 M0 3 H31 M26 -7 L36 0 L26 7 M40 -3 H64 M40 3 H64"
+        />
+        <path d="M202 43 L256 59 M200 49 L254 65" />
+        <path d="M255 76 L218 96 H134 M180 90 L171 96 L180 102" />
+        {to === "仙台" && <path d="M76 93 L49 76" />}
+        <text x="28" y="68" class:list={{ "font-bold": to === "仙台" }}>
+          仙台
+        </text>
+        <text x="156" y="42">
+          東北新幹線
+        </text>
+        <text x="284" y="68">
+          一ノ関
+        </text>
+        <text x="194" y="75">
+          東北本線
+        </text>
+        <text x="105" y="96" class:list={{ "font-bold": to === "東仙台" }}>
+          東仙台
+        </text>
+        <text x="160" y="126">
+          {to === "仙台" ? "乗車券1枚では発券不可" : "乗車券1枚で発券可能"}
+        </text>
+      </g>
+    ))}
+  </ArticleMap>
+  <p>
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/01_syo/01_setsu/03.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第16条の2
+    </a>
+    では、東北新幹線と東北本線を原則として同じ線路とみなします。仙台から一ノ関まで行って仙台に戻ると、同じ区間を往復することになります。
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/03_syo/01_setsu/02.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      旅客営業規則 第68条第4項第2号
+    </a>
+    と
+    <a
+      href="https://www.jreast.co.jp/ryokaku/02_hen/02_syo/02_setsu/index.html"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      第26条
+    </a>
+    により、全区間を1枚の乗車券で発券することはできません。
+  </p>
+  <p>
+    一方、
+    <a href={ticketHref("仙台[東北新幹線]一ノ関[東北]東仙台")}>
+      仙台から一ノ関を経て東仙台で降りる経路
+    </a>
+    は、1枚の乗車券で発券できます。第16条の2第2項第8号では、仙台〜一ノ関間の途中駅が発駅・着駅・接続駅になる場合、東北新幹線と東北本線を別の線路として扱います。今回は東仙台が着駅になるため、この例外に当てはまります。
+  </p>
+</ArticleLayout>
