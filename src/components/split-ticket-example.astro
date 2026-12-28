@@ -1,4 +1,5 @@
 ---
+import { RiArrowDownSLine } from "react-icons/ri";
 import data from "@/data/split-ticket-examples.json";
 interface Props {
   id?: string;
@@ -8,14 +9,17 @@ interface Props {
 const { id, from, to } = Astro.props;
 const example = data.examples.find((e) => e.from === from && e.to === to)!;
 const url = example.reproductionUrl;
+const hasMultipleResults = example.patterns.length > 1;
 const displayedPatterns = [
   ...example.patterns.map((pattern, index) => ({
     pattern,
-    label: `検索結果${index + 1}`,
+    label: hasMultipleResults ? `検索結果${index + 1}` : "検索結果",
+    collapsible: hasMultipleResults,
   })),
   ...example.comparisonPatterns.map((pattern) => ({
     pattern,
-    label: "比較例（検索が選んだ結果ではありません）",
+    label: "比較用の分け方（検索結果には含まれません）",
+    collapsible: false,
   })),
 ];
 ---
@@ -26,37 +30,50 @@ const displayedPatterns = [
   </h2>
   <p>
     通し購入：<strong>{example.normal.total.toLocaleString()}円</strong> ／
-    検索結果（分割なしを含む）：
+    検索結果：
     <strong>{example.patterns[0].total.toLocaleString()}円</strong> ／ 差額：
     <strong>
       {(example.normal.total - example.patterns[0].total).toLocaleString()}円
     </strong>
   </p>
   <p>
-    通し経路：
+    通しで買う場合の経路：
     {example.normal.segments
       .map(
         (s) => `${s.from}〜${s.to}（${s.via.join("・")}、${s.kilometers}km）`,
       )
       .join(" / ")}
-    。同額の計算結果は{example.patterns.length}通りです。
+    。検索で見つかった最安の買い方は{example.patterns.length}通りです。
   </p>
   <slot />
-  {displayedPatterns.map(({ pattern, label }, index) => {
-    const alternative = index > 0 && index < example.patterns.length;
-    const Container = alternative ? "details" : "div";
-    const Heading = alternative ? "summary" : "h3";
+  {displayedPatterns.map(({ pattern, label, collapsible }, index) => {
+    const Container = collapsible ? "details" : "div";
+    const title = `${label}：${pattern.segments.length}枚・合計 ${pattern.total.toLocaleString()}円`;
     return (
-      <Container class="my-5">
-        <Heading>
-          {label}：{pattern.segments.length}枚・合計
-          {pattern.total.toLocaleString()}円
-        </Heading>
-        <p class="text-sm text-slate-500 sm:hidden">
+      <Container
+        class="result group my-4 overflow-hidden rounded-xl border border-slate-300 bg-white"
+        open={collapsible && index === 0}
+      >
+        {collapsible ? (
+          <summary class="flex cursor-pointer list-none flex-col gap-1 bg-slate-50 hover:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-700 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
+            <span>{title}</span>
+            <span class="flex items-center gap-1 self-end text-sm text-blue-700 sm:self-center">
+              <span class="group-open:hidden">内訳を見る</span>
+              <span class="hidden group-open:inline">内訳を閉じる</span>
+              <RiArrowDownSLine
+                aria-hidden="true"
+                className="size-5 group-open:rotate-180"
+              />
+            </span>
+          </summary>
+        ) : (
+          <h3 class="bg-slate-50">{title}</h3>
+        )}
+        <p class="px-3 text-sm text-slate-500 sm:hidden">
           表は横にスクロールできます。
         </p>
         <div
-          class="overflow-x-auto"
+          class="overflow-x-auto focus-visible:-outline-offset-2"
           tabindex="0"
           role="region"
           aria-label={`${from}〜${to}の運賃内訳${index + 1}`}
@@ -68,7 +85,7 @@ const displayedPatterns = [
                 <th>経由・営業キロ</th>
                 <th>運賃</th>
                 <th>バリアフリー料金</th>
-                <th>支払額</th>
+                <th>発売額</th>
               </tr>
             </thead>
             <tbody>
@@ -78,37 +95,38 @@ const displayedPatterns = [
                     {s.from}〜{s.to}
                   </td>
                   <td>
-                    {s.via.join("・")} / {s.kilometers}km
+                    {s.via.join("・")} /{" "}
+                    <span class="whitespace-nowrap">{s.kilometers}km</span>
                   </td>
-                  <td>{s.fare}円</td>
-                  <td>{s.barrierFreeFee}円</td>
-                  <td>{s.fare + s.barrierFreeFee}円</td>
+                  <td class="whitespace-nowrap">{s.fare}円</td>
+                  <td class="whitespace-nowrap">{s.barrierFreeFee}円</td>
+                  <td class="whitespace-nowrap">
+                    {s.fare + s.barrierFreeFee}円
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <details>
-          <summary>計算経路の全駅を見る</summary>
-          {pattern.segments.map((s) => (
-            <p>{s.path.join(" → ")}</p>
-          ))}
-        </details>
       </Container>
     );
   })}
-  <p class="text-sm">
-    照合資料：
-    {example.sources.map((source, index) => (
-      <span>
-        {index > 0 ? " ／ " : ""}
-        <a href={source.url} target="_blank" rel="noopener noreferrer">
-          {source.title}
-        </a>
-      </span>
-    ))}
-  </p>
   <p>
     <a href={url}>この乗車駅・降車駅を計算機に入力する</a>
   </p>
 </section>
+
+<style>
+  @reference "../app/globals.css";
+
+  .result > h3,
+  .result > summary {
+    @apply m-0 p-3 text-sm font-semibold text-slate-800 min-[360px]:text-base sm:px-4;
+  }
+
+  /* 表の左右と下端は検索結果の外枠と重なるため、セルの罫線を消す。 */
+  .result table {
+    border-inline-style: hidden;
+    border-bottom-style: hidden;
+  }
+</style>

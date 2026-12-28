@@ -1,7 +1,6 @@
 {
-  "verifiedAt": "2026-10-19",
-  "engineVersion": "e719d48457e0fe8fe496e6fc00f11f5eb2f14b2d6a295017c2e18baea71c4349",
-  "conditions": "大人・乗車券（紙のきっぷ）。自動経路検索、分割上限なし、分割禁止駅なし。特急料金・割引商品は含まない。",
+  "engineVersion": "65820215a7310f218ee64bf204743d43f76913454112bb6acd4a1c1b0c1987d3",
+  "conditions": "大人・乗車券（紙のきっぷ）。自動経路検索、分割上限なし、分割禁止駅なし。",
   "examples": [
     {
       "from": "東京",
@@ -85,16 +84,54 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E6%9D%B1%E4%BA%AC&to=%E6%A8%AA%E6%B5%9C",
-      "sources": [
+      "comparisonPatterns": [
         {
-          "title": "JR東日本 第77条の3（幹線運賃）",
-          "url": "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/02.html"
+          "total": 690,
+          "segments": [
+            {
+              "from": "東京",
+              "to": "新橋",
+              "path": [
+                "東京",
+                "有楽町",
+                "新橋"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 160,
+              "barrierFreeFee": 0,
+              "kilometers": 1.9
+            },
+            {
+              "from": "新橋",
+              "to": "横浜",
+              "path": [
+                "新橋",
+                "浜松町",
+                "田町",
+                "高輪ゲートウェイ",
+                "品川",
+                "大井町",
+                "大森",
+                "蒲田",
+                "川崎",
+                "鶴見",
+                "新子安",
+                "東神奈川",
+                "横浜"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 530,
+              "barrierFreeFee": 0,
+              "kilometers": 26.9
+            }
+          ]
         }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
-      "comparisonPatterns": []
+      ]
     },
     {
       "from": "名古屋",
@@ -562,19 +599,7 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E5%90%8D%E5%8F%A4%E5%B1%8B&to=%E4%BA%AC%E9%83%BD",
-      "sources": [
-        {
-          "title": "JR西日本 旅客営業規則 第77・78・79・85・140条（運賃・加算・料金）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant2-03.pdf"
-        },
-        {
-          "title": "JR西日本 別表第2号イの7（特定区間運賃）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant_other.pdf"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": []
     },
     {
@@ -657,7 +682,7 @@
       },
       "patterns": [
         {
-          "total": 2790,
+          "total": 2770,
           "segments": [
             {
               "from": "名古屋",
@@ -685,92 +710,470 @@
             },
             {
               "from": "四日市",
-              "to": "忍ケ丘",
+              "to": "加佐登",
               "path": [
                 "四日市",
                 "南四日市",
                 "河原田",
                 "河曲",
+                "加佐登"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 13.7
+            },
+            {
+              "from": "加佐登",
+              "to": "関",
+              "path": [
                 "加佐登",
                 "井田川",
                 "亀山",
-                "関",
-                "加太",
-                "柘植",
-                "新堂",
-                "佐那具",
-                "伊賀上野",
-                "島ケ原",
-                "月ケ瀬口",
-                "（関）大河原",
-                "笠置",
-                "（関）加茂",
-                "木津",
-                "西木津",
-                "祝園",
-                "下狛",
-                "ＪＲ三山木",
-                "同志社前",
-                "京田辺",
-                "大住",
-                "松井山手",
-                "長尾",
-                "藤阪",
-                "津田",
-                "河内磐船",
-                "星田",
-                "寝屋川公園",
-                "忍ケ丘"
+                "関"
               ],
               "via": [
-                "関西",
-                "片町線"
+                "関西"
               ],
-              "fare": 1980,
+              "fare": 240,
               "barrierFreeFee": 0,
-              "kilometers": 119.8
+              "kilometers": 14.7
             },
             {
-              "from": "忍ケ丘",
-              "to": "大阪",
+              "from": "関",
+              "to": "柘植",
               "path": [
-                "忍ケ丘",
-                "四条畷",
-                "（片）野崎",
-                "住道",
-                "鴻池新田",
-                "徳庵",
-                "放出",
-                "鴫野",
-                "京橋",
-                "桜ノ宮",
-                "天満",
-                "大阪"
+                "関",
+                "加太",
+                "柘植"
               ],
               "via": [
-                "片町線",
-                "大阪環状"
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.3
+            },
+            {
+              "from": "柘植",
+              "to": "甲西",
+              "path": [
+                "柘植",
+                "油日",
+                "甲賀",
+                "寺庄",
+                "甲南",
+                "貴生川",
+                "三雲",
+                "甲西"
+              ],
+              "via": [
+                "草津線"
+              ],
+              "fare": 420,
+              "barrierFreeFee": 0,
+              "kilometers": 24.3
+            },
+            {
+              "from": "甲西",
+              "to": "南草津",
+              "path": [
+                "甲西",
+                "石部",
+                "手原",
+                "草津",
+                "南草津"
+              ],
+              "via": [
+                "草津線",
+                "東海道"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.9
+            },
+            {
+              "from": "南草津",
+              "to": "京都",
+              "path": [
+                "南草津",
+                "（東）瀬田",
+                "石山",
+                "膳所",
+                "大津",
+                "山科",
+                "京都"
+              ],
+              "via": [
+                "東海道"
               ],
               "fare": 310,
               "barrierFreeFee": 10,
-              "kilometers": 18.9
+              "kilometers": 19.7
+            },
+            {
+              "from": "京都",
+              "to": "大阪",
+              "path": [
+                "京都",
+                "西大路",
+                "（東）桂川",
+                "向日町",
+                "長岡京",
+                "（東）山崎",
+                "島本",
+                "高槻",
+                "摂津富田",
+                "ＪＲ総持寺",
+                "茨木",
+                "千里丘",
+                "岸辺",
+                "吹田",
+                "東淀川",
+                "新大阪",
+                "大阪"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 570,
+              "barrierFreeFee": 10,
+              "kilometers": 42.8
+            }
+          ]
+        },
+        {
+          "total": 2770,
+          "segments": [
+            {
+              "from": "名古屋",
+              "to": "四日市",
+              "path": [
+                "名古屋",
+                "八田",
+                "春田",
+                "蟹江",
+                "永和",
+                "弥富",
+                "長島",
+                "桑名",
+                "朝日",
+                "（関）富田",
+                "富田浜",
+                "四日市"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 480,
+              "barrierFreeFee": 10,
+              "kilometers": 37.2
+            },
+            {
+              "from": "四日市",
+              "to": "加佐登",
+              "path": [
+                "四日市",
+                "南四日市",
+                "河原田",
+                "河曲",
+                "加佐登"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 13.7
+            },
+            {
+              "from": "加佐登",
+              "to": "関",
+              "path": [
+                "加佐登",
+                "井田川",
+                "亀山",
+                "関"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.7
+            },
+            {
+              "from": "関",
+              "to": "油日",
+              "path": [
+                "関",
+                "加太",
+                "柘植",
+                "油日"
+              ],
+              "via": [
+                "関西",
+                "草津線"
+              ],
+              "fare": 330,
+              "barrierFreeFee": 0,
+              "kilometers": 19.6
+            },
+            {
+              "from": "油日",
+              "to": "甲西",
+              "path": [
+                "油日",
+                "甲賀",
+                "寺庄",
+                "甲南",
+                "貴生川",
+                "三雲",
+                "甲西"
+              ],
+              "via": [
+                "草津線"
+              ],
+              "fare": 330,
+              "barrierFreeFee": 0,
+              "kilometers": 19
+            },
+            {
+              "from": "甲西",
+              "to": "南草津",
+              "path": [
+                "甲西",
+                "石部",
+                "手原",
+                "草津",
+                "南草津"
+              ],
+              "via": [
+                "草津線",
+                "東海道"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.9
+            },
+            {
+              "from": "南草津",
+              "to": "京都",
+              "path": [
+                "南草津",
+                "（東）瀬田",
+                "石山",
+                "膳所",
+                "大津",
+                "山科",
+                "京都"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 310,
+              "barrierFreeFee": 10,
+              "kilometers": 19.7
+            },
+            {
+              "from": "京都",
+              "to": "大阪",
+              "path": [
+                "京都",
+                "西大路",
+                "（東）桂川",
+                "向日町",
+                "長岡京",
+                "（東）山崎",
+                "島本",
+                "高槻",
+                "摂津富田",
+                "ＪＲ総持寺",
+                "茨木",
+                "千里丘",
+                "岸辺",
+                "吹田",
+                "東淀川",
+                "新大阪",
+                "大阪"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 570,
+              "barrierFreeFee": 10,
+              "kilometers": 42.8
+            }
+          ]
+        },
+        {
+          "total": 2770,
+          "segments": [
+            {
+              "from": "名古屋",
+              "to": "四日市",
+              "path": [
+                "名古屋",
+                "八田",
+                "春田",
+                "蟹江",
+                "永和",
+                "弥富",
+                "長島",
+                "桑名",
+                "朝日",
+                "（関）富田",
+                "富田浜",
+                "四日市"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 480,
+              "barrierFreeFee": 10,
+              "kilometers": 37.2
+            },
+            {
+              "from": "四日市",
+              "to": "加佐登",
+              "path": [
+                "四日市",
+                "南四日市",
+                "河原田",
+                "河曲",
+                "加佐登"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 13.7
+            },
+            {
+              "from": "加佐登",
+              "to": "関",
+              "path": [
+                "加佐登",
+                "井田川",
+                "亀山",
+                "関"
+              ],
+              "via": [
+                "関西"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.7
+            },
+            {
+              "from": "関",
+              "to": "寺庄",
+              "path": [
+                "関",
+                "加太",
+                "柘植",
+                "油日",
+                "甲賀",
+                "寺庄"
+              ],
+              "via": [
+                "関西",
+                "草津線"
+              ],
+              "fare": 420,
+              "barrierFreeFee": 0,
+              "kilometers": 24.8
+            },
+            {
+              "from": "寺庄",
+              "to": "甲西",
+              "path": [
+                "寺庄",
+                "甲南",
+                "貴生川",
+                "三雲",
+                "甲西"
+              ],
+              "via": [
+                "草津線"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 13.8
+            },
+            {
+              "from": "甲西",
+              "to": "南草津",
+              "path": [
+                "甲西",
+                "石部",
+                "手原",
+                "草津",
+                "南草津"
+              ],
+              "via": [
+                "草津線",
+                "東海道"
+              ],
+              "fare": 240,
+              "barrierFreeFee": 0,
+              "kilometers": 14.9
+            },
+            {
+              "from": "南草津",
+              "to": "京都",
+              "path": [
+                "南草津",
+                "（東）瀬田",
+                "石山",
+                "膳所",
+                "大津",
+                "山科",
+                "京都"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 310,
+              "barrierFreeFee": 10,
+              "kilometers": 19.7
+            },
+            {
+              "from": "京都",
+              "to": "大阪",
+              "path": [
+                "京都",
+                "西大路",
+                "（東）桂川",
+                "向日町",
+                "長岡京",
+                "（東）山崎",
+                "島本",
+                "高槻",
+                "摂津富田",
+                "ＪＲ総持寺",
+                "茨木",
+                "千里丘",
+                "岸辺",
+                "吹田",
+                "東淀川",
+                "新大阪",
+                "大阪"
+              ],
+              "via": [
+                "東海道"
+              ],
+              "fare": 570,
+              "barrierFreeFee": 10,
+              "kilometers": 42.8
             }
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E5%90%8D%E5%8F%A4%E5%B1%8B&to=%E5%A4%A7%E9%98%AA",
-      "sources": [
-        {
-          "title": "JR西日本 旅客営業規則 第77・78・79・85・140条（運賃・加算・料金）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant2-03.pdf"
-        },
-        {
-          "title": "JR西日本 別表第2号イの7（特定区間運賃）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant_other.pdf"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": []
     },
     {
@@ -857,19 +1260,7 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E6%96%B0%E5%8D%83%E6%AD%B3%E7%A9%BA%E6%B8%AF&to=%E6%9C%AD%E5%B9%8C",
-      "sources": [
-        {
-          "title": "JR西日本 旅客営業規則 第77・78・79・85・140条（運賃・加算・料金）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant2-03.pdf"
-        },
-        {
-          "title": "JR西日本 別表第2号イの7（特定区間運賃）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant_other.pdf"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": []
     },
     {
@@ -1033,19 +1424,7 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E5%A4%A7%E9%98%AA&to=%E6%95%A6%E8%B3%80",
-      "sources": [
-        {
-          "title": "JR西日本 旅客営業規則 第77・78・79・85・140条（運賃・加算・料金）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant2-03.pdf"
-        },
-        {
-          "title": "JR西日本 別表第2号イの7（特定区間運賃）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant_other.pdf"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": []
     },
     {
@@ -1343,19 +1722,7 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E5%A4%A7%E9%98%AA&to=%E5%B2%90%E9%98%9C",
-      "sources": [
-        {
-          "title": "JR西日本 旅客営業規則 第77・78・79・85・140条（運賃・加算・料金）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant2-03.pdf"
-        },
-        {
-          "title": "JR西日本 別表第2号イの7（特定区間運賃）",
-          "url": "https://www.jr-odekake.net/ticket/guide/assets/pdf/stipulation/2026/covenant_other.pdf"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": []
     },
     {
@@ -1411,15 +1778,7 @@
           ]
         }
       ],
-      "verifiedAt": "2026-10-19",
       "reproductionUrl": "/split/auto/ticket?from=%E6%9D%B1%E4%BA%AC&to=%E5%93%81%E5%B7%9D",
-      "sources": [
-        {
-          "title": "JR東日本 第77条の3（幹線運賃）",
-          "url": "https://www.jreast.co.jp/ryokaku/02_hen/03_syo/02_setsu/02.html"
-        }
-      ],
-      "verification": "通し・各券の営業キロの距離帯、特定区間、加算運賃およびバリアフリー料金を参照。発売箇所での確認・購入は未実施。",
       "comparisonPatterns": [
         {
           "total": 360,
