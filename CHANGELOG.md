@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.7.1...kippu-navi-v6.8.0) (2026-12-28)
+
+
+### Features
+
+* 運賃計算・分割検索の解説記事を拡充し、サイト内の案内を再編 ([#1522](https://github.com/tojoryohei/kippu-navi/issues/1522)) ([c1a5658](https://github.com/tojoryohei/kippu-navi/commit/c1a5658c9e4ebefb37d526a8ea53cfdf375336cb))
+
 ## [6.7.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.7.0...kippu-navi-v6.7.1) (2026-12-27)
 
 
