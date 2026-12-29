@@ -500,6 +500,34 @@ test('HTMLとMarkdownはAcceptの優先度で切り替え、キャッシュを�
   assert.match(json.headers.get('Content-Type'), /application\/json/);
 });
 
+test('Workerの環境確認importで旧WebKit固有の例外だけを非対応に分類する', async () => {
+  const { normalizeWorkerImportError } = await import('../../src/lib/wasm-environment.ts');
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_7_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+  const safari = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/14.1 Safari/605.1.15';
+  const message = "Could not import the module './wasm-environment-tr5Wr57M.js'.";
+  const diagnostics = { workerBootstrapStage: 'environment_import', moduleResources: [], exception: { name: 'Error', message } };
+  const failure = { code: 'worker_runtime_failed', stage: 'worker_bootstrap', exceptionName: 'Error', message, retryable: true, diagnostics };
+  for (const [ua, guidance] of [[ios, /iOS 16以降/], [safari, /Safari 16以降/]]) {
+    const result = normalizeWorkerImportError(failure, ua);
+    assert.equal(result.code, 'unsupported_environment');
+    assert.equal(result.retryable, false);
+    assert.match(result.message, guidance);
+    assert.equal(result.diagnostics.exception.message, message);
+  }
+  for (const ua of [ios.replace('14_7_1', '15_0'), safari.replace('14.1', '15.0'), 'Chrome/96.0', 'Firefox/101.0', 'unknown'])
+    assert.equal(normalizeWorkerImportError(failure, ua), failure);
+  for (const change of [
+    { exceptionName: 'TypeError' },
+    { message: 'Importing a module script failed.' },
+    { message: message.replace('wasm-environment', 'split-engine') },
+    { diagnostics: { ...diagnostics, workerBootstrapStage: 'module_import' } },
+    { diagnostics: { ...diagnostics, moduleResources: [{ status: 404 }] } },
+  ]) {
+    const other = { ...failure, ...change };
+    assert.equal(normalizeWorkerImportError(other, ios), other);
+  }
+});
+
 test('旧環境でもWASMを実行できれば許可し、既知の旧環境の実行拒否だけを分類する', async t => {
   const { checkWasmEnvironment } = await import('../../src/lib/wasm-environment.ts');
   const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 YJApp-IOS jp.co.yahoo.ipn.appli/4.114.0';
