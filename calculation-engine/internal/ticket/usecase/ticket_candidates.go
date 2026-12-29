@@ -102,25 +102,41 @@ func (c *ticketCandidates) bounded(start, end int, emit func([]int)) {
 	if d[start] < 0 {
 		return
 	}
-	limit := c.limit(start, end)
-	var visit func([]int, int, domain.DeciKilo)
-	visit = func(prefix []int, u int, left domain.DeciKilo) {
-		path := append(prefix, u)
-		if u == end {
-			c.dfsPaths.Add(1)
-			emit(path)
-			return
-		}
-		c.visited[u] = true
-		for _, e := range c.routes.PhysicalEdges(u) {
-			v := e.ToID
-			if !c.visited[v] && d[v] >= 0 && e.GiseiKilo+d[v] <= left {
-				visit(path, v, left-e.GiseiKilo)
-			}
-		}
-		c.visited[u] = false
+	// 長距離でもWASMの呼び出しスタックを使い切らないよう、駅ごとにDFSの再開位置を持つ。
+	type frame struct {
+		nextEdge int
+		left     domain.DeciKilo
 	}
-	visit(nil, start, limit)
+	path := []int{start}
+	stack := []frame{{left: c.limit(start, end)}}
+	c.visited[start] = true
+	for len(stack) > 0 {
+		i := len(stack) - 1
+		u := path[i]
+		f := &stack[i]
+		edges := c.routes.PhysicalEdges(u)
+		if f.nextEdge == len(edges) {
+			c.visited[u] = false
+			path = path[:i]
+			stack = stack[:i]
+			continue
+		}
+
+		e := edges[f.nextEdge]
+		f.nextEdge++
+		v := e.ToID
+		if c.visited[v] || d[v] < 0 || e.GiseiKilo+d[v] > f.left {
+			continue
+		}
+		if v == end {
+			c.dfsPaths.Add(1)
+			emit(append(path, v))
+			continue
+		}
+		c.visited[v] = true
+		path = append(path, v)
+		stack = append(stack, frame{left: f.left - e.GiseiKilo})
+	}
 }
 
 func (c *ticketCandidates) shortest(start, end int, exclude domain.CompanyID) [][]int {

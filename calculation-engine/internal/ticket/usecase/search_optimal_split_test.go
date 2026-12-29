@@ -294,6 +294,44 @@ func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
 	}
 }
 
+func TestBoundedTicketPaths(t *testing.T) {
+	g := graph.NewGraph(4)
+	for _, name := range []string{"A", "B", "C", "D"} {
+		g.GetOrAddID(name)
+	}
+	add := func(from, to int, distance domain.DeciKilo) {
+		g.AddEdge(ticketdomain.TicketEdge{Edge: domain.Edge{
+			FromID: from, ToID: to, EigyoKilo: distance, GiseiKilo: distance,
+		}})
+	}
+	// 最短は2km。B・Cの両方を通ると上限の9.5km、直通は0.1km超過する。
+	add(0, 1, 10)
+	add(0, 2, 10)
+	add(0, 3, 96)
+	add(1, 0, 10) // 距離に余裕があってもAには戻らない。
+	add(1, 2, 75)
+	add(1, 3, 10)
+	add(2, 1, 75)
+	add(2, 3, 10)
+
+	c := NewSearchOptimalSplit(g, nil, nil).candidates()
+	check := func(start, end int, want [][]int) {
+		t.Helper()
+		var got [][]int
+		c.bounded(start, end, func(path []int) {
+			got = append(got, slices.Clone(path))
+		})
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%d→%d の候補順 = %v, 期待値 %v", start, end, got, want)
+		}
+	}
+	want := [][]int{{0, 1, 2, 3}, {0, 1, 3}, {0, 2, 1, 3}, {0, 2, 3}}
+	check(0, 3, want)
+	check(3, 0, nil)
+	check(1, 1, [][]int{{1}})
+	check(0, 3, want)
+}
+
 func TestRule69CandidateConnections(t *testing.T) {
 	g := graph.NewGraph(12)
 	for _, name := range []string{"函館", "別経路", "上限", "範囲外", "大沼", "鹿部", "渡島沼尻", "渡島砂原", "掛澗", "尾白内", "東森", "森"} {
