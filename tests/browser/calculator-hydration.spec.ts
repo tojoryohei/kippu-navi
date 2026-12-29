@@ -99,6 +99,56 @@ for (const failure of [
     expect(failures).toHaveLength(1);
   });
 
+test("旧iOSのWorker内import非対応は更新を案内し、再起動やSentry送信をしない", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      value:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 14_7_1 like Mac OS X) AppleWebKit/605.1.15 Version/14.1 Mobile/15E148 Safari/604.1",
+    });
+  });
+  let workerLoads = 0;
+  const monitoring: string[] = [];
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== "localhost" && url.hostname !== "127.0.0.1")
+      return route.abort();
+    if (url.pathname === "/monitoring") {
+      monitoring.push(route.request().postData() || "");
+      return route.fulfill({ status: 200, json: {} });
+    }
+    if (/\/split-worker[^/]*\.js$/.test(url.pathname)) workerLoads++;
+    // 実際のWorkerのcatchに旧WebKitと同じ例外を渡す。
+    if (/\/wasm-environment-[\w-]+\.js$/.test(url.pathname)) {
+      const moduleName = url.pathname.split("/").pop();
+      return route.fulfill({
+        contentType: "application/javascript",
+        body: `throw new Error("Could not import the module './${moduleName}'.");`,
+      });
+    }
+    return route.continue();
+  });
+  await page.goto(
+    "/fare/ticket?" +
+      new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" }),
+  );
+  const notice = page.getByText(
+    "この端末で計算するにはiOS 16以降が必要です。iOSを更新してからご利用ください。",
+    { exact: true },
+  );
+  await expect(notice).toBeVisible();
+  const submit = page.locator('button[type="submit"]');
+  await submit.click();
+  await expect(submit).toBeEnabled();
+  await expect(notice).toBeVisible();
+  expect(workerLoads).toBe(1);
+  expect(monitoring.filter((body) => body.includes('"error_code"'))).toEqual(
+    [],
+  );
+});
+
 test("Workerの読込失敗を元の検索に記録し、通常の計算ボタンから実WASMで復旧する", async ({
   page,
   context,

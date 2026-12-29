@@ -7,6 +7,7 @@ import {
 } from "@/lib/search-errors";
 import { copyDiagnostics, exceptionDiagnostics } from "@/lib/error-diagnostics";
 import { captureUnhandledError } from "@/lib/analytics";
+import { normalizeWorkerImportError } from "./wasm-environment.ts";
 import engineWorkerUrl from "../app/split/split-worker.ts?worker&url";
 import { workerRequest, type ReleaseStatus } from "@/pwa/status";
 
@@ -347,7 +348,12 @@ function createEnginePool(isolated = false) {
         requests.clear();
         settleFailure(details);
       } else if (type === "initialization_error") {
-        const details = withDiagnostics(structuredFailure(event.data));
+        const details = withDiagnostics(
+          normalizeWorkerImportError(
+            structuredFailure(event.data),
+            navigator.userAgent,
+          ),
+        );
         Object.assign(details.diagnostics, {
           workerPhase:
             readyCapabilities.size > 0
