@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.2...kippu-navi-v6.8.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* 外部スクリプトに由来する既知の5種類の例外をSentryの送信対象から除外する ([#1532](https://github.com/tojoryohei/kippu-navi/issues/1532)) ([f99a122](https://github.com/tojoryohei/kippu-navi/commit/f99a12275c031a1ed1764ee1cda5c731df509c87))
+
 ## [6.8.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.1...kippu-navi-v6.8.2) (2026-12-29)
 
 
