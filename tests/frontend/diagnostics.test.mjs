@@ -3,6 +3,7 @@ import test, { after } from 'node:test';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { defaultStackParser } from '@sentry/browser';
 import { exceptionDiagnostics } from '../../src/lib/error-diagnostics.ts';
 
 const events = [], completed = [];
@@ -257,6 +258,63 @@ test('元例外を保持して同一障害のSentry送信をまとめ、検索�
   assert.notEqual(sentryOptions.beforeSend(structuredClone(hiddenTransition)), null);
   Object.defineProperty(testDocument, 'visibilityState', { configurable: true, value: 'hidden' });
   assert.notEqual(sentryOptions.beforeSend(structuredClone(event)), null);
+});
+
+test('Sentryは既知の外部スクリプトの未処理例外だけを送信対象から外す', t => {
+  const page = 'https://kippu-navi.com/logic';
+  const originalWindow = globalThis.window, originalDocument = globalThis.document;
+  globalThis.window = { location: new URL(page) };
+  globalThis.document = testDocument;
+  t.after(() => { globalThis.window = originalWindow; globalThis.document = originalDocument; });
+  analytics.trackPageView();
+
+  const unhandled = { handled: false, type: 'auto.browser.global_handlers.onerror' };
+  function send(exception, ...causes) {
+    return sentryOptions.beforeSend({
+      request: { url: page + '?from=home' },
+      exception: { values: [exception, ...causes] },
+    });
+  }
+  function stack(...lines) {
+    return { frames: defaultStackParser(lines.join('\n')) };
+  }
+  const tab = {
+    type: 'Error', value: 'Invalid call to runtime.sendMessage(). Tab not found.',
+    mechanism: { handled: false, type: 'auto.browser.global_handlers.onunhandledrejection' },
+  };
+  const config = {
+    type: 'ReferenceError', value: "Can't find variable: CONFIG", mechanism: unhandled,
+    stacktrace: stack(`updateGapFiller@${page}:311:46`, `updateFooterPositions@${page}:449:18`),
+  };
+  const inset = {
+    type: 'ReferenceError', value: "Can't find variable: currentInset", mechanism: unhandled,
+    stacktrace: stack(`init@${page}:471:29`, `global code@${page}:488:7`),
+  };
+  const scroll = {
+    type: 'TypeError', value: "undefined is not an object (evaluating 'window.webkit.messageHandlers.scrollEventHandler.postMessage')",
+    mechanism: { handled: false, type: 'auto.browser.browserapierrors.setTimeout' },
+    stacktrace: stack(`sendScrollEvent@${page}:20:57`, `@${page}:42:28`),
+  };
+  const ad = {
+    type: 'ReferenceError', value: 'imobile_jsonp_callback_0ec74d5a0353 is not defined', mechanism: unhandled,
+    stacktrace: stack('    at https://spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx?callback=imobile_jsonp_callback_0ec74d5a0353:1:1'),
+  };
+  for (const exception of [tab, config, inset, scroll, ad]) {
+    assert.equal(send(exception), null, exception.value);
+    assert.ok(send({ ...exception, mechanism: { handled: true, type: 'generic' } }));
+    assert.ok(send({ ...exception, value: '別の例外' }));
+    assert.ok(send(exception, { type: 'Error', value: '計算エラー' }));
+  }
+  assert.equal(send({
+    ...config, mechanism: { handled: false, type: 'auto.browser.browserapierrors.addEventListener' },
+    stacktrace: stack(`updateGapFiller@${page}:296:46`, `updateFooterPositions@${page}:434:18`, `@${page}:449:28`),
+  }), null);
+  assert.ok(send({ ...tab, stacktrace: stack(`init@${page}:1:1`) }));
+  assert.ok(send({ ...config, stacktrace: stack(`updateGapFiller@${page}:1:1`, `render@${page}:2:1`) }));
+  assert.ok(send({ ...inset, stacktrace: stack('init@https://kippu-navi.com/_astro/app.js:1:1', 'global code@https://kippu-navi.com/_astro/app.js:2:1') }));
+  assert.ok(send({ ...scroll, stacktrace: undefined }));
+  assert.ok(send({ ...ad, stacktrace: stack('    at https://kippu-navi.com/api/ad_spot.ashx:1:1') }));
+  assert.ok(send({ ...ad, stacktrace: stack('    at https://spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx.js:1:1') }));
 });
 
 test('リロード後の同じ検索だけを元障害に結び付け、成功・失敗を記録する', async t => {
