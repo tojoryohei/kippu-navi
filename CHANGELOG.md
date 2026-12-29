@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.0...kippu-navi-v6.8.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* 旧WebKitでWorker内の動的importに失敗した場合に更新を案内する ([#1526](https://github.com/tojoryohei/kippu-navi/issues/1526)) ([cdcacfd](https://github.com/tojoryohei/kippu-navi/commit/cdcacfd6488338506e49bc0a166315f5c5d3da03))
+
 ## [6.8.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.7.1...kippu-navi-v6.8.0) (2026-12-28)
 
 
