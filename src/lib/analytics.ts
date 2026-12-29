@@ -64,6 +64,69 @@ function disablePostHogToolbar() {
   }
 }
 
+function isKnownExternalError(event: Sentry.ErrorEvent) {
+  const exceptions = event.exception?.values;
+  if (exceptions?.length !== 1) return false;
+  const { type, value, mechanism, stacktrace } = exceptions[0];
+  if (mechanism?.handled !== false) return false;
+
+  const frames = stacktrace?.frames ?? [];
+  // 拡張機能のタブ宛て送信失敗にはスタックも拡張機能のURLも付かない。
+  if (type === "Error") {
+    return (
+      value === "Invalid call to runtime.sendMessage(). Tab not found." &&
+      mechanism.type === "auto.browser.global_handlers.onunhandledrejection" &&
+      frames.length === 0
+    );
+  }
+
+  // Sentryのフレームは古い順。末尾が例外の発生箇所。
+  const source = frames[frames.length - 1];
+  if (!source?.filename) return false;
+  if (
+    type === "ReferenceError" &&
+    /^imobile_jsonp_callback_[0-9a-f]+ is not defined$/.test(value ?? "")
+  ) {
+    return (
+      source.filename.split(/[?#]/, 1)[0] ===
+      "https://spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx"
+    );
+  }
+
+  // ブラウザが挿入したスクリプトは表示中のページを発生元として報告する。
+  // CONFIGやinitは一般的な名前なので、呼び出し元も照合する。
+  const caller = frames[frames.length - 2];
+  if (
+    caller?.filename !== source.filename ||
+    source.filename.split(/[?#]/, 1)[0] !==
+      event.request?.url?.split(/[?#]/, 1)[0]
+  )
+    return false;
+
+  switch (value) {
+    case "Can't find variable: CONFIG":
+      return (
+        type === "ReferenceError" &&
+        source.function === "updateGapFiller" &&
+        caller.function === "updateFooterPositions"
+      );
+    case "Can't find variable: currentInset":
+      return (
+        type === "ReferenceError" &&
+        source.function === "init" &&
+        caller.function === "global code"
+      );
+    case "undefined is not an object (evaluating 'window.webkit.messageHandlers.scrollEventHandler.postMessage')":
+      return (
+        type === "TypeError" &&
+        source.function === "sendScrollEvent" &&
+        caller.function === "?"
+      );
+    default:
+      return false;
+  }
+}
+
 function initialize() {
   if (initialized || typeof window === "undefined") return;
   initialized = true;
@@ -117,6 +180,7 @@ function initialize() {
         );
       },
       beforeSend(event) {
+        if (isKnownExternalError(event)) return null;
         const browser = browserDiagnostics();
         event.contexts = { ...event.contexts, browser_diagnostics: browser };
         event.tags = {
