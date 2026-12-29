@@ -391,6 +391,35 @@ test("端末内探索の暫定結果は値下がりで置き換わり、完了�
   ).toHaveCount(2);
 });
 
+test("池袋〜市来の長距離経路を同じWorkerで2回続けて復元できる", async ({
+  page,
+}) => {
+  const path = ["池袋", "市来"];
+  let workers = 0;
+  page.on("worker", () => workers++);
+  await page.route("**/api/split/auto/ticket*", (route) =>
+    route.fulfill({ json: { normal: path, results: [path] } }),
+  );
+
+  const submit = page.locator('button[type="submit"]');
+  const plans = async () => {
+    const more = page.getByRole("button", { name: "他の28パターンを表示" });
+    await expect(more).toBeVisible({ timeout: 15000 });
+    await expect(submit).toBeEnabled();
+    await expect(page.getByRole("alert")).toBeEmpty();
+    await more.click();
+    const headings = page.getByRole("heading", { name: /^最安分割パターン/ });
+    await expect(headings).toHaveCount(29);
+    return headings.locator("..").allTextContents();
+  };
+
+  await page.goto("/split/auto/ticket?from=池袋&to=市来");
+  const first = await plans();
+  await submit.click();
+  expect(await plans()).toEqual(first);
+  expect(workers).toBe(1);
+});
+
 test("東京〜大宮の実WASMで、端末単独の確定結果とAPIの分割駅列から復元した9案が一致する", async ({
   page,
   diagnostics,
