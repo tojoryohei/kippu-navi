@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.2](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.1...kippu-navi-v6.8.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* 乗車券の自動分割検索で長距離経路のスタック超過を防ぐ ([#1529](https://github.com/tojoryohei/kippu-navi/issues/1529)) ([aa156c7](https://github.com/tojoryohei/kippu-navi/commit/aa156c7784648b624912105456042c2382c7420d))
+
 ## [6.8.1](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.0...kippu-navi-v6.8.1) (2026-12-29)
 
 
