@@ -44,6 +44,9 @@ func TestSaveAndLoadBinary(t *testing.T) {
 		t.Fatalf("バイナリ読み込みに失敗しました: %v", err)
 	}
 
+	if g2.GetGroupID(startID) == 0 || g2.GetGroupID(startID) != g2.GetGroupID(endID) {
+		t.Fatal("連結成分の復元に失敗しました")
+	}
 	res, err := g2.FindShortestPathGisei(startID, endID)
 	if err != nil {
 		t.Fatalf("読み込み後の経路探索に失敗しました: %v", err)

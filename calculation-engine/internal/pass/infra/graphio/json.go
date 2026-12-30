@@ -86,5 +86,6 @@ func (l *JSONLoader) Load(r io.Reader) (*graph.RailwayGraph, error) {
 		})
 	}
 
+	g.AssignGroupIDs()
 	return g, nil
 }

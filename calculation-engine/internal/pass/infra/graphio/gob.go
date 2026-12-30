@@ -25,6 +25,7 @@ func (l *GobLoader) Load(r io.Reader) (graph.Graph, error) {
 		return nil, fmt.Errorf("graphio: %w", err)
 	}
 
+	g.AssignGroupIDs()
 	return &g, nil
 }
 

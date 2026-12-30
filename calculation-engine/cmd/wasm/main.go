@@ -270,6 +270,7 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	icGraph = ic
 
 	// passBaseAmountCalc の構築
+	passBaseGraph.AssignGroupIDs()
 	passBaseCalcs, err := fareio.NewCalculators(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 定期券運賃レジストリーの初期化に失敗しました: %v", err))
@@ -1177,6 +1178,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	ticketFullGraph.EnablePathCache()
 	ticketFullGraph2028.EnablePathCache()
 	ticketSearchGraph = ticketgraph.NewPhysicalGraphView(ticketFullGraph)
+	ticketSearchGraph.AssignGroupIDs()
 
 	// 乗車券コンポーネント初期化
 	zoneRoutesBytes, err := io.ReadAll(ticketgraphdata.GetZoneRoutesReader())
@@ -1645,7 +1647,7 @@ func resultCallback(args []js.Value, index int) func(any) {
 }
 
 func automaticSplitError(err error) interface{} {
-	if errors.Is(err, domain.ErrNoPathExists) || errors.Is(err, graph.ErrPathNotFound) {
+	if errors.Is(err, domain.ErrNoPathExists) {
 		return routeTicketError(errors.New(domain.DisconnectedRouteErrorMessage))
 	}
 	return routeTicketError(err)

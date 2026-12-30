@@ -26,7 +26,7 @@ func TestPassPrecomputedFallback(t *testing.T) {
 	for _, p := range [][2]int{{0, 1}, {1, 0}, {1, 2}, {2, 1}} {
 		g.AddEdge(pd.PassEdge{Edge: domain.Edge{FromID: p[0], ToID: p[1], EigyoKilo: 100, GiseiKilo: 100, Company: domain.JREast}, IsIcPassArea: true})
 	}
-
+	g.AssignGroupIDs()
 	ic, err := graph.NewIcPassGraph(g)
 	if err != nil {
 		t.Fatal(err)

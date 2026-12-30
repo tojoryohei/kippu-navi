@@ -117,7 +117,7 @@ func (h *Split) HandleCalculate(w http.ResponseWriter, r *http.Request) {
 	}
 	optResult, err := search.ExecuteWithOptions(startID, endID, reqMonths, maxSections, lockedStations)
 	if err != nil {
-		if errors.Is(err, graph.ErrPathNotFound) {
+		if errors.Is(err, domain.ErrNoPathExists) {
 			writeErrorResponse(w, http.StatusUnprocessableEntity, domain.DisconnectedRouteErrorMessage)
 			return
 		}

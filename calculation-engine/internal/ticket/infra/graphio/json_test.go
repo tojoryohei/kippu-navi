@@ -20,6 +20,7 @@ func TestPhysicalGraphSeparatesHakodateAndShinAomori(t *testing.T) {
 	if err := searchGraph.Validate(); err != nil {
 		t.Fatalf("探索用グラフの検証に失敗しました: %v", err)
 	}
+	searchGraph.AssignGroupIDs()
 
 	hakodateID, ok := searchGraph.GetID("函館")
 	if !ok {
@@ -71,9 +72,11 @@ func TestDijkstraExcludesVirtualEdgesFromShortestPath(t *testing.T) {
 	if err := searchGraph.Validate(); err != nil {
 		t.Fatalf("探索用グラフの検証に失敗しました: %v", err)
 	}
+	searchGraph.AssignGroupIDs()
 	if err := fareGraph.Validate(); err != nil {
 		t.Fatalf("運賃計算グラフの検証に失敗しました: %v", err)
 	}
+	fareGraph.AssignGroupIDs()
 
 	aID, _ := searchGraph.GetID("A")
 	bID, _ := searchGraph.GetID("B")

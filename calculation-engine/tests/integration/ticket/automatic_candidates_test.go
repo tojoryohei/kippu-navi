@@ -44,7 +44,7 @@ func setupAutomaticTicket(t testing.TB) (*usecase.SearchOptimalSplit, *usecase.R
 	if err := physical.Validate(); err != nil {
 		t.Fatal(err)
 	}
-
+	physical.AssignGroupIDs()
 	return usecase.NewSearchOptimalSplit(physical, evaluator, zones), usecase.NewRouteTicketCalculator(g, corrector, evaluator, extensions, zones), physical
 }
 

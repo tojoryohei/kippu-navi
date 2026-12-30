@@ -5,6 +5,7 @@ import (
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/usecase"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -81,7 +82,7 @@ func (h *Split) HandleCalculate(w http.ResponseWriter, r *http.Request) {
 	// O(1) 事前バリデーション: 連結成分（エリア）のチェック
 	startGroupID := h.graph.GetGroupID(startID)
 	endGroupID := h.graph.GetGroupID(endID)
-	if startGroupID < 0 || endGroupID < 0 || startGroupID != endGroupID {
+	if startGroupID == 0 || endGroupID == 0 || startGroupID != endGroupID {
 		writeErrorResponse(w, http.StatusUnprocessableEntity, domain.DisconnectedRouteErrorMessage)
 		return
 	}
@@ -98,6 +99,10 @@ func (h *Split) HandleCalculate(w http.ResponseWriter, r *http.Request) {
 	}
 	optResult, err := h.search.ExecuteWithOptions(startID, endID, maxSections, lockedStations)
 	if err != nil {
+		if errors.Is(err, domain.ErrNoPathExists) {
+			writeErrorResponse(w, http.StatusUnprocessableEntity, domain.DisconnectedRouteErrorMessage)
+			return
+		}
 		slog.Error("分割乗車券の計算に失敗しました", "request_id", requestID, "error_type", fmt.Sprintf("%T", err))
 
 		errMsg := err.Error()
@@ -137,7 +142,7 @@ func (h *Split) HandleCalculate(w http.ResponseWriter, r *http.Request) {
 }
 
 func validResponsePaths(normal []string, results [][]string) bool {
-	if len(normal) < 2 {
+	if len(normal) < 2 || len(results) == 0 {
 		return false
 	}
 	for _, path := range results {

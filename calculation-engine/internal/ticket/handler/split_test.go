@@ -23,8 +23,9 @@ func TestHandleCalculateRejectsDisconnectedLocalLineAreas(t *testing.T) {
 	if err := g.Validate(); err != nil {
 		t.Fatalf("グラフの検証に失敗しました: %v", err)
 	}
-	if got := g.GetGroupID(aID); got != 0 {
-		t.Fatalf("先頭の連結成分ID = %d, 期待値 0", got)
+	g.AssignGroupIDs()
+	if got := g.GetGroupID(aID); got != 1 {
+		t.Fatalf("先頭の連結成分ID = %d, 期待値 1", got)
 	}
 
 	h := NewSplit(g, nil)
@@ -55,6 +56,7 @@ func TestValidResponsePaths(t *testing.T) {
 		{"valid", []string{"A", "B"}, [][]string{{"A", "C", "B"}}, true},
 		{"empty normal", nil, nil, false},
 		{"short normal", []string{"A"}, nil, false},
+		{"empty results", []string{"A", "B"}, nil, false},
 		{"short result", []string{"A", "B"}, [][]string{{"A"}}, false},
 	}
 	for _, tt := range tests {

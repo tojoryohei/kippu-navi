@@ -248,10 +248,11 @@ func run() error {
 	if err := ticketSearchGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券探索グラフの検証に失敗しました: %w", err)
 	}
-
+	ticketSearchGraph.AssignGroupIDs()
 	if err := ticketFullGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券運賃計算グラフの検証に失敗しました: %w", err)
 	}
+	ticketFullGraph.AssignGroupIDs()
 
 	ticketFareReg := ticketfare.NewRegistry()
 	ticketFareioReg, err := ticketfareio.NewRegistry()

@@ -22,6 +22,10 @@ func TestHandleCalculateRejectsDisconnectedRoutes(t *testing.T) {
 		g.AddEdge(passdomain.PassEdge{Edge: domain.Edge{FromID: edge[0], ToID: edge[1], EigyoKilo: 10, GiseiKilo: 10}})
 	}
 
+	g.AssignGroupIDs()
+	if got := g.GetGroupID(aID); got != 1 {
+		t.Fatalf("先頭の連結成分ID = %d, 期待値 1", got)
+	}
 	search := usecase.NewSearchOptimalSplit(g, nil, nil, 0, nil, int32(g.NumStations()))
 	h := NewSplit(g, search)
 	request := httptest.NewRequest(http.MethodGet, "/api/split/auto/pass?from=A&to=C&months=6", nil)

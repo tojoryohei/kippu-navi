@@ -816,7 +816,7 @@ func newScanData() (*scanData, error) {
 	if err := full.Validate(); err != nil {
 		return nil, err
 	}
-
+	full.AssignGroupIDs()
 	fareReg, err := ticketFareRegistry()
 	if err != nil {
 		return nil, err

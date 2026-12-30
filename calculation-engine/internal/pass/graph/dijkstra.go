@@ -60,7 +60,7 @@ func (g *RailwayGraph) FindShortestPathGisei(startID, endID int) (*PathResult, e
 	if len(g.PrevGisei) > 0 && len(g.DistGisei) > 0 && len(g.DistEigyo) > 0 {
 		idx := startID*numStations + endID
 		if g.PrevGisei[idx] == -1 && startID != endID {
-			return nil, ErrPathNotFound
+			return nil, domain.ErrNoPathExists
 		}
 
 		// 経路復元 (逆順トラバース)
@@ -69,7 +69,7 @@ func (g *RailwayGraph) FindShortestPathGisei(startID, endID int) (*PathResult, e
 		loopCount := 0
 		for curr != startID {
 			if curr == -1 || loopCount > numStations {
-				return nil, ErrPathNotFound
+				return nil, domain.ErrNoPathExists
 			}
 			path = append(path, curr)
 			curr = int(g.PrevGisei[startID*numStations+curr])
@@ -124,7 +124,7 @@ func (g *RailwayGraph) FindShortestPathGisei(startID, endID int) (*PathResult, e
 	}
 
 	if prev[endID] == -1 && startID != endID {
-		return nil, ErrPathNotFound
+		return nil, domain.ErrNoPathExists
 	}
 
 	// 経路の復元
@@ -286,11 +286,11 @@ func (g *RailwayGraph) FindShortestPathGiseiWithForbidden(
 	}
 
 	if blockedNodes[startID] || blockedNodes[endID] {
-		return nil, ErrPathNotFound
+		return nil, domain.ErrNoPathExists
 	}
 
 	if len(distGisei) > 0 && rootGisei+domain.DeciKilo(distGisei[endDistOffset+startID]) > maxGisei {
-		return nil, ErrPathNotFound
+		return nil, domain.ErrNoPathExists
 	}
 
 	numStations := len(g.IDToName)
@@ -343,7 +343,7 @@ func (g *RailwayGraph) FindShortestPathGiseiWithForbidden(
 	}
 
 	if prev[endID] == -1 && startID != endID {
-		return nil, ErrPathNotFound
+		return nil, domain.ErrNoPathExists
 	}
 
 	// 経路の復元
@@ -367,7 +367,7 @@ func (g *RailwayGraph) FindKShortestPathsGisei(startID, endID int, k int, maxGis
 		return nil, err
 	}
 	if firstPath.GiseiKilo > maxGisei {
-		return nil, ErrPathNotFound
+		return nil, domain.ErrNoPathExists
 	}
 
 	A := []*PathResult{firstPath}
