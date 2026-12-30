@@ -351,6 +351,9 @@ function completedSearchProperties(
     ...(context.readiness?.initialError?.failureId
       ? {
           recovery_failure_id: context.readiness.initialError.failureId,
+          ...(context.readiness.initialError.diagnostics?.workerBootstrapRetried
+            ? { worker_bootstrap_retried: true }
+            : {}),
         }
       : {}),
     ...buildSearchCompletedProperties({

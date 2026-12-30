@@ -114,6 +114,24 @@ async function probeWorkerScript(): Promise<
   }
 }
 
+// 通信失敗とスクリプト自体の例外を識別できない場合がある。
+// 元の例外がなく、同じURLからJavaScriptの応答を確認できた場合だけ再試行する。
+function canRetryWorkerLoad(
+  event: ErrorEvent,
+  probe: SearchDiagnostics["workerScriptProbe"],
+) {
+  return (
+    !event.message &&
+    !event.error &&
+    !event.filename &&
+    !event.lineno &&
+    !event.colno &&
+    probe?.status === 200 &&
+    !probe.redirected &&
+    /^(application|text)\/javascript\s*(;|$)/i.test(probe.contentType ?? "")
+  );
+}
+
 function createEnginePool(isolated = false) {
   const poolId = ++poolSequence;
   let failureSequence = 0;
@@ -130,6 +148,7 @@ function createEnginePool(isolated = false) {
     lastProgressAt = 0;
   let workerRestartCount = 0;
   let initialFailure: SearchErrorDetails | undefined;
+  let bootstrapRetry: "deferred" | "starting" | undefined;
   let workerFailurePending = false;
   let runtimeDiagnostics: SearchDiagnostics = {};
   const clients = new Set<EngineClient>();
@@ -241,11 +260,51 @@ function createEnginePool(isolated = false) {
     runtimeDiagnostics = {};
     environmentSupported = false;
     workerFailurePending = false;
+    bootstrapRetry = undefined;
+  }
+  function retryBootstrapOnDemand(failure = failures.values().next().value) {
+    if (bootstrapRetry !== "deferred" || !failure || requests.size) return;
+    initialFailure = {
+      ...failure,
+      diagnostics: { ...failure.diagnostics, workerBootstrapRetried: true },
+    };
+    // 待機中の環境確認・券種別の準備を引き継ぐ。計算要求は再送しない。
+    stopWorker();
+    if (failures.size) cycleStartedAt = 0;
+    failures.clear();
+    bootstrapRetry = "starting";
+    workerRestartCount++;
+    initialize();
+    for (const capability of CAPABILITIES) armTimeout(capability);
+  }
+  function recordBootstrapAttempts(failure: SearchErrorDetails) {
+    if (
+      bootstrapRetry !== "starting" ||
+      !initialFailure ||
+      !failure.diagnostics
+    )
+      return false;
+    bootstrapRetry = undefined;
+    failure.diagnostics.attempts = [initialFailure, failure].map(
+      ({ code, stage, diagnostics }) => ({
+        code,
+        stage,
+        diagnostics: { ...diagnostics },
+      }),
+    );
+    return true;
   }
   function settleFailure(details: SearchErrorDetails) {
     const failure = withDiagnostics(details);
     if (requests.size > 0)
       failure.diagnostics.recoverySuppressed = "active_requests";
+    // 再起動時の生成例外や無応答はworker.onerrorを通らない。
+    if (recordBootstrapAttempts(failure)) {
+      captureUnhandledError(
+        new SearchOperationError(failure),
+        "calculation_web_worker",
+      );
+    }
     const targets = failure.capability ? [failure.capability] : CAPABILITIES;
     for (const capability of targets) {
       ready.delete(capability);
@@ -303,6 +362,7 @@ function createEnginePool(isolated = false) {
     }
     worker.onmessage = (event) => {
       if (currentGeneration !== generation || workerFailed) return;
+      bootstrapRetry = undefined;
       const { type, requestId, capability } = event.data;
       if (type === "environment_supported") {
         environmentSupported = true;
@@ -425,8 +485,26 @@ function createEnginePool(isolated = false) {
         if (workerScriptProbe?.status === 404) {
           details.recoveryAction = "reload";
           details.retryable = false;
+        } else if (
+          workerRestartCount === 0 &&
+          clients.size > 0 &&
+          !requests.size &&
+          !failures.size &&
+          !environmentSupported &&
+          canRetryWorkerLoad(event, workerScriptProbe)
+        ) {
+          // 先読みだけなら通常どおり失敗を通知し、準備を求められるまで通信しない。
+          bootstrapRetry = "deferred";
+          if (
+            environmentWaiters.size ||
+            CAPABILITIES.some((cap) => waiters.get(cap)!.size)
+          ) {
+            retryBootstrapOnDemand(details);
+            return;
+          }
         }
       }
+      recordBootstrapAttempts(details);
       captureUnhandledError(
         new SearchOperationError(details),
         "calculation_web_worker",
@@ -519,6 +597,7 @@ function createEnginePool(isolated = false) {
       ensureEnvironmentSupported() {
         if (!clients.has(client))
           return Promise.reject(new DOMException("Disposed", "AbortError"));
+        retryBootstrapOnDemand();
         const failure = failures.values().next().value;
         // 事前確認が成功していても、本体で判明した未対応判定を優先する。
         if (
@@ -535,6 +614,7 @@ function createEnginePool(isolated = false) {
       ensureReady(capability) {
         if (!clients.has(client))
           return Promise.reject(new DOMException("Disposed", "AbortError"));
+        retryBootstrapOnDemand();
         const cached = ready.get(capability);
         if (cached) return Promise.resolve(cached);
 

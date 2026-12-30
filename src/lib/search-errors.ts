@@ -132,6 +132,7 @@ export interface SearchDiagnostics {
     elapsedMs: number;
     exception?: ExceptionDiagnostics;
   };
+  workerBootstrapRetried?: boolean;
   workerPhase?: "before_start" | "initializing" | "after_ready";
   workerElapsedMs?: number;
   workerReadyCapabilities?: EngineCapability[];

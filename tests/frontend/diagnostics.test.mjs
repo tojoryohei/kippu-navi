@@ -114,7 +114,22 @@ test('元例外を保持して同一障害のSentry送信をまとめ、検索�
   assert.equal(events.length, before + 1);
   assert.equal(completed[completed.length - 1].properties.worker_restart_count, 1);
   assert.equal(completed.at(-1).properties.recovery_failure_id, error.details.failureId);
+  assert.equal(completed.at(-1).properties.worker_bootstrap_retried, undefined);
   client.terminate();
+
+  const retryClient = createEngineClient({ isolated: true });
+  const retryPending = retryClient.ensureReady('ticket');
+  const failedFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { headers: { 'content-type': 'text/javascript' } });
+  await transport.onerror({});
+  globalThis.fetch = failedFetch;
+  transport.onmessage({ data: { type: 'ready', capability: 'ticket' } });
+  const recovered = await retryPending;
+  analytics.captureSuccessfulSearch({ ...context, readiness: recovered }, {});
+  assert.equal(completed.at(-1).properties.worker_bootstrap_retried, true);
+  assert.equal(completed.at(-1).properties.recovery_failure_id, recovered.initialError.failureId);
+  assert.equal(events.length, before + 1);
+  retryClient.terminate();
 
   const bootstrapClient = createEngineClient({ isolated: true });
   const bootstrapPending = bootstrapClient.ensureReady('ticket').catch(error => error);
