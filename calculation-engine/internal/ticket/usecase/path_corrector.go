@@ -321,7 +321,9 @@ func NewRule43_2Corrector() *SpecificSectionCorrector {
 				from:        []string{"南小倉", "西小倉", "小倉", "博多"},
 				to:          []string{"南小倉", "西小倉", "博多"},
 				validBefore: []string{"城野"},
-				validAfter:  []string{"博多南", "竹下"},
+				// 連絡規程第31条で旅客規程第116条を準用。地下鉄への乗継は
+				// JR区間の終端を博多として扱う（第43条の2の方面指定の解釈）。
+				validAfter: []string{"博多南", "竹下", "姪浜"},
 			},
 			{
 				from:        []string{"小倉", "博多", "吉塚", "柚須"},

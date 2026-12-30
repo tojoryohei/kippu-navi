@@ -177,11 +177,20 @@ func TestRouteTicketKyushuValidationKeepsFareAndSplitRoutes(t *testing.T) {
 	corrector := usecase.NewPipelineCorrector(usecase.NewShinkansenOverlapCorrector(), usecase.NewRule43_2Corrector())
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), nil, zones, g)
 	c := usecase.NewRouteTicketCalculator(g, corrector, evaluator, nil, zones)
+	// 南小倉から小倉で折り返し、博多で地下鉄に乗り継ぐ経路。逆方向も同じ。
+	subwayFares := map[string]struct{ fare, deciKilo int }{
+		"姪浜":  {1520, 789},
+		"下山門": {1690, 805},
+		"今宿":  {1710, 841},
+	}
 	for _, names := range [][]string{
 		{"新下関", "小倉"},
 		{"小倉", "博多"},
 		{"新下関", "小倉", "博多"},
 		{"南小倉", "西小倉", "小倉", "博多", "竹下"},
+		{"南小倉", "西小倉", "小倉", "博多", "姪浜"},
+		{"南小倉", "西小倉", "小倉", "博多", "姪浜", "下山門"},
+		{"南小倉", "西小倉", "小倉", "博多", "姪浜", "下山門", "今宿"},
 		{"小倉", "博多", "吉塚", "柚須"},
 		{"南小倉", "西小倉", "小倉", "博多", "吉塚", "柚須"},
 		{"新下関", "小倉", "博多", "吉塚", "柚須"},
@@ -232,6 +241,12 @@ func TestRouteTicketKyushuValidationKeepsFareAndSplitRoutes(t *testing.T) {
 					for _, station := range []string{"幡生", "下関", "門司", "黒崎", "折尾", "香椎"} {
 						if slices.Contains(candidates, station) {
 							t.Fatalf("検証用の駅が分割候補に混入: %s", station)
+						}
+					}
+					if slices.Contains(names, "姪浜") {
+						want := subwayFares[names[len(names)-1]]
+						if fare.Fare != want.fare || fare.TotalEigyoKilo != want.deciKilo {
+							t.Fatalf("運賃と営業キロ（0.1km単位）=%d, %d、期待値=%d, %d", fare.Fare, fare.TotalEigyoKilo, want.fare, want.deciKilo)
 						}
 					}
 					if len(path) == 2 && (stations[0] == "新下関" || stations[1] == "新下関") {

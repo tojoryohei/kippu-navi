@@ -92,3 +92,23 @@ test('越前花堂で分割すると連絡運賃の対象から外れる', () =>
     assert.equal(price(fullPath.slice(0, 2)) + price(fullPath.slice(1)), 320);
     assert.ok(result.data.results.every(plan => plan.totalFare >= 180));
 });
+
+test('博多で地下鉄に乗り継ぐ場合は姪浜止まりでも通し運賃を比較する', () => {
+    const fullPath = [
+        ['南小倉', 'ニツホ'], ['西小倉', 'カコシ'], ['小倉', 'シンカ'], ['博多', '地下鉄空港'],
+        ['姪浜', 'チクヒ２'], ['下山門', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    const through = calculate([], { fullPath });
+    assert.equal(through.error, undefined);
+    assert.equal(through.data.fare, 1690);
+    assert.equal(through.data.totalEigyoKilo, 805);
+    const request = { fullPath: fullPath.slice(0, -1), calculationMode: 'normal', maxSplits: 1 };
+    const fare = calculate([], request);
+    assert.equal(fare.error, undefined);
+    assert.equal(fare.data.fare, 1520);
+    const split = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(request)));
+    assert.equal(split.error, undefined);
+    assert.equal(split.data.normal.fare, fare.data.fare);
+    assert.ok(split.data.results.some(plan => plan.segments.length === 1 && plan.totalFare === 1520));
+    assert.ok(split.data.results.some(plan => plan.segments.length === 2 && plan.totalFare === 1520));
+});

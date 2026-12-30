@@ -312,3 +312,20 @@ test("青い森鉄道の学割は適用先に応じた券面表示になる", as
     await expect(page.getByText(label, { exact: true })).toBeVisible();
   }
 });
+
+test("小倉で折り返し博多で地下鉄に乗り継ぐ経路の運賃を表示する", async ({
+  page,
+}) => {
+  const params = new URLSearchParams({
+    route: "南小倉[日豊]小倉[新幹線]博多[地下鉄空港]姪浜[筑肥線]下山門",
+    mode: "normal",
+  });
+  await page.goto(`/fare/ticket?${params}`);
+  await expect(page.getByText("¥1,690", { exact: true })).toBeVisible();
+  await page.goto(`/split/route/ticket?${params}`);
+  await expect(page.getByText("最安分割運賃", { exact: true })).toBeVisible();
+  const before = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "分割前の乗車券", exact: true }),
+  });
+  await expect(before.getByText("¥1,690", { exact: true })).toBeVisible();
+});
