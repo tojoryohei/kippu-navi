@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 
-	"calculation-engine/internal/domain"
 	ticketdomain "calculation-engine/internal/ticket/domain"
 )
 
@@ -148,7 +147,7 @@ func (g *RailwayGraph) NumStations() int {
 // GetGroupID は指定されたIDの駅が属する連結成分のグループIDを返します。
 func (g *RailwayGraph) GetGroupID(stationID int) int {
 	if stationID < 0 || stationID >= len(g.GroupIDs) {
-		return -1
+		return 0
 	}
 	return g.GroupIDs[stationID]
 }
@@ -191,45 +190,4 @@ func (g *RailwayGraph) getSearchEdges(stationID int) []ticketdomain.TicketEdge {
 		count = len(edges)
 	}
 	return edges[:count]
-}
-
-// Validate はグラフの整合性を検証し、各駅のグループIDを計算します。
-func (g *RailwayGraph) Validate() error {
-	numStations := len(g.IDToName)
-	if numStations == 0 {
-		return domain.ErrEmptyGraph
-	}
-
-	g.GroupIDs = make([]int, numStations)
-	for i := range g.GroupIDs {
-		g.GroupIDs[i] = -1
-	}
-
-	currentGroupID := 0
-	for i := 0; i < numStations; i++ {
-		if g.GroupIDs[i] == -1 {
-			g.bfsAssignGroup(i, currentGroupID)
-			currentGroupID++
-		}
-	}
-
-	return nil
-}
-
-func (g *RailwayGraph) bfsAssignGroup(startNode, groupID int) {
-	queue := []int{startNode}
-	g.GroupIDs[startNode] = groupID
-
-	for len(queue) > 0 {
-		node := queue[0]
-		queue = queue[1:]
-
-		for _, edge := range g.getSearchEdges(node) {
-			neighbor := edge.ToID
-			if g.GroupIDs[neighbor] == -1 {
-				g.GroupIDs[neighbor] = groupID
-				queue = append(queue, neighbor)
-			}
-		}
-	}
 }

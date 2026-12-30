@@ -32,7 +32,7 @@ func setupAutomaticTicket(t testing.TB) (*usecase.SearchOptimalSplit, *usecase.R
 	}
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	corrector := usecase.NewPipelineCorrector(usecase.NewSuburbanAreaCorrector(func(p []int) (int, error) {
-		res, _, err := evaluator.ExecuteWithMode(p, 0, "normal")
+		res, _, err := evaluator.ExecuteWithMode(p, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -44,6 +44,7 @@ func setupAutomaticTicket(t testing.TB) (*usecase.SearchOptimalSplit, *usecase.R
 	if err := physical.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	physical.AssignGroupIDs()
 	return usecase.NewSearchOptimalSplit(physical, evaluator, zones), usecase.NewRouteTicketCalculator(g, corrector, evaluator, extensions, zones), physical
 }
 
@@ -90,7 +91,7 @@ func TestAutomaticTicketAlternatives(t *testing.T) {
 				if tc.from == "下曽根" && tc.to == "阿蘇" && mode != usecase.NoExtra {
 					t.Fatalf("市内接続だけで最安にならず、追加探索区分=%s", mode)
 				}
-				fare, _, err := search.CalculateUnsplitTicket(a, b, calculator)
+				fare, _, err := search.CalculateUnsplitFare(a, b, calculator)
 				if err != nil || fare.Fare != tc.fare || table != fare.Fare {
 					t.Fatalf("分割前 = %d, 期待値 %d, err=%v", fare.Fare, tc.fare, err)
 				}
@@ -127,7 +128,7 @@ func TestManualWaypointGroups(t *testing.T) {
 				t.Errorf("%s→%s: 調査=%d 期待値=%d 区分=%s 候補=%s", g.GetName(a), g.GetName(b), surveyed, want, mode, source)
 			}
 			table, ok := worker.Fare(a, b)
-			fare, _, err := search.CalculateUnsplitTicket(a, b, calculator)
+			fare, _, err := search.CalculateUnsplitFare(a, b, calculator)
 			if !ok || table != want || err != nil || fare.Fare != want {
 				t.Errorf("%s→%s: 事前計算=%d 分割前=%d 期待値=%d err=%v", g.GetName(a), g.GetName(b), table, fare.Fare, want, err)
 			}

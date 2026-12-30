@@ -2,9 +2,9 @@ package fare_test
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
 	"calculation-engine/internal/pass/fare"
-	"calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"errors"
@@ -25,9 +25,9 @@ func TestStandardCalculator_Calculate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータの読み込みに失敗しました: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
-		t.Fatalf("InitRegistryの初期化に失敗しました: %v", err)
+		t.Fatalf("NewCalculatorsの初期化に失敗しました: %v", err)
 	}
 	reg := calcs.Registry
 	calc, err := reg.Get(domain.JRCentral)
@@ -163,9 +163,9 @@ func TestHokkaidoCalculator_Calculate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータの読み込みに失敗しました: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
-		t.Fatalf("InitRegistryの初期化に失敗しました: %v", err)
+		t.Fatalf("NewCalculatorsの初期化に失敗しました: %v", err)
 	}
 	reg := calcs.Registry
 	calc, err := reg.Get(domain.JRHokkaido)
@@ -209,9 +209,9 @@ func TestEastCalculator_Calculate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータの読み込みに失敗しました: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
-		t.Fatalf("InitRegistryの初期化に失敗しました: %v", err)
+		t.Fatalf("NewCalculatorsの初期化に失敗しました: %v", err)
 	}
 	reg := calcs.Registry
 	calc, err := reg.Get(domain.JREast)
@@ -255,9 +255,9 @@ func TestShikokuCalculator_Calculate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータの読み込みに失敗しました: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
-		t.Fatalf("InitRegistryの初期化に失敗しました: %v", err)
+		t.Fatalf("NewCalculatorsの初期化に失敗しました: %v", err)
 	}
 	reg := calcs.Registry
 	calc, err := reg.Get(domain.JRShikoku)
@@ -346,9 +346,9 @@ func TestKyushuCalculator_Calculate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータの読み込みに失敗しました: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
-		t.Fatalf("InitRegistryの初期化に失敗しました: %v", err)
+		t.Fatalf("NewCalculatorsの初期化に失敗しました: %v", err)
 	}
 	reg := calcs.Registry
 	calc, err := reg.Get(domain.JRKyushu)

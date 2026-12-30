@@ -52,14 +52,14 @@ func TestGetVia_Unit(t *testing.T) {
 				pathIDs[i] = id(p)
 			}
 
-			got := usecase.GetVia(g, pathIDs)
+			got := usecase.GetFareVia(g, pathIDs)
 
 			if len(got) == 0 && len(tt.want) == 0 {
 				return
 			}
 
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("GetVia() = %v, 期待値 %v", got, tt.want)
+				t.Errorf("GetFareVia() = %v, 期待値 %v", got, tt.want)
 			}
 		})
 	}
@@ -98,9 +98,9 @@ func TestGetVia_SpecialRules_Unit(t *testing.T) {
 				pathIDs[i] = id(p)
 			}
 
-			got := usecase.GetVia(g, pathIDs)
+			got := usecase.GetFareVia(g, pathIDs)
 			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("GetVia() = %v, 期待値 %v", got, tt.want)
+				t.Errorf("GetFareVia() = %v, 期待値 %v", got, tt.want)
 			}
 		})
 	}
@@ -134,8 +134,8 @@ func TestGetVia_JunctionUsesDistinctLines(t *testing.T) {
 			if tt.branch != "" {
 				add(1, 4, tt.branch)
 			}
-			if got := usecase.GetVia(g, ids[:4]); !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("GetVia()=%v, 期待値 %v", got, tt.want)
+			if got := usecase.GetFareVia(g, ids[:4]); !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("GetFareVia()=%v, 期待値 %v", got, tt.want)
 			}
 		})
 	}

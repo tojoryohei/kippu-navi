@@ -84,14 +84,14 @@ func setupTicketAmount(t testing.TB) (*usecase.CalculateAmount, graph.Graph) {
 	}
 
 	// 4. 加算運賃の登録
-	addonReg := fare.NewAddonRegistry()
-	addonReg.Register("南千歳", "新千歳空港", 20)
-	addonReg.Register("日根野", "りんくうタウン", 160)
-	addonReg.Register("りんくうタウン", "関西空港", 170)
-	addonReg.Register("日根野", "関西空港", 220)
-	addonReg.Register("児島", "宇多津", 110)
-	addonReg.Register("田吉", "宮崎空港", 130)
-	_ = addonReg.ResolveIDs(func(name string) (int, bool) {
+	addonFareReg := fare.NewAddonRegistry()
+	addonFareReg.Register("南千歳", "新千歳空港", 20)
+	addonFareReg.Register("日根野", "りんくうタウン", 160)
+	addonFareReg.Register("りんくうタウン", "関西空港", 170)
+	addonFareReg.Register("日根野", "関西空港", 220)
+	addonFareReg.Register("児島", "宇多津", 110)
+	addonFareReg.Register("田吉", "宮崎空港", 130)
+	_ = addonFareReg.ResolveIDs(func(name string) (int, bool) {
 		return g.GetID(name)
 	})
 
@@ -105,13 +105,13 @@ func setupTicketAmount(t testing.TB) (*usecase.CalculateAmount, graph.Graph) {
 
 	// 6. CalculateAmount ユースケースの作成
 	calc := usecase.NewCalculateAmount(
+		g,
 		reg,
-		addonReg,
+		addonFareReg,
 		trainSpecificCalc,
 		specificMatcher,
 		adjustedMatcher,
 		privateReg,
-		g,
 		zoneRoutes,
 	)
 
@@ -155,7 +155,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           260,
 				BarrierFreeFee: 0,
-				TotalEigyoKilo: 103,
+				JREigyoKilo:    103,
 			},
 		},
 		{
@@ -164,7 +164,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           170,
 				BarrierFreeFee: 10,
-				TotalEigyoKilo: 38,
+				JREigyoKilo:    38,
 			},
 		},
 		{
@@ -173,28 +173,28 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           350,
 				BarrierFreeFee: 0,
-				TotalEigyoKilo: 206,
+				JREigyoKilo:    206,
 			},
 		},
 		{
 			name: "東京〜中野（西船橋からメトロ東西線・JR特定区間運賃を適用）",
 			path: tokyoNakano,
-			want: usecase.CalculationResult{Fare: 680, TotalEigyoKilo: 206},
+			want: usecase.CalculationResult{Fare: 680, JREigyoKilo: 206},
 		},
 		{
 			name: "中野〜東京（西船橋までメトロ東西線・JR特定区間運賃を適用）",
 			path: nakanoTokyo,
-			want: usecase.CalculationResult{Fare: 680, TotalEigyoKilo: 206},
+			want: usecase.CalculationResult{Fare: 680, JREigyoKilo: 206},
 		},
 		{
 			name: "東京〜高円寺（メトロ東西線を挟むJR区間を通算）",
 			path: append(slices.Clone(tokyoNakano), getIDs("高円寺")...),
-			want: usecase.CalculationResult{Fare: 770, TotalEigyoKilo: 220},
+			want: usecase.CalculationResult{Fare: 770, JREigyoKilo: 220},
 		},
 		{
 			name: "名古屋〜名古屋（城北線を挟む通過連絡）",
 			path: getIDs("名古屋", "尾頭橋", "（中）金山", "鶴舞", "千種", "大曽根", "新守山", "勝川", "枇杷島", "名古屋"),
-			want: usecase.CalculationResult{Fare: 780, BarrierFreeFee: 0, TotalEigyoKilo: 190},
+			want: usecase.CalculationResult{Fare: 780, BarrierFreeFee: 0, JREigyoKilo: 190},
 		},
 		{
 			name: "東京〜宇都宮",
@@ -202,7 +202,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           2090,
 				BarrierFreeFee: 0,
-				TotalEigyoKilo: 1095,
+				JREigyoKilo:    1095,
 			},
 		},
 		{
@@ -211,7 +211,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           230, // 基本210 + 加算20
 				BarrierFreeFee: 0,
-				TotalEigyoKilo: 26,
+				JREigyoKilo:    26,
 			},
 		},
 		{
@@ -220,7 +220,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           450, // 基本230 + 加算220
 				BarrierFreeFee: 10,
-				TotalEigyoKilo: 111,
+				JREigyoKilo:    111,
 			},
 		},
 		{
@@ -229,7 +229,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           330, // 基本170 + 加算160
 				BarrierFreeFee: 10,
-				TotalEigyoKilo: 42,
+				JREigyoKilo:    42,
 			},
 		},
 		{
@@ -238,7 +238,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           360, // 基本190 + 加算170
 				BarrierFreeFee: 10,
-				TotalEigyoKilo: 69,
+				JREigyoKilo:    69,
 			},
 		},
 		{
@@ -247,7 +247,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 			want: usecase.CalculationResult{
 				Fare:           400, // 基本270 + 加算130
 				BarrierFreeFee: 0,
-				TotalEigyoKilo: 60,
+				JREigyoKilo:    60,
 			},
 		},
 	}
@@ -264,7 +264,7 @@ func TestTicketAmountCalculation_Integration(t *testing.T) {
 					t.Errorf("Execute() = nil, 期待値 %v", tt.want)
 					return
 				}
-				if got.Fare != tt.want.Fare || got.BarrierFreeFee != tt.want.BarrierFreeFee || got.TotalEigyoKilo != tt.want.TotalEigyoKilo {
+				if got.Fare != tt.want.Fare || got.BarrierFreeFee != tt.want.BarrierFreeFee || got.JREigyoKilo != tt.want.JREigyoKilo {
 					t.Errorf("Execute() = %+v, 期待値 %+v", *got, tt.want)
 				}
 			}
@@ -306,7 +306,7 @@ func TestTicketAmountCalculation_TemporaryStationEndpoints(t *testing.T) {
 			if err != nil {
 				t.Fatalf("臨時駅発着の運賃計算が失敗しました: %v", err)
 			}
-			if result == nil || result.TotalEigyoKilo <= 0 || result.TotalPathEigyoKilo <= 0 {
+			if result == nil || result.JREigyoKilo <= 0 || result.TotalEigyoKilo <= 0 {
 				t.Fatalf("臨時駅発着の運賃計算結果が不正です: %+v", result)
 			}
 			if len(result.FinalPath) != len(tt.path) || result.FinalPath[0] != tt.path[0] || result.FinalPath[len(result.FinalPath)-1] != tt.path[len(tt.path)-1] {

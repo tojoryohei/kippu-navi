@@ -62,10 +62,10 @@ func NewGraph(numStations int) *RailwayGraph {
 }
 
 // GetGroupID は指定された駅IDのグループIDを返します。
-// 設定されていない場合や範囲外の場合はデフォルト値として 1 を返します。
+// 設定されていない場合や範囲外の場合は無効値の 0 を返します。
 func (g *RailwayGraph) GetGroupID(stationID int) int {
 	if g.GroupIDs == nil || stationID < 0 || stationID >= len(g.GroupIDs) {
-		return 1 // ベースグラフなどのデフォルト挙動
+		return 0
 	}
 	return g.GroupIDs[stationID]
 }

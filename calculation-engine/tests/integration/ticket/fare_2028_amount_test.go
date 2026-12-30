@@ -74,26 +74,26 @@ func setup2028Amount(t testing.TB) (*usecase.CalculateAmount, graph.Graph) {
 		}
 		_ = adjustedMatcher.Insert(ids, f.Fare)
 	}
-	addonReg := fare.NewAddonRegistry()
-	addonReg.Register("南千歳", "新千歳空港", 20)
-	addonReg.Register("日根野", "りんくうタウン", 160)
-	addonReg.Register("りんくうタウン", "関西空港", 170)
-	addonReg.Register("日根野", "関西空港", 220)
-	addonReg.Register("児島", "宇多津", 110)
-	addonReg.Register("田吉", "宮崎空港", 130)
-	_ = addonReg.ResolveIDs(func(name string) (int, bool) { return g.GetID(name) })
+	addonFareReg := fare.NewAddonRegistry()
+	addonFareReg.Register("南千歳", "新千歳空港", 20)
+	addonFareReg.Register("日根野", "りんくうタウン", 160)
+	addonFareReg.Register("りんくうタウン", "関西空港", 170)
+	addonFareReg.Register("日根野", "関西空港", 220)
+	addonFareReg.Register("児島", "宇多津", 110)
+	addonFareReg.Register("田吉", "宮崎空港", 130)
+	_ = addonFareReg.ResolveIDs(func(name string) (int, bool) { return g.GetID(name) })
 	privateReg, err := fareio.NewPrivateFareRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
 	calc := usecase.NewCalculateAmount(
+		g,
 		fare.New2028Registry(),
-		addonReg,
+		addonFareReg,
 		fare.New2028TrainSpecificSectionCalculator(),
 		specificMatcher,
 		adjustedMatcher,
 		privateReg,
-		g,
 		zoneRoutes,
 	)
 	calc.Enable2028()
@@ -131,17 +131,17 @@ func Test2028TicketAmount(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got := res.TotalAmount(); got != tt.want {
-				t.Fatalf("運賃 %d, 期待値 %d (Fare=%d Barrier=%d Addon=%d)", got, tt.want, res.Fare, res.BarrierFreeFee, res.AddonFee)
+				t.Fatalf("運賃 %d, 期待値 %d (Fare=%d Barrier=%d Addon=%d)", got, tt.want, res.Fare, res.BarrierFreeFee, res.TrainSpecificAddon)
 			}
 			shinkansenOnly := tt.name == "京都〜新大阪新幹線" || tt.name == "京都〜姫路新幹線" || tt.name == "京都〜新神戸新幹線"
-			if !shinkansenOnly && res.AddonFee != 10 {
-				t.Fatalf("加算運賃 %d, 期待値 10", res.AddonFee)
+			if !shinkansenOnly && res.TrainSpecificAddon != 10 {
+				t.Fatalf("加算運賃 %d, 期待値 10", res.TrainSpecificAddon)
 			}
-			if shinkansenOnly && res.AddonFee != 0 {
-				t.Fatalf("新幹線のみの加算運賃 %d, 期待値 0", res.AddonFee)
+			if shinkansenOnly && res.TrainSpecificAddon != 0 {
+				t.Fatalf("新幹線のみの加算運賃 %d, 期待値 0", res.TrainSpecificAddon)
 			}
-			if tt.name == "京都〜奈良" && res.Fare != 790 {
-				t.Fatalf("京都〜奈良の基本額 %d, 期待値 790", res.Fare)
+			if tt.name == "京都〜奈良" && res.Fare-res.TrainSpecificAddon != 790 {
+				t.Fatalf("京都〜奈良の基本額 %d, 期待値 790", res.Fare-res.TrainSpecificAddon)
 			}
 		})
 	}
@@ -167,7 +167,7 @@ func Test2028OsakaCityHiroshimaUsesShinOsakaDistance(t *testing.T) {
 		path[i] = id
 	}
 
-	result, final, err := evaluator.ExecuteWithMode(path, 0, "normal")
+	result, final, err := evaluator.ExecuteWithMode(path, "normal")
 	if err != nil {
 		t.Fatal(err)
 	}

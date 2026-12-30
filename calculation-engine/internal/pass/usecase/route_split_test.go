@@ -1,17 +1,16 @@
 package usecase_test
 
 import (
+	"testing"
+
 	"calculation-engine/internal/domain"
 	passdomain "calculation-engine/internal/pass/domain"
 	"calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	"calculation-engine/internal/pass/optimizer"
 	"calculation-engine/internal/pass/usecase"
-	"reflect"
-	"testing"
 )
 
-func TestFindOptimalSplit_Execute(t *testing.T) {
+func TestRoutePassSplit(t *testing.T) {
 	g := graph.NewGraph(20)
 	id := func(name string) int { return g.GetOrAddID(name) }
 
@@ -67,8 +66,8 @@ func TestFindOptimalSplit_Execute(t *testing.T) {
 	reg.Register(domain.JREast, eastCalc)
 	reg.Register(domain.JRCentral, stdCalc)
 
-	addonFareReg := passdomain.NewAddonRegistry()
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 
 	calc := usecase.NewCalculateAmount(
 		g,
@@ -81,130 +80,42 @@ func TestFindOptimalSplit_Execute(t *testing.T) {
 		nil,
 	)
 
-	opt := optimizer.NewDPOptimizer(calc)
-	findOptimal := usecase.NewFindOptimalSplit(opt, calc)
-
-	tests := []struct {
-		name    string
-		path    []int
-		months  int
-		want    []usecase.SplitResult
-		wantErr bool
+	calculator := usecase.NewRoutePassCalculator(g, calc, nil, nil)
+	for _, tt := range []struct {
+		names      []string
+		total      int
+		boundaries []string
 	}{
-		{
-			name:   "分割した方が安いパターン (A-B-C)",
-			path:   []int{id("A"), id("B"), id("C")},
-			months: 1,
-			want: []usecase.SplitResult{
-				{
-					TotalAmount: 2000,
-					Segments: []usecase.SplitSegment{
-						{
-							Path:   []int{id("A"), id("B")},
-							Result: &usecase.CalculationResult{Fare: 1000},
-						},
-						{
-							Path:   []int{id("B"), id("C")},
-							Result: &usecase.CalculationResult{Fare: 1000},
-						},
-					},
-				},
-			},
-			wantErr: false,
-		},
-		{
-			name:   "3駅区間で全通し・1分割・2分割を比較 (A-B-C-D) 最安はA-B, B-C, C-D の3分割",
-			path:   []int{id("A"), id("B"), id("C"), id("D")},
-			months: 1,
-			want: []usecase.SplitResult{
-				{
-					TotalAmount: 3000, // A-B, B-C, C-D のそれぞれで1000円
-					Segments: []usecase.SplitSegment{
-						{
-							Path:   []int{id("A"), id("B")},
-							Result: &usecase.CalculationResult{Fare: 1000},
-						},
-						{
-							Path:   []int{id("B"), id("C")},
-							Result: &usecase.CalculationResult{Fare: 1000},
-						},
-						{
-							Path:   []int{id("C"), id("D")},
-							Result: &usecase.CalculationResult{Fare: 1000},
-						},
-					},
-				},
-			},
-			wantErr: false,
-		},
-		{
-			name:   "分割しない方が安いパターン (X-Y-Z)",
-			path:   []int{id("X"), id("Y"), id("Z")},
-			months: 1,
-			want: []usecase.SplitResult{
-				{
-					TotalAmount: 1500, // 分割すると 1000 + 1000 = 2000円になるため通しが最安
-					Segments: []usecase.SplitSegment{
-						{
-							Path:   []int{id("X"), id("Y"), id("Z")},
-							Result: &usecase.CalculationResult{Fare: 1500},
-						},
-					},
-				},
-			},
-			wantErr: false,
-		},
-		{
-			name:    "異常系：経路が1駅",
-			path:    []int{id("A")},
-			months:  1,
-			want:    nil,
-			wantErr: true,
-		},
-		{
-			name:    "異常系：存在しない経路",
-			path:    []int{id("A"), id("D")},
-			months:  1,
-			want:    nil,
-			wantErr: true,
-		},
+		{[]string{"A", "B", "C"}, 2000, []string{"A", "B", "C"}},
+		{[]string{"A", "B", "C", "D"}, 3000, []string{"A", "B", "C", "D"}},
+		{[]string{"X", "Y", "Z"}, 1500, []string{"X", "Z"}},
+	} {
+		got, err := calculator.Split(tt.names, 1, "normal")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Results) != 1 || got.Results[0].TotalFare != tt.total {
+			t.Fatalf("%v: %+v", tt.names, got.Results)
+		}
+		segments := got.Results[0].Segments
+		if len(segments) != len(tt.boundaries)-1 {
+			t.Fatalf("区間数: %v", segments)
+		}
+		for i, seg := range segments {
+			if seg.DepartureStation != tt.boundaries[i] || seg.ArrivalStation != tt.boundaries[i+1] || seg.Fare.Fare != tt.total/len(segments) {
+				t.Fatalf("区間: %+v", seg)
+			}
+		}
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			locked := make([]bool, len(tt.path))
-			got, err := findOptimal.Execute(tt.path, tt.months, locked, 0)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("Execute() エラー = %v, エラー発生の期待値 %v", err, tt.wantErr)
-				return
-			}
-			if !tt.wantErr {
-				if len(got) != len(tt.want) {
-					t.Fatalf("Execute()の結果件数 = %v、期待値%v", len(got), len(tt.want))
-				}
-				for i := range got {
-					if got[i].TotalAmount != tt.want[i].TotalAmount {
-						t.Errorf("Execute()[%d] TotalAmount = %v, 期待値 %v", i, got[i].TotalAmount, tt.want[i].TotalAmount)
-					}
-					if len(got[i].Segments) != len(tt.want[i].Segments) {
-						t.Fatalf("Execute()[%d] 区間数 = %v, 期待値 %v", i, len(got[i].Segments), len(tt.want[i].Segments))
-					}
-					for j := range got[i].Segments {
-						if !reflect.DeepEqual(got[i].Segments[j].Path, tt.want[i].Segments[j].Path) {
-							t.Errorf("Segments[%d][%d].Path = %v, 期待値 %v", i, j, got[i].Segments[j].Path, tt.want[i].Segments[j].Path)
-						}
-						if got[i].Segments[j].Result.Fare != tt.want[i].Segments[j].Result.Fare {
-							t.Errorf("Segments[%d][%d].Result.Fare = %v, 期待値 %v", i, j, got[i].Segments[j].Result.Fare, tt.want[i].Segments[j].Result.Fare)
-						}
-					}
-				}
-			}
-		})
+	for _, names := range [][]string{{"A"}, {"A", "D"}} {
+		if _, err := calculator.Split(names, 1, "normal"); err == nil {
+			t.Errorf("不正な経路 %v", names)
+		}
 	}
 }
 
 // 複数パターンの最安値が返ることを確認するテスト
-func TestFindOptimalSplit_Execute_MultipleOptimalPaths(t *testing.T) {
+func TestRoutePassSplit_MultipleOptimalPaths(t *testing.T) {
 	g := graph.NewGraph(20)
 	id := func(name string) int { return g.GetOrAddID(name) }
 
@@ -246,8 +157,8 @@ func TestFindOptimalSplit_Execute_MultipleOptimalPaths(t *testing.T) {
 	reg.Register(domain.JREast, eastCalc)
 	reg.Register(domain.JRCentral, stdCalc)
 
-	addonFareReg := passdomain.NewAddonRegistry()
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 
 	calc := usecase.NewCalculateAmount(
 		g, reg, addonFareReg, addonChargeReg,
@@ -255,22 +166,19 @@ func TestFindOptimalSplit_Execute_MultipleOptimalPaths(t *testing.T) {
 		fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 	)
 
-	opt := optimizer.NewDPOptimizer(calc)
-	findOptimal := usecase.NewFindOptimalSplit(opt, calc)
-
-	path := []int{id("A"), id("B"), id("C"), id("D")}
-	locked := make([]bool, len(path))
-	got, err := findOptimal.Execute(path, 1, locked, 0)
+	calculator := usecase.NewRoutePassCalculator(g, calc, nil, nil)
+	result, err := calculator.Split([]string{"A", "B", "C", "D"}, 1, "normal")
 	if err != nil {
-		t.Fatalf("Execute()で予期しないエラーが発生しました: %v", err)
+		t.Fatalf("Split()で予期しないエラーが発生しました: %v", err)
 	}
 
+	got := result.Results
 	if len(got) != 4 {
 		t.Errorf("最適経路の期待件数は4件ですが、実際は%d件でした", len(got))
 	}
 	for i, res := range got {
-		if res.TotalAmount != 3000 {
-			t.Errorf("Result %d 合計額 = %d, 期待値 3000", i, res.TotalAmount)
+		if res.TotalFare != 3000 {
+			t.Errorf("Result %d 合計額 = %d, 期待値 3000", i, res.TotalFare)
 		}
 	}
 }

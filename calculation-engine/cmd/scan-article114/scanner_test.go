@@ -102,7 +102,7 @@ type recordingCandidateEvaluator struct {
 	modes []string
 }
 
-func (e *recordingCandidateEvaluator) ExecuteWithMode(_ []int, _ int, mode string) (*ticketusecase.CalculationResult, []int, error) {
+func (e *recordingCandidateEvaluator) ExecuteWithMode(_ []int, mode string) (*ticketusecase.CalculationResult, []int, error) {
 	e.modes = append(e.modes, mode)
 	return &ticketusecase.CalculationResult{Fare: 100}, nil, nil
 }
@@ -221,7 +221,7 @@ func TestCheapestShapeRegressionRoutes(t *testing.T) {
 	}
 
 	fareEval := func(candidate []int) (int, error) {
-		result, _, evalErr := data.current.ExecuteWithMode(candidate, 0, "normal")
+		result, _, evalErr := data.current.ExecuteWithMode(candidate, "normal")
 		if evalErr != nil {
 			return 0, evalErr
 		}
@@ -231,7 +231,7 @@ func TestCheapestShapeRegressionRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("順方向の最安経路計算に失敗しました: %v", err)
 	}
-	forwardResult, _, err := data.current.ExecuteWithMode(selected, 0, "normal")
+	forwardResult, _, err := data.current.ExecuteWithMode(selected, "normal")
 	if err != nil {
 		t.Fatalf("順方向の選択経路評価に失敗しました: %v", err)
 	}
@@ -248,7 +248,7 @@ func TestCheapestShapeRegressionRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("逆方向の最安経路計算に失敗しました: %v", err)
 	}
-	reverseResult, _, err := data.current.ExecuteWithMode(selected, 0, "normal")
+	reverseResult, _, err := data.current.ExecuteWithMode(selected, "normal")
 	if err != nil {
 		t.Fatalf("逆方向の選択経路評価に失敗しました: %v", err)
 	}

@@ -4,18 +4,7 @@ import (
 	"calculation-engine/internal/domain"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
-	"fmt"
 )
-
-// EvaluationResult は、運賃計算結果を抽象化するインターフェースです。
-type EvaluationResult interface {
-	TotalAmount() int
-}
-
-// RouteEvaluator は、指定された経路に対する運賃計算を行うインターフェースです。
-type RouteEvaluator[T EvaluationResult] interface {
-	Execute(path []int, months int) (T, error)
-}
 
 // TicketCalculationUseCase はResolverが選んだ候補を運賃計算器で評価します。
 // 特例の判定や補正の順番はSpecialFareRuleResolverに委譲します。
@@ -28,11 +17,11 @@ func NewTicketCalculationUseCase(calc *CalculateAmount, resolver *SpecialFareRul
 	return &TicketCalculationUseCase{calc: calc, resolver: resolver}
 }
 
-func (u *TicketCalculationUseCase) Execute(path []int, months int) (*CalculationResult, []int, error) {
-	return u.ExecuteWithMode(path, months, "normal")
+func (u *TicketCalculationUseCase) Execute(path []int) (*CalculationResult, []int, error) {
+	return u.ExecuteWithMode(path, "normal")
 }
 
-func (u *TicketCalculationUseCase) ExecuteWithMode(path []int, months int, mode string, options ...SingleStationOptions) (*CalculationResult, []int, error) {
+func (u *TicketCalculationUseCase) ExecuteWithMode(path []int, mode string, options ...SingleStationOptions) (*CalculationResult, []int, error) {
 	result, err := u.calc.evaluateConnection(path, func(jr []int) (*CalculationResult, error) {
 		return u.evaluateCandidates(jr, mode, options...)
 	})
@@ -60,7 +49,7 @@ func (u *TicketCalculationUseCase) evaluateCandidates(path []int, mode string, o
 			lastErr = err
 			continue
 		}
-		if candidate.CheckThreshold && res.TotalEigyoKilo <= candidate.ThresholdKilo {
+		if candidate.CheckThreshold && res.JREigyoKilo <= candidate.ThresholdKilo {
 			continue
 		}
 		return res, nil
@@ -105,9 +94,8 @@ func newTicketSegmentEvaluator(calc *CalculateAmount, resolver *SpecialFareRuleR
 }
 
 // Execute は通常モードとして与えられた物理経路を評価します。
-// ※ months は定期券とのインターフェース互換用であり、乗車券では無視されます。
-func (e *TicketSegmentEvaluator) Execute(path []int, months int) (*CalculationResult, []int, error) {
-	return e.calculation.Execute(path, months)
+func (e *TicketSegmentEvaluator) Execute(path []int) (*CalculationResult, []int, error) {
+	return e.calculation.Execute(path)
 }
 
 // SetSplitCorrector は自動検索の各券に使う最安モードの補正器を設定する。
@@ -118,16 +106,16 @@ func (e *TicketSegmentEvaluator) SetSplitCorrector(corrector PathCorrector, exte
 
 // ExecuteForSplit は分割なしを含む各区間で、実乗経路を保持したまま最安の券面を選ぶ。
 // 延長候補そのものは通常モードで評価し、延長探索の再帰を防ぐ。
-func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int, months int) (*CalculationResult, []int, error) {
+func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int) (*CalculationResult, []int, error) {
 	if e.splitCorrector == nil {
-		return e.ExecuteWithMode(path, months, "normal")
+		return e.ExecuteWithMode(path, "normal")
 	}
 	var best *CalculationResult
 	selected, err := SelectCheapestPathWithRouteExtensions(append([]int(nil), path...), e.graph, e.splitCorrector, e.splitExtensions, e.zones, func(candidate []int) (int, error) {
 		if err := validateTicketOverlapForEdition(candidate, e.graph, e.edition2028); err != nil {
 			return 0, err
 		}
-		res, _, err := e.ExecuteWithMode(candidate, months, "normal")
+		res, _, err := e.ExecuteWithMode(candidate, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -146,17 +134,17 @@ func (e *TicketSegmentEvaluator) ExecuteForSplit(path []int, months int) (*Calcu
 	if err := validateTicketOverlapForEdition(selected, e.graph, e.edition2028); err != nil {
 		return nil, nil, err
 	}
-	return e.ExecuteWithMode(selected, months, "normal")
+	return e.ExecuteWithMode(selected, "normal")
 }
 
 // ExecuteWithMode は通常または補正禁止の運賃評価モードで経路を評価します。
 // 経路補正用のcheapestはNormalizeFareEvaluationModeでnormalへ変換されます。
-func (e *TicketSegmentEvaluator) ExecuteWithMode(path []int, months int, mode string) (*CalculationResult, []int, error) {
-	return e.ExecuteWithOptions(path, months, mode, SingleStationOptions{})
+func (e *TicketSegmentEvaluator) ExecuteWithMode(path []int, mode string) (*CalculationResult, []int, error) {
+	return e.ExecuteWithOptions(path, mode, SingleStationOptions{})
 }
 
-func (e *TicketSegmentEvaluator) ExecuteWithOptions(path []int, months int, mode string, options SingleStationOptions) (*CalculationResult, []int, error) {
-	return e.calculation.ExecuteWithMode(path, months, mode, options)
+func (e *TicketSegmentEvaluator) ExecuteWithOptions(path []int, mode string, options SingleStationOptions) (*CalculationResult, []int, error) {
+	return e.calculation.ExecuteWithMode(path, mode, options)
 }
 
 // NormalizeFareEvaluationMode は、経路補正モードを運賃評価モードへ変換します。
@@ -167,82 +155,4 @@ func NormalizeFareEvaluationMode(mode string) string {
 		return "uncorrect"
 	}
 	return "normal"
-}
-
-// EvaluatedSegment は、評価済みの区間の経路と結果を保持します。
-type EvaluatedSegment[T EvaluationResult] struct {
-	StationIDs []int
-	Result     T
-}
-
-// OptimizedPath は、オプティマイザが算出した1つの経路分割パターンを保持します。
-type OptimizedPath[T EvaluationResult] struct {
-	TotalAmount int
-	Segments    []EvaluatedSegment[T]
-}
-
-// SplitOptimizer は経路の最適分割を行うアルゴリズムのインターフェースです。
-type SplitOptimizer[T EvaluationResult] interface {
-	Optimize(path []int, months int, locked []bool, maxSections int) ([]OptimizedPath[T], error)
-}
-
-// SplitSegment は分割された個々の区間とその運賃計算結果を保持します。
-type SplitSegment struct {
-	Path           []int
-	Result         *CalculationResult
-	StartStationID int // 本来の利用区間の発駅ID
-	EndStationID   int // 本来の利用区間の着駅ID
-}
-
-// SplitResult は最適な分割結果とその内訳を保持します。
-type SplitResult struct {
-	TotalAmount int
-	Segments    []SplitSegment
-}
-
-// FindOptimalSplit は経路から分割乗車券の最安パターンを見つけるユースケースです。
-type FindOptimalSplit struct {
-	optimizer SplitOptimizer[*CalculationResult]
-}
-
-// NewFindOptimalSplit は新しい FindOptimalSplit を作成します。
-func NewFindOptimalSplit(opt SplitOptimizer[*CalculationResult]) *FindOptimalSplit {
-	return &FindOptimalSplit{
-		optimizer: opt,
-	}
-}
-
-// Execute は指定された経路の全分割パターンを評価し、最安となる分割結果をすべて返します。
-func (u *FindOptimalSplit) Execute(path []int, locked []bool, maxSections int) ([]SplitResult, error) {
-	if len(path) < 2 {
-		return nil, fmt.Errorf("findOptimalSplit: 経路には少なくとも2つの駅が必要です")
-	}
-	if len(locked) != len(path) {
-		return nil, fmt.Errorf("findOptimalSplit: locked の長さが経路の長さと一致しません")
-	}
-
-	// months は乗車券では不要なため0を渡す
-	optPaths, err := u.optimizer.Optimize(path, 0, locked, maxSections)
-	if err != nil {
-		return nil, err
-	}
-
-	var results []SplitResult
-	for _, optPath := range optPaths {
-		segs := make([]SplitSegment, len(optPath.Segments))
-		for i, evalSeg := range optPath.Segments {
-			segs[i] = SplitSegment{
-				Path:           evalSeg.StationIDs,
-				Result:         evalSeg.Result,
-				StartStationID: evalSeg.StationIDs[0],
-				EndStationID:   evalSeg.StationIDs[len(evalSeg.StationIDs)-1],
-			}
-		}
-		results = append(results, SplitResult{
-			TotalAmount: optPath.TotalAmount,
-			Segments:    segs,
-		})
-	}
-
-	return results, nil
 }

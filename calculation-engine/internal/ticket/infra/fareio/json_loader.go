@@ -14,8 +14,8 @@ type rawPathAndFare struct {
 	Fare int      `json:"fare"`
 }
 
-// loadPathAndFare は JSON データを読み込み、特定運賃区間や調整運賃区間の配列を返します。
-func loadPathAndFare(data []byte) ([]ticketdomain.PathAndFare, error) {
+// loadPathAndFares は JSON データを読み込み、特定運賃区間や調整運賃区間の配列を返します。
+func loadPathAndFares(data []byte) ([]ticketdomain.PathAndFare, error) {
 	var rawData []rawPathAndFare
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()

@@ -1,11 +1,12 @@
 package pass_test
 
 import (
-	"calculation-engine/internal/pass/graph/data"
-	"calculation-engine/internal/pass/infra/graphio"
-	"calculation-engine/internal/pass/usecase"
 	"encoding/json"
 	"testing"
+
+	"calculation-engine/internal/pass/data"
+	"calculation-engine/internal/pass/infra/graphio"
+	"calculation-engine/internal/pass/usecase"
 )
 
 func TestGetViaStations_Integration(t *testing.T) {
@@ -125,15 +126,15 @@ func TestGetViaStations_Integration(t *testing.T) {
 				pathIDs[i] = id
 			}
 
-			vias := usecase.GetVia(g, pathIDs)
+			vias := usecase.GetFareVia(g, pathIDs)
 			t.Logf("[%s] 経由印字: %v", tt.name, vias)
 
 			if len(vias) != len(tt.want) {
-				t.Errorf("GetVia()の要素数 = %d、期待値%d。実際: %v、期待値: %v", len(vias), len(tt.want), vias, tt.want)
+				t.Errorf("GetFareVia()の要素数 = %d、期待値%d。実際: %v、期待値: %v", len(vias), len(tt.want), vias, tt.want)
 			} else {
 				for i, v := range vias {
 					if v != tt.want[i] {
-						t.Errorf("GetVia()[%d] = %s, 期待値 %s", i, v, tt.want[i])
+						t.Errorf("GetFareVia()[%d] = %s, 期待値 %s", i, v, tt.want[i])
 					}
 				}
 			}

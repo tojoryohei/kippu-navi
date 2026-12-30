@@ -147,23 +147,12 @@ interface WorkerGlobalScope {
   initPassGraphFromBuffer(size: number): boolean | string;
   prepareTicketGraphBuffer(size: number): number;
   initTicketGraphFromBuffer(size: number): boolean | string;
-  reconstructAndCalculate(
-    splitStationsJson: string,
-    months: number,
-    isIc: boolean,
-    result?: ResultCallback,
-  ): string;
+  reconstructAndCalculatePass(request: string, result?: ResultCallback): string;
   reconstructAndCalculateTicket(
-    splitStationsJson: string,
+    request: string,
     result?: ResultCallback,
   ): string;
-  calculateRoutePass(
-    stationNamesJson: string,
-    months: number,
-    isIc: boolean,
-    calculationMode: string,
-    fareEdition?: string,
-  ): string;
+  calculateRoutePass(request: string): string;
   calculateRouteTicket(jsonStr: string): string;
   calculateRouteSplitTicket(
     jsonStr: string,
@@ -171,13 +160,7 @@ interface WorkerGlobalScope {
   ): string;
   calculateRouteSplitPass(jsonStr: string, progress?: ProgressCallback): string;
   calculateOptimalSplitPass(request: string, result?: ResultCallback): string;
-  calculateOptimalSplitTicket(
-    startStationName: string,
-    endStationName: string,
-    maxSplits?: number,
-    noSplitStationsJson?: string,
-    result?: ResultCallback,
-  ): string;
+  calculateOptimalSplitTicket(request: string, result?: ResultCallback): string;
 }
 const workerSelf = (typeof self !== "undefined"
   ? self
@@ -525,26 +508,22 @@ onmessage = async (e: MessageEvent) => {
 
     const { stationNames, months, isIc, calculationMode, requestId } = payload;
     try {
-      const stationNamesJson = JSON.stringify(stationNames);
+      const request = JSON.stringify({
+        stationNames,
+        months,
+        isIc,
+        calculationMode: calculationMode || "normal",
+        fareEdition: payload.fareEdition || "2026",
+        maxSplits: payload.maxSplits,
+        noSplitStations: payload.noSplitStations,
+      });
       const resultJsonStr =
         type === "calculateRouteSplitPass"
           ? workerSelf.calculateRouteSplitPass(
-              JSON.stringify({
-                stationNames,
-                months,
-                calculationMode: calculationMode || "normal",
-                maxSplits: payload.maxSplits,
-                noSplitStations: payload.noSplitStations,
-              }),
+              request,
               routeProgress(requestId),
             )
-          : workerSelf.calculateRoutePass(
-              stationNamesJson,
-              months,
-              isIc,
-              calculationMode || "normal",
-              payload.fareEdition || "2026",
-            );
+          : workerSelf.calculateRoutePass(request);
       const result = JSON.parse(resultJsonStr);
       if (result.error) {
         postWorkerError(result.error, payload?.requestId, "pass");
@@ -614,112 +593,59 @@ onmessage = async (e: MessageEvent) => {
     } catch (err) {
       postWorkerError(err, payload?.requestId, "ticket");
     }
-  } else if (type === "calculateOptimalSplitTicket") {
-    const stream = createSplitResultStream(
-      (data) => postMessage(data),
-      payload?.requestId,
-      "ticket",
-      "auto",
-    );
-    if (!ticketGraphInitialized) {
-      postMessage({
-        type: "error",
-        requestId: payload?.requestId,
-        error: "Wasm graph not initialized yet",
-      });
-      return;
-    }
-
-    const {
-      startStationName,
-      endStationName,
-      maxSplits,
-      noSplitStations,
-      requestId,
-    } = payload;
-    try {
-      const resultJsonStr = workerSelf.calculateOptimalSplitTicket(
-        startStationName,
-        endStationName,
-        maxSplits,
-        JSON.stringify(noSplitStations || []),
-        stream.accept,
-      );
-      const result = JSON.parse(resultJsonStr);
-      if (result.error) {
-        stream.flush();
-        postWorkerError(result.error, payload?.requestId, "ticket");
-        return;
-      }
-      stream.flush();
-      postMessage({
-        type: "success_calculate_optimal_split_ticket",
-        requestId,
-        result,
-      });
-    } catch (err) {
-      stream.flush();
-      postWorkerError(err, payload?.requestId, "ticket");
-    }
-  } else if (type === "calculate" || type === "calculateOptimalSplitPass") {
-    const { months, isIc, isTicket, requestId } = payload;
+  } else if (
+    type === "calculate" ||
+    type === "calculateOptimalSplitTicket" ||
+    type === "calculateOptimalSplitPass"
+  ) {
+    const { months, isIc, requestId } = payload;
+    const isTicket =
+      type === "calculate"
+        ? payload.isTicket
+        : type === "calculateOptimalSplitTicket";
+    const capability = isTicket ? "ticket" : "pass";
     const stream = createSplitResultStream(
       (data) => postMessage(data),
       requestId,
-      isTicket ? "ticket" : "pass",
+      capability,
       "auto",
     );
-    const { splitPaths } = payload;
-    if (isTicket ? !ticketGraphInitialized : !passGraphInitialized) {
-      postMessage({
-        type: "error",
-        requestId: payload?.requestId,
-        error: "Wasm graph not initialized yet",
-      });
-      return;
-    }
-
     try {
-      if (type === "calculateOptimalSplitPass") {
-        const response = JSON.parse(
-          workerSelf.calculateOptimalSplitPass(
-            JSON.stringify({
+      if (isTicket ? !ticketGraphInitialized : !passGraphInitialized)
+        throw new Error("計算エンジンが準備されていません");
+      const reconstruct = type === "calculate";
+      const request = JSON.stringify(
+        reconstruct
+          ? { splitPaths: payload.splitPaths, months, isIc }
+          : {
               from: payload.startStationName,
               to: payload.endStationName,
               months,
               isIc,
               maxSplits: payload.maxSplits,
               noSplitStations: payload.noSplitStations,
-            }),
-            stream.accept,
-          ),
-        );
-        if (response.error) throw new Error(response.error);
-      } else if (isTicket) {
-        const response = JSON.parse(
-          workerSelf.reconstructAndCalculateTicket(
-            JSON.stringify(splitPaths),
-            stream.accept,
-          ),
-        );
-        if (response.error) throw new Error(response.error);
-      } else {
-        for (const path of splitPaths) {
-          const json = workerSelf.reconstructAndCalculate(
-            JSON.stringify(path),
-            months,
-            isIc,
-            stream.accept,
-          );
-          const response = JSON.parse(json);
-          if (response.error) throw new Error(response.error);
-        }
-      }
+            },
+      );
+      const calculate = reconstruct
+        ? isTicket
+          ? workerSelf.reconstructAndCalculateTicket
+          : workerSelf.reconstructAndCalculatePass
+        : isTicket
+          ? workerSelf.calculateOptimalSplitTicket
+          : workerSelf.calculateOptimalSplitPass;
+      const result = JSON.parse(calculate(request, stream.accept));
+      if (result.error) throw new Error(result.error);
       stream.flush();
-      postMessage({ type: "success", requestId, result: { streamed: true } });
+      postMessage({
+        type: isTicket
+          ? "success_optimal_split_ticket"
+          : "success_optimal_split_pass",
+        requestId,
+        result,
+      });
     } catch (err) {
       stream.flush();
-      postWorkerError(err, payload?.requestId, isTicket ? "ticket" : "pass");
+      postWorkerError(err, requestId, capability);
     }
   }
 };

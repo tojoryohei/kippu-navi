@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,13 +14,13 @@ import (
 	"time"
 
 	"calculation-engine/internal/graphdata"
+	passdata "calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
+	passfare "calculation-engine/internal/pass/fare"
 	passgraph "calculation-engine/internal/pass/graph"
-	passdata "calculation-engine/internal/pass/graph/data"
 	passhandler "calculation-engine/internal/pass/handler"
 	passfareio "calculation-engine/internal/pass/infra/fareio"
 	passgraphio "calculation-engine/internal/pass/infra/graphio"
-	passopt "calculation-engine/internal/pass/optimizer"
 	passusecase "calculation-engine/internal/pass/usecase"
 	ticketdata "calculation-engine/internal/ticket/data"
 	ticketdomain "calculation-engine/internal/ticket/domain"
@@ -28,7 +29,6 @@ import (
 	ticketfareio "calculation-engine/internal/ticket/infra/fareio"
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
 	ticketusecase "calculation-engine/internal/ticket/usecase"
-	"io"
 )
 
 const (
@@ -143,13 +143,13 @@ func run() error {
 	}
 
 	// 定期券の運賃計算レジストリの初期化
-	passCalcs, err := passfareio.InitRegistry(g)
+	passCalcs, err := passfareio.NewCalculators(g)
 	if err != nil {
 		return fmt.Errorf("運賃計算機の初期化に失敗しました: %w", err)
 	}
 
 	// 定期券の特定区間加算運賃の設定
-	passAddonFareReg := passdomain.NewAddonRegistry()
+	passAddonFareReg := passfare.NewAddonRegistry()
 	passAddonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	passAddonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	passAddonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -165,7 +165,7 @@ func run() error {
 	}
 
 	// 特急料金の設定
-	passAddonChargeReg := passdomain.NewAddonRegistry()
+	passAddonChargeReg := passfare.NewAddonRegistry()
 	passAddonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 
 	// IDを解決
@@ -204,15 +204,12 @@ func run() error {
 		passPrivateFareReg,
 	)
 
-	passOptimizer := passopt.NewDPOptimizer(passAmountCalc)
-	passSplitUseCase := passusecase.NewFindOptimalSplit(passOptimizer, passAmountCalc)
-
 	icGraph, err := passgraph.NewIcPassGraph(g)
 	if err != nil {
 		return fmt.Errorf("ICグラフの生成に失敗しました: %w", err)
 	}
 	passSearchFactory, icPassSearchFactory := newPassSearchFactories(
-		filepath.Join(precomputedDataDir, "pass.bin"), g, icGraph, passSplitUseCase, passBypassRules,
+		filepath.Join(precomputedDataDir, "pass.bin"), g, icGraph, passAmountCalc, passBypassRules,
 	)
 	defer passdata.ClosePrecomputedFares()
 
@@ -251,9 +248,11 @@ func run() error {
 	if err := ticketSearchGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券探索グラフの検証に失敗しました: %w", err)
 	}
+	ticketSearchGraph.AssignGroupIDs()
 	if err := ticketFullGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券運賃計算グラフの検証に失敗しました: %w", err)
 	}
+	ticketFullGraph.AssignGroupIDs()
 
 	ticketFareReg := ticketfare.NewRegistry()
 	ticketFareioReg, err := ticketfareio.NewRegistry()
@@ -315,13 +314,13 @@ func run() error {
 	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
 
 	ticketAmountCalc := ticketusecase.NewCalculateAmount(
+		ticketFullGraph,
 		ticketFareReg,
 		ticketAddonFareReg,
 		ticketTrainSpecificCalc,
 		ticketSpecificMatcher,
 		ticketAdjustedMatcher,
 		ticketPrivateFareReg,
-		ticketFullGraph,
 		ticketZoneRoutes,
 	)
 
@@ -337,7 +336,7 @@ func run() error {
 	// 経路補正候補を、運賃特例適用後の通常モードの運賃で比較する。
 	// Correctorには物理経路だけを返すため、評価器が返す変換後経路は破棄する。
 	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -362,7 +361,7 @@ func run() error {
 	ticketSearchUseCase := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
 	ticketSearchUseCase.EnableFareBounds()
 
-	ticketFares, _, numTicketStations, err := ticketdata.LoadPrecomputedTicketFares(filepath.Join(precomputedDataDir, "ticket.bin"))
+	ticketFares, _, numTicketStations, err := ticketdata.LoadPrecomputedFares(filepath.Join(precomputedDataDir, "ticket.bin"))
 	if err != nil {
 		slog.Error("乗車券の事前計算運賃を読み込めませんでした", "error", err)
 		// 失敗しても起動できるようにする（データが存在しない初期時などのため）
@@ -430,7 +429,7 @@ func newAPIMux(splitPass, splitIcPass, splitTicket http.HandlerFunc) *http.Serve
 func newPassSearchFactories(
 	path string,
 	g, icGraph *passgraph.RailwayGraph,
-	split *passusecase.FindOptimalSplit,
+	calc *passusecase.CalculateAmount,
 	rules []passdomain.ResolvedBypassRule,
 ) (func() *passusecase.SearchOptimalSplit, func() *passusecase.SearchOptimalSplit) {
 	baseFares, icFares, baseDist, icDist, n, err := passdata.LoadPrecomputedFares(path)
@@ -442,14 +441,14 @@ func newPassSearchFactories(
 	} else {
 		g.DistGisei = baseDist
 		icGraph.DistGisei = icDist
-		baseSearch := passusecase.NewSearchOptimalSplit(g, split, rules, 0, baseFares, n)
-		icSearch := passusecase.NewSearchOptimalSplit(icGraph, split, rules, 2, icFares, n)
+		baseSearch := passusecase.NewSearchOptimalSplit(g, calc, rules, 0, baseFares, n)
+		icSearch := passusecase.NewSearchOptimalSplit(icGraph, calc, rules, 2, icFares, n)
 		return func() *passusecase.SearchOptimalSplit { return baseSearch },
 			func() *passusecase.SearchOptimalSplit { return icSearch }
 	}
 	return func() *passusecase.SearchOptimalSplit {
-			return passusecase.NewOnDemandSearch(g, split, rules, 0)
+			return passusecase.NewOnDemandSearch(g, calc, rules, 0)
 		}, func() *passusecase.SearchOptimalSplit {
-			return passusecase.NewOnDemandSearch(icGraph, split, rules, 2)
+			return passusecase.NewOnDemandSearch(icGraph, calc, rules, 2)
 		}
 }

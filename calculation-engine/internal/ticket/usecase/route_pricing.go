@@ -27,13 +27,13 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 	if err != nil {
 		return PricedRouteTicketFare{}, err
 	}
-	inputSummary, err := c.evaluator.calculation.calc.analyzePath(path)
+	inputSummary, err := analyzePath(c.graph, path)
 	if err != nil {
 		return PricedRouteTicketFare{}, err
 	}
 	local := *c
 	local.corrector = pricingCorrector(c.corrector, func(p []int) (int, error) {
-		base, _, e := c.evaluator.ExecuteWithOptions(p, 0, "normal", singleStationOptions(singleStation))
+		base, _, e := c.evaluator.ExecuteWithOptions(p, "normal", singleStationOptions(singleStation))
 		if e != nil {
 			return 0, e
 		}

@@ -1,14 +1,17 @@
 package pass_test
 
 import (
+	"slices"
+	"testing"
+
+	"calculation-engine/internal/domain"
+	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
+	fare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	"calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/usecase"
-	"slices"
-	"testing"
 )
 
 // setup はテスト用に本番データを含むユースケースを初期化します。
@@ -23,13 +26,13 @@ func setup(t *testing.T) (*usecase.CalculateAmount, graph.Graph) {
 	}
 
 	// 2. 運賃計算レジストリの初期化
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
 		t.Fatalf("運賃計算レジストリの初期化に失敗しました: %v", err)
 	}
 
 	// 3. 加算運賃の登録（本番の main.go と同様の設定）
-	addonFareReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
 	addonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	addonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	addonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -38,7 +41,7 @@ func setup(t *testing.T) (*usecase.CalculateAmount, graph.Graph) {
 	addonFareReg.Register("田吉", "宮崎空港", passdomain.PassPrice{OneMonth: 3840, ThreeMonth: 10960, SixMonth: 18680})
 
 	// 4. 加算料金の登録
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 	addonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 
 	// 5. ID解決
@@ -180,6 +183,14 @@ func TestAmountCalculation_Integration(t *testing.T) {
 					t.Errorf("Execute() = nil, 期待値 %v", tt.want)
 					return
 				}
+				tt.want.Distances = expectedDistances(g, tt.path)
+				for company, distance := range tt.want.Distances {
+					tt.want.TotalGiseiKilo += distance.GiseiKilo
+					if domain.CompanyID(company) != domain.Other {
+						tt.want.JREigyoKilo += distance.EigyoKilo
+						tt.want.JRGiseiKilo += distance.GiseiKilo
+					}
+				}
 				if *got != tt.want {
 					t.Errorf("Execute() = %v, 期待値 %v", *got, tt.want)
 				}
@@ -210,4 +221,17 @@ func TestCheapestPassViaShinagawa(t *testing.T) {
 	if !slices.Equal(fare.CorrectedPath, []string{"品川", "大井町", "大森", "蒲田", "川崎", "鶴見"}) || fare.Fare+fare.BarrierFreeFee+fare.Charge != 41630 {
 		t.Fatalf("品川・鶴見間の6か月定期を期待: %+v", fare)
 	}
+}
+
+func expectedDistances(g graph.Graph, path []int) (distances usecase.RouteDistances) {
+	for i, from := range path[:len(path)-1] {
+		for _, edge := range g.GetEdges(from) {
+			if edge.ToID == path[i+1] {
+				distances[edge.Company].EigyoKilo += edge.EigyoKilo
+				distances[edge.Company].GiseiKilo += edge.GiseiKilo
+				break
+			}
+		}
+	}
+	return
 }

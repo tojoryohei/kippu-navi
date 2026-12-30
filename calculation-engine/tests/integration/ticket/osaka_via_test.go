@@ -26,7 +26,7 @@ func TestOsakaShinkansenFareViaResult(t *testing.T) {
 	}
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	fareEval := func(path []int) (int, error) {
-		result, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+		result, _, err := evaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -117,7 +117,7 @@ func TestOsakaShinkansenFareViaResult(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				result, transformedPath, err := evaluator.ExecuteWithMode(correctedPath, 0, mode)
+				result, transformedPath, err := evaluator.ExecuteWithMode(correctedPath, mode)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -127,7 +127,7 @@ func TestOsakaShinkansenFareViaResult(t *testing.T) {
 					ArrivalStation:   g.GetName(result.FinalPath[len(result.FinalPath)-1]),
 					PrintedViaLines:  usecase.GetCalculatedFareVia("normal", viaSteps, pathIDs, transformedPath, result.FinalPath, g, zones),
 					Fare:             result.TotalAmount(),
-					ValidDays:        usecase.CalculateTicketValidDays(result.TotalPathEigyoKilo, suburbanPath, g),
+					ValidDays:        usecase.CalculateTicketValidDays(result.TotalEigyoKilo, suburbanPath, g),
 				}
 				if !reflect.DeepEqual(got, want) {
 					t.Fatalf("結果=%+v; 期待値=%+v", got, want)

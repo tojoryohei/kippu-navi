@@ -6,27 +6,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
-	"slices"
+	"io"
 	"syscall/js"
-	"time"
 	"unsafe"
 
 	"calculation-engine/internal/domain"
-	ticketgraphdata "calculation-engine/internal/graphdata"
+	"calculation-engine/internal/graphdata"
 	passdomain "calculation-engine/internal/pass/domain"
-	"calculation-engine/internal/pass/graph"
-	"calculation-engine/internal/pass/infra/fareio"
-	"calculation-engine/internal/pass/optimizer"
-	"calculation-engine/internal/pass/usecase"
-	"calculation-engine/internal/split"
+	passfare "calculation-engine/internal/pass/fare"
+	passgraph "calculation-engine/internal/pass/graph"
+	passfareio "calculation-engine/internal/pass/infra/fareio"
+	passusecase "calculation-engine/internal/pass/usecase"
 	ticketdomain "calculation-engine/internal/ticket/domain"
 	ticketfare "calculation-engine/internal/ticket/fare"
 	ticketgraph "calculation-engine/internal/ticket/graph"
 	ticketfareio "calculation-engine/internal/ticket/infra/fareio"
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
 	ticketusecase "calculation-engine/internal/ticket/usecase"
-	"io"
 )
 
 // passTempBuffer は定期券JSから書き込まれるバッファ
@@ -35,18 +31,13 @@ var passTempBuffer []byte
 // ticketTempBuffer は乗車券JSから書き込まれるバッファ
 var ticketTempBuffer []byte
 
-// passWasmGraph はロードされたバイナリグラフのグローバルインスタンス（定期券用）
 var passGraphInitialized bool
-var passWasmGraph *WasmGraph
 
-// ticketWasmGraph は乗車券用のWasmGraph
-var ticketWasmGraph *WasmGraph
-
-var passBaseGraph *graph.RailwayGraph
-var icGraph *graph.RailwayGraph
-var passBaseAmountCalc *usecase.CalculateAmount
-var passBaseAmountCalc2028 *usecase.CalculateAmount
-var passIcAmountCalc *usecase.CalculateAmount
+var passBaseGraph *passgraph.RailwayGraph
+var icGraph *passgraph.RailwayGraph
+var passBaseAmountCalc *passusecase.CalculateAmount
+var passBaseAmountCalc2028 *passusecase.CalculateAmount
+var passIcAmountCalc *passusecase.CalculateAmount
 var bypassRules []passdomain.ResolvedBypassRule
 var wholeSectionRules []passdomain.ResolvedBypassRule
 
@@ -72,10 +63,6 @@ type ticketFareEditionEngine struct {
 	osakaCenter string
 }
 
-// 実行中のコンテキスト
-var activeGraph *graph.RailwayGraph
-var passActiveAmountCalc *usecase.CalculateAmount
-
 // EdgeBinary はバイナリデータ内の辺表現 (16 bytes)
 type EdgeBinary struct {
 	ToID                   int32
@@ -90,17 +77,14 @@ type EdgeBinary struct {
 	SuburbanArea           uint8
 }
 
-// WasmGraph はバイナリデータからキャストされたグラフデータを提供する Graph 実装
+// WasmGraph は初期化時にバイナリから駅名と辺を読み取ります。
 type WasmGraph struct {
 	lineByPair  map[[2]int]string
 	numStations int32
-	numEdges    int32
 	indptr      []int32
-	indices     []int32
 	edgeData    []EdgeBinary
 	nameOffsets []int32
 	namesBlob   []byte
-	nameMap     map[string]int32
 }
 
 func (g *WasmGraph) GetEdges(stationID int) []passdomain.PassEdge {
@@ -133,11 +117,6 @@ func (g *WasmGraph) GetEdges(stationID int) []passdomain.PassEdge {
 	return edges
 }
 
-func (g *WasmGraph) GetID(name string) (int, bool) {
-	id, ok := g.nameMap[name]
-	return int(id), ok
-}
-
 func (g *WasmGraph) GetName(id int) string {
 	if id < 0 || id >= int(g.numStations) {
 		return ""
@@ -145,33 +124,6 @@ func (g *WasmGraph) GetName(id int) string {
 	start := g.nameOffsets[id]
 	end := g.nameOffsets[id+1]
 	return string(g.namesBlob[start:end])
-}
-
-func (g *WasmGraph) NumStations() int {
-	return int(g.numStations)
-}
-
-func (g *WasmGraph) GetGroupID(stationID int) int {
-	return 1
-}
-
-// Bitset はDFSの訪問管理用のビットマップ
-type Bitset []uint64
-
-func NewBitset(size int) Bitset {
-	return make(Bitset, (size+63)/64)
-}
-
-func (b Bitset) Set(i int) {
-	b[i>>6] |= (1 << (i & 63))
-}
-
-func (b Bitset) Clear(i int) {
-	b[i>>6] &= ^(1 << (i & 63))
-}
-
-func (b Bitset) Get(i int) bool {
-	return (b[i>>6] & (1 << (i & 63))) != 0
 }
 
 // 定期券用JavaScript バインディング
@@ -203,7 +155,6 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	offsetNamesBlob := offsetNameOffsets + int(numStations+1)*4
 
 	indptr := unsafe.Slice((*int32)(unsafe.Pointer(&passTempBuffer[offsetIndptr])), numStations+1)
-	indices := unsafe.Slice((*int32)(unsafe.Pointer(&passTempBuffer[offsetIndices])), numEdges)
 	edgeData := unsafe.Slice((*EdgeBinary)(unsafe.Pointer(&passTempBuffer[offsetEdgeData])), numEdges)
 	nameOffsets := unsafe.Slice((*int32)(unsafe.Pointer(&passTempBuffer[offsetNameOffsets])), numStations+1)
 	namesBlob := passTempBuffer[offsetNamesBlob : offsetNamesBlob+int(nameOffsets[numStations])]
@@ -222,7 +173,7 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		Station0 string `json:"station0"`
 		Station1 string `json:"station1"`
 	}
-	if err := json.NewDecoder(ticketgraphdata.GetEdgesReader()).Decode(&lineRecords); err != nil {
+	if err := json.NewDecoder(graphdata.GetEdgesReader()).Decode(&lineRecords); err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 定期券の路線データを読み込めませんでした: %v", err))
 	}
 	lineByPair := make(map[[2]int]string, len(lineRecords)*2)
@@ -234,48 +185,47 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 			lineByPair[[2]int{int(to), int(from)}] = record.Line
 		}
 	}
-	passWasmGraph = &WasmGraph{
+	passWasmGraph := &WasmGraph{
 		lineByPair:  lineByPair,
 		numStations: numStations,
-		numEdges:    numEdges,
 		indptr:      indptr,
-		indices:     indices,
 		edgeData:    edgeData,
 		nameOffsets: nameOffsets,
 		namesBlob:   namesBlob,
-		nameMap:     nameMap,
 	}
 
 	// passBaseGraph の構築
-	passBaseGraph = &graph.RailwayGraph{
-		FastGraph: &graph.FastGraph{
+	passBaseGraph = &passgraph.RailwayGraph{
+		FastGraph: &passgraph.FastGraph{
 			Edges: make([][]passdomain.PassEdge, numStations),
 		},
-		StationNameIDMapper: &graph.StationNameIDMapper{
+		StationNameIDMapper: &passgraph.StationNameIDMapper{
 			NameToID: make(map[string]int, numStations),
 			IDToName: make([]string, numStations),
 		},
 	}
 	for i := 0; i < int(numStations); i++ {
-		passBaseGraph.IDToName[i] = passWasmGraph.GetName(i)
-		passBaseGraph.NameToID[passWasmGraph.GetName(i)] = i
+		name := passWasmGraph.GetName(i)
+		passBaseGraph.IDToName[i] = name
+		passBaseGraph.NameToID[name] = i
 		passBaseGraph.Edges[i] = passWasmGraph.GetEdges(i)
 	}
 
 	// icGraph の構築
-	ic, err := graph.NewIcPassGraph(passBaseGraph)
+	passBaseGraph.AssignGroupIDs()
+	ic, err := passgraph.NewIcPassGraph(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: IC定期券グラフの生成に失敗しました: %v", err))
 	}
 	icGraph = ic
 
 	// passBaseAmountCalc の構築
-	passBaseCalcs, err := fareio.InitRegistry(passBaseGraph)
+	passBaseCalcs, err := passfareio.NewCalculators(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
 
-	passAddonFareReg := passdomain.NewAddonRegistry()
+	passAddonFareReg := passfare.NewAddonRegistry()
 	passAddonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	passAddonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	passAddonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -287,18 +237,18 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		return passBaseGraph.GetID(name)
 	})
 
-	passAddonChargeReg := passdomain.NewAddonRegistry()
+	passAddonChargeReg := passfare.NewAddonRegistry()
 	passAddonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 	passAddonChargeReg.ResolveIDs(func(name string) (int, bool) {
 		return passBaseGraph.GetID(name)
 	})
 
-	passPrivateFareReg, err := fareio.NewPrivateFareRegistry()
+	passPrivateFareReg, err := passfareio.NewPrivateFareRegistry()
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 会社線の定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
 
-	passBaseAmountCalc = usecase.NewCalculateAmount(
+	passBaseAmountCalc = passusecase.NewCalculateAmount(
 		passBaseGraph,
 		passBaseCalcs.Registry,
 		passAddonFareReg,
@@ -309,11 +259,11 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		passPrivateFareReg,
 	)
 
-	passBaseCalcs2028, err := fareio.Init2028Registry(passBaseGraph)
+	passBaseCalcs2028, err := passfareio.New2028Calculators(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 2028年版定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
-	passBaseAmountCalc2028 = usecase.NewCalculateAmount(
+	passBaseAmountCalc2028 = passusecase.NewCalculateAmount(
 		passBaseGraph,
 		passBaseCalcs2028.Registry,
 		passAddonFareReg,
@@ -326,11 +276,11 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	passBaseAmountCalc2028.Enable2028()
 
 	// passIcAmountCalc の構築
-	passIcCalcs, err := fareio.InitRegistry(icGraph)
+	passIcCalcs, err := passfareio.NewCalculators(icGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: IC定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
-	passIcAmountCalc = usecase.NewCalculateAmount(
+	passIcAmountCalc = passusecase.NewCalculateAmount(
 		icGraph,
 		passIcCalcs.Registry,
 		passAddonFareReg,
@@ -362,710 +312,6 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	return js.ValueOf(true)
 }
 
-func reconstructAndCalculate(this js.Value, args []js.Value) interface{} {
-	splitStationsJson := args[0].String()
-	months := args[1].Int()
-	isIc := args[2].Bool()
-
-	if isIc {
-		activeGraph = icGraph
-		passActiveAmountCalc = passIcAmountCalc
-	} else {
-		activeGraph = passBaseGraph
-		passActiveAmountCalc = passBaseAmountCalc
-	}
-
-	var splitNames []string
-	if err := json.Unmarshal([]byte(splitStationsJson), &splitNames); err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error":"JSONの解析に失敗しました: %v"}`, err))
-	}
-
-	if len(splitNames) < 2 {
-		return js.ValueOf(`{"error":"少なくとも2駅が必要です"}`)
-	}
-
-	splitIDs := make([]int, len(splitNames))
-	for i, name := range splitNames {
-		id, ok := passWasmGraph.GetID(name)
-		if !ok {
-			return js.ValueOf(fmt.Sprintf(`{"error":"駅が見つかりません: %s"}`, name))
-		}
-		splitIDs[i] = id
-	}
-
-	type SegmentResponse struct {
-		Path           []string                   `json:"path"`
-		Via            []string                   `json:"via"`
-		Result         *usecase.CalculationResult `json:"result"`
-		TotalEigyoKilo domain.DeciKilo            `json:"totalEigyoKilo"`
-		Start          string                     `json:"start"`
-		End            string                     `json:"end"`
-	}
-
-	type ResultResponse struct {
-		TotalAmount int               `json:"totalAmount"`
-		Segments    []SegmentResponse `json:"segments"`
-	}
-
-	type ClientResponse struct {
-		Normal  ResultResponse   `json:"normal"`
-		Results []ResultResponse `json:"results"`
-	}
-
-	// 通常経路（分割なし）の算出
-	normalSegs, err := getCheapestNoSplitSegmentsWasm(splitIDs[0], splitIDs[len(splitIDs)-1], months, false)
-	if err != nil {
-		return automaticSplitError(err)
-	}
-	if len(normalSegs) == 0 {
-		return automaticSplitError(domain.ErrNoValidPattern)
-	}
-	var normalResult ResultResponse
-	{
-		seg := normalSegs[0]
-		pathNames := make([]string, len(seg.Path))
-		for k, id := range seg.Path {
-			pathNames[k] = passWasmGraph.GetName(id)
-		}
-		viaNames := usecase.GetVia(activeGraph, seg.Path)
-		var eigyo domain.DeciKilo
-		if seg.Result != nil {
-			eigyo = seg.Result.TotalEigyoKilo
-		}
-		fare := seg.Result.Fare + seg.Result.BarrierFreeFee + seg.Result.Charge
-		normalResult = ResultResponse{
-			TotalAmount: fare,
-			Segments: []SegmentResponse{
-				{
-					Path:           pathNames,
-					Via:            viaNames,
-					Result:         seg.Result,
-					TotalEigyoKilo: eigyo,
-					Start:          passWasmGraph.GetName(seg.StartStationID),
-					End:            passWasmGraph.GetName(seg.EndStationID),
-				},
-			},
-		}
-	}
-
-	var allSegCandidates [][]SplitSegment
-	for i := 0; i < len(splitIDs)-1; i++ {
-		segs, err := getCheapestNoSplitSegmentsWasm(splitIDs[i], splitIDs[i+1], months, true)
-		if err != nil {
-			return automaticSplitError(err)
-		}
-		allSegCandidates = append(allSegCandidates, segs)
-	}
-
-	emit := resultCallback(args, 3)
-	var clientResults []ResultResponse
-	visitCombinations(allSegCandidates, func(combo []SplitSegment) {
-		var apiSegments []SegmentResponse
-		totalAmount := 0
-		for _, seg := range combo {
-			pathNames := make([]string, len(seg.Path))
-			for k, id := range seg.Path {
-				pathNames[k] = passWasmGraph.GetName(id)
-			}
-			viaNames := usecase.GetVia(activeGraph, seg.Path)
-			var eigyo domain.DeciKilo
-			if seg.Result != nil {
-				eigyo = seg.Result.TotalEigyoKilo
-			}
-			fare := seg.Result.Fare + seg.Result.BarrierFreeFee + seg.Result.Charge
-			totalAmount += fare
-
-			apiSegments = append(apiSegments, SegmentResponse{
-				Path:           pathNames,
-				Via:            viaNames,
-				Result:         seg.Result,
-				TotalEigyoKilo: eigyo,
-				Start:          passWasmGraph.GetName(seg.StartStationID),
-				End:            passWasmGraph.GetName(seg.EndStationID),
-			})
-		}
-		plan := ResultResponse{TotalAmount: totalAmount, Segments: apiSegments}
-		if emit != nil {
-			emit(ClientResponse{Normal: normalResult, Results: []ResultResponse{plan}})
-		} else {
-			clientResults = append(clientResults, plan)
-		}
-	})
-	if emit != nil {
-		return js.ValueOf(`{"streamed":true}`)
-	}
-
-	resObj := ClientResponse{
-		Normal:  normalResult,
-		Results: clientResults,
-	}
-
-	resBytes, _ := json.Marshal(resObj)
-	return js.ValueOf(string(resBytes))
-}
-
-type SplitSegment struct {
-	StartStationID int
-	EndStationID   int
-	Path           []int
-	Result         *usecase.CalculationResult
-}
-
-func getCheapestNoSplitSegmentsWasm(start, end, months int, allowOvershoot bool) ([]SplitSegment, error) {
-	// 最短経路を検索
-	shortest, err := activeGraph.FindShortestPathGisei(start, end)
-	if err != nil {
-		return nil, fmt.Errorf("wasm: FindShortestPathGisei に失敗しました: %w", err)
-	}
-
-	maxGisei := shortest.GiseiKilo + 50
-	pathsResult, err := activeGraph.FindKShortestPathsGisei(start, end, 10, maxGisei)
-	if err != nil {
-		return nil, fmt.Errorf("wasm: FindKShortestPathsGisei に失敗しました: %w", err)
-	}
-
-	dfsPaths := make([][]int, len(pathsResult))
-	for i, pr := range pathsResult {
-		dfsPaths[i] = pr.StationIDs
-	}
-
-	bypassPaths := getBypassCandidatesWasm(start, end, allowOvershoot)
-
-	allPaths := append(dfsPaths, bypassPaths...)
-
-	var validPaths [][]int
-	for _, path := range allPaths {
-		if !checkMixedRouteConflictWasm(path) {
-			continue
-		}
-		if isPureDetourPathWasm(path) {
-			continue
-		}
-		if !containsPath(validPaths, path) {
-			validPaths = append(validPaths, path)
-		}
-	}
-
-	if len(validPaths) == 0 {
-		return nil, fmt.Errorf("wasm: 有効な経路が見つかりませんでした")
-	}
-
-	minFare := math.MaxInt
-	var bestPaths [][]int
-	var bestResults []*usecase.CalculationResult
-
-	calculator := usecase.NewRoutePassCalculator(activeGraph, passActiveAmountCalc, bypassRules, wholeSectionRules)
-	for _, path := range validPaths {
-		var res *usecase.CalculationResult
-		var err error
-		if allowOvershoot {
-			res, err = passActiveAmountCalc.Execute(path, months)
-		} else {
-			path, res, err = calculator.CalculatePath(path, months, "cheapest")
-		}
-		if err != nil {
-			continue
-		}
-		fare := res.TotalAmount()
-		if fare < minFare {
-			minFare = fare
-			bestPaths = [][]int{path}
-			bestResults = []*usecase.CalculationResult{res}
-		} else if fare == minFare {
-			if !containsPath(bestPaths, path) {
-				bestPaths = append(bestPaths, path)
-				bestResults = append(bestResults, res)
-			}
-		}
-	}
-
-	if minFare == math.MaxInt {
-		return nil, fmt.Errorf("wasm: すべての経路で運賃計算に失敗しました")
-	}
-
-	var segs []SplitSegment
-	for i, path := range bestPaths {
-		segs = append(segs, SplitSegment{
-			Path:           path,
-			Result:         bestResults[i],
-			StartStationID: start,
-			EndStationID:   end,
-		})
-	}
-	return segs, nil
-}
-
-func containsSubsliceWasm(slice []int, target []int) bool {
-	n := len(slice)
-	m := len(target)
-	if m == 0 || n < m {
-		return false
-	}
-	for i := 0; i <= n-m; i++ {
-		match := true
-		for j := 0; j < m; j++ {
-			if slice[i+j] != target[j] {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
-	}
-	return false
-}
-
-func isPureDetourPathWasm(path []int) bool {
-	for _, rule := range bypassRules {
-		hasInnerShortcut := false
-		if len(rule.ShortcutPath) > 2 {
-			inner := rule.ShortcutPath[1 : len(rule.ShortcutPath)-1]
-			for _, sID := range inner {
-				for _, pID := range path {
-					if sID == pID {
-						hasInnerShortcut = true
-						break
-					}
-				}
-				if hasInnerShortcut {
-					break
-				}
-			}
-		}
-
-		if hasInnerShortcut {
-			continue
-		}
-
-		if containsSubsliceWasm(path, rule.DetourPath) || containsSubsliceWasm(path, reverseSlice(rule.DetourPath)) {
-			return true
-		}
-	}
-	return false
-}
-
-func getBypassCandidatesWasm(start, end int, allowOvershoot bool) [][]int {
-	var cands [][]int
-	for _, rule := range bypassRules {
-		aOnRule := containsStation(rule.ShortcutPath, start) || containsStation(rule.DetourPath, start)
-		bOnRule := containsStation(rule.ShortcutPath, end) || containsStation(rule.DetourPath, end)
-		if aOnRule && bOnRule {
-			aOnDetourMiddle := isOnDetourMiddle(start, rule)
-			bOnDetourMiddle := isOnDetourMiddle(end, rule)
-			if aOnDetourMiddle || bOnDetourMiddle {
-				shortcutPath := make([]int, len(rule.ShortcutPath))
-				copy(shortcutPath, rule.ShortcutPath)
-				cands = append(cands, shortcutPath)
-			}
-		}
-	}
-
-	if !allowOvershoot {
-		return cands
-	}
-
-	// オーバーシュート経路
-	for _, rule := range bypassRules {
-		startOnDetour := isOnDetourMiddle(start, rule)
-		endOnDetour := isOnDetourMiddle(end, rule)
-
-		if startOnDetour {
-			pathJ2ToEnd, err := activeGraph.FindShortestPathGisei(rule.ShortcutPath[len(rule.ShortcutPath)-1], end)
-			if err == nil && len(pathJ2ToEnd.StationIDs) >= 2 {
-				cand := append([]int(nil), rule.ShortcutPath...)
-				cand = append(cand, pathJ2ToEnd.StationIDs[1:]...)
-				cands = append(cands, cand)
-			}
-
-			pathJ1ToEnd, err := activeGraph.FindShortestPathGisei(rule.ShortcutPath[0], end)
-			if err == nil && len(pathJ1ToEnd.StationIDs) >= 2 {
-				revShortcut := reverseSlice(rule.ShortcutPath)
-				cand := append([]int(nil), revShortcut...)
-				cand = append(cand, pathJ1ToEnd.StationIDs[1:]...)
-				cands = append(cands, cand)
-			}
-		}
-
-		if endOnDetour {
-			pathStartToJ1, err := activeGraph.FindShortestPathGisei(start, rule.ShortcutPath[0])
-			if err == nil && len(pathStartToJ1.StationIDs) >= 2 {
-				cand := append([]int(nil), pathStartToJ1.StationIDs...)
-				cand = append(cand, rule.ShortcutPath[1:]...)
-				cands = append(cands, cand)
-			}
-
-			pathStartToJ2, err := activeGraph.FindShortestPathGisei(start, rule.ShortcutPath[len(rule.ShortcutPath)-1])
-			if err == nil && len(pathStartToJ2.StationIDs) >= 2 {
-				revShortcut := reverseSlice(rule.ShortcutPath)
-				cand := append([]int(nil), pathStartToJ2.StationIDs...)
-				cand = append(cand, revShortcut[1:]...)
-				cands = append(cands, cand)
-			}
-		}
-	}
-	return cands
-}
-
-func checkMixedRouteConflictWasm(path []int) bool {
-	pathSet := make(map[int]bool, len(path))
-	for _, sid := range path {
-		pathSet[sid] = true
-	}
-
-	for _, rule := range bypassRules {
-		hasShortcutInner := false
-		if len(rule.ShortcutPath) > 2 {
-			for i := 1; i < len(rule.ShortcutPath)-1; i++ {
-				if pathSet[rule.ShortcutPath[i]] {
-					hasShortcutInner = true
-					break
-				}
-			}
-		}
-
-		if !hasShortcutInner {
-			continue
-		}
-
-		hasAllDetour := true
-		for _, detID := range rule.DetourPath {
-			if !pathSet[detID] {
-				hasAllDetour = false
-				break
-			}
-		}
-
-		if hasShortcutInner && hasAllDetour {
-			return false
-		}
-	}
-	return true
-}
-
-func containsPath(paths [][]int, target []int) bool {
-	for _, p := range paths {
-		if equalSlices(p, target) {
-			return true
-		}
-	}
-	return false
-}
-
-func equalSlices(a, b []int) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i, v := range a {
-		if v != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func containsStation(path []int, stationID int) bool {
-	for _, id := range path {
-		if id == stationID {
-			return true
-		}
-	}
-	return false
-}
-
-func isOnDetourMiddle(stationID int, rule passdomain.ResolvedBypassRule) bool {
-	for i := 1; i < len(rule.DetourPath)-1; i++ {
-		if rule.DetourPath[i] == stationID {
-			return true
-		}
-	}
-	return false
-}
-
-func reverseSlice(s []int) []int {
-	res := make([]int, len(s))
-	for i, v := range s {
-		res[len(s)-1-i] = v
-	}
-	return res
-}
-
-func generateCombinationsWasm(segs [][]SplitSegment) [][]SplitSegment {
-	if len(segs) == 0 {
-		return [][]SplitSegment{}
-	}
-	var helper func(idx int) [][]SplitSegment
-	helper = func(idx int) [][]SplitSegment {
-		if idx == len(segs) {
-			return [][]SplitSegment{{}}
-		}
-		sub := helper(idx + 1)
-		var res [][]SplitSegment
-		for _, s := range segs[idx] {
-			for _, combo := range sub {
-				res = append(res, append([]SplitSegment{s}, combo...))
-			}
-		}
-		return res
-	}
-	return helper(0)
-}
-
-// calculateRoutePass は、運賃計算と経路指定分割で定期券の補正・運賃評価を共用します。
-func calculateRoutePass(this js.Value, args []js.Value) interface{} {
-	if len(args) < 4 || passBaseGraph == nil {
-		return routeTicketError(fmt.Errorf("定期券エンジンが準備されていません"))
-	}
-	var names []string
-	if err := json.Unmarshal([]byte(args[0].String()), &names); err != nil {
-		return routeTicketError(err)
-	}
-	calc := passBaseAmountCalc
-	if args[2].Bool() {
-		calc = passIcAmountCalc
-	} else if len(args) >= 5 && normalizeFareEdition(args[4].String()) == "2028" {
-		calc = passBaseAmountCalc2028
-	}
-	// 経由表示は従来のpassWasmGraphと同じ全路線のグラフを使う。
-	calculator := usecase.NewRoutePassCalculator(passBaseGraph, calc, bypassRules, wholeSectionRules)
-	path, err := calculator.ResolvePath(names)
-	if err != nil {
-		return routeTicketError(err)
-	}
-	result, err := calculator.CalculateWithDistances(path, args[1].Int(), args[3].String())
-	if err != nil {
-		return routeTicketError(err)
-	}
-	data, err := json.Marshal(result)
-	if err != nil {
-		return routeTicketError(err)
-	}
-	return js.ValueOf(string(data))
-}
-
-func calculateRouteSplitPass(this js.Value, args []js.Value) interface{} {
-	start := time.Now()
-	if len(args) < 1 || passBaseGraph == nil {
-		return routeTicketError(fmt.Errorf("定期券エンジンが準備されていません"))
-	}
-	var req struct {
-		split.RouteSplitOptions
-		CandidatesOnly  bool     `json:"candidatesOnly"`
-		StationNames    []string `json:"stationNames"`
-		Months          int      `json:"months"`
-		CalculationMode string   `json:"calculationMode"`
-	}
-	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
-		return routeTicketError(err)
-	}
-	calculator := usecase.NewRoutePassCalculator(passBaseGraph, passBaseAmountCalc, bypassRules, wholeSectionRules)
-	if req.CandidatesOnly {
-		names, err := calculator.SplitCandidates(req.StationNames, req.CalculationMode)
-		if err != nil {
-			return routeTicketError(err)
-		}
-		data, _ := json.Marshal(names)
-		return js.ValueOf(string(data))
-	}
-	if len(args) > 1 && args[1].Type() == js.TypeFunction {
-		callback := args[1]
-		req.Progress = func(progress split.Progress) {
-			callback.Invoke(progress.Phase, progress.Completed, progress.Total)
-		}
-	}
-	result, err := calculator.Split(req.StationNames, req.Months, req.CalculationMode, req.RouteSplitOptions)
-	if err != nil {
-		return routeTicketError(err)
-	}
-	data, err := json.Marshal(struct {
-		Data *split.RouteSplitResult `json:"data"`
-		Time float64                 `json:"time"`
-	}{result, float64(time.Since(start).Microseconds()) / 1000})
-	if err != nil {
-		return routeTicketError(err)
-	}
-	return js.ValueOf(string(data))
-}
-
-// ticketSplitPresentation は近郊区間内の計算済み結果をそのまま印字に使います。
-func ticketSplitPresentation(seg ticketusecase.TicketSplitSegment) ([]int, *ticketusecase.CalculationResult, []string) {
-	if ticketusecase.IsSuburbanAreaComplete(seg.SourcePath, ticketFullGraph) {
-		return seg.Path, seg.Result, ticketusecase.GetAutomaticFareViaForResult(ticketFullGraph, seg.Path, seg.Result.FinalPath)
-	}
-	// 評価済みの券面に再度補正をかけると事前計算と異なる運賃になり得る。
-	return seg.Path, seg.Result, ticketusecase.GetSplitViaForResult(ticketFullGraph, seg.SourcePath, seg.Path)
-}
-
-type ticketSplitSegmentResponse struct {
-	Path           []string                         `json:"path"`
-	Via            []string                         `json:"via"`
-	Result         *ticketusecase.CalculationResult `json:"result"`
-	TotalEigyoKilo domain.DeciKilo                  `json:"totalEigyoKilo"`
-	Start          string                           `json:"start"`
-	End            string                           `json:"end"`
-}
-
-type ticketSplitResultResponse struct {
-	TotalAmount int                          `json:"totalAmount"`
-	Segments    []ticketSplitSegmentResponse `json:"segments"`
-}
-
-type ticketSplitClientResponse struct {
-	Replace     bool                        `json:"replace,omitempty"`
-	Provisional bool                        `json:"provisional,omitempty"`
-	Normal      ticketSplitResultResponse   `json:"normal"`
-	Results     []ticketSplitResultResponse `json:"results"`
-}
-
-func unsplitTicketResponse(fare ticketusecase.RouteTicketFare, result *ticketusecase.CalculationResult, start, end int) ticketSplitResultResponse {
-	pathNames := make([]string, len(result.FinalPath))
-	for i, id := range result.FinalPath {
-		pathNames[i] = ticketFullGraph.GetName(id)
-	}
-	return ticketSplitResultResponse{
-		TotalAmount: fare.Fare,
-		Segments: []ticketSplitSegmentResponse{{
-			Path:           pathNames,
-			Via:            fare.PrintedViaLines,
-			Result:         result,
-			TotalEigyoKilo: result.TotalEigyoKilo,
-			Start:          ticketFullGraph.GetName(start),
-			End:            ticketFullGraph.GetName(end),
-		}},
-	}
-}
-
-func calculateUnsplitTicket(search *ticketusecase.SearchOptimalSplit, start, end int) (ticketusecase.RouteTicketFare, *ticketusecase.CalculationResult, error) {
-	calculator := ticketusecase.NewRouteTicketCalculator(ticketFullGraph, ticketCorrector, ticketSegmentEvaluator, ticketRouteExtensions, ticketZoneRegistry)
-	return search.CalculateUnsplitTicket(start, end, calculator)
-}
-
-func reconstructAndCalculateTicket(this js.Value, args []js.Value) interface{} {
-	// APIの全駅列をまとめて受け取り、分割前の運賃と各区間の券面を共有する。
-	// 従来の1駅列だけの呼び出しも受け付ける。
-	raw := []byte(args[0].String())
-	var paths [][]string
-	if err := json.Unmarshal(raw, &paths); err != nil {
-		var single []string
-		if err := json.Unmarshal(raw, &single); err != nil {
-			return routeTicketError(fmt.Errorf("経路の解析に失敗しました: %w", err))
-		}
-		paths = [][]string{single}
-	}
-	if len(paths) == 0 || len(paths[0]) < 2 {
-		return routeTicketError(errors.New("少なくとも2駅が必要です"))
-	}
-	first := paths[0]
-	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
-	var out *ticketOutput
-	for _, names := range paths {
-		if len(names) < 2 || names[0] != first[0] || names[len(names)-1] != first[len(first)-1] {
-			return routeTicketError(errors.New("各経路の発着駅を揃えてください"))
-		}
-		ids := make([]int, len(names))
-		for i, name := range names {
-			id, ok := ticketFullGraph.GetID(name)
-			if !ok {
-				return routeTicketError(fmt.Errorf("駅が見つかりません: %s", name))
-			}
-			ids[i] = id
-		}
-		if out == nil {
-			a, b := ids[0], ids[len(ids)-1]
-			fare, res, err := calculateUnsplitTicket(search, a, b)
-			if err != nil {
-				return automaticSplitError(err)
-			}
-			out = newTicketOutput(search, unsplitTicketResponse(fare, res, a, b), resultCallback(args, 1))
-		}
-		out.send(ids, false, false)
-		if out.err != nil {
-			break
-		}
-	}
-	return out.finish()
-}
-
-// 検索中と確定後で、同じ駅対の券面と同額経路を使い回す。
-type ticketOutput struct {
-	search  *ticketusecase.SearchOptimalSplit
-	normal  ticketSplitResultResponse
-	cache   map[[2]int][]ticketSplitSegmentResponse
-	emit    func(any)
-	results []ticketSplitResultResponse
-	err     error
-}
-
-func newTicketOutput(search *ticketusecase.SearchOptimalSplit, normal ticketSplitResultResponse, emit func(any)) *ticketOutput {
-	return &ticketOutput{search: search, normal: normal, cache: make(map[[2]int][]ticketSplitSegmentResponse), emit: emit}
-}
-
-func (o *ticketOutput) segments(a, b int) ([]ticketSplitSegmentResponse, error) {
-	key := [2]int{a, b}
-	if cached, ok := o.cache[key]; ok {
-		return cached, nil
-	}
-	candidates, err := o.search.GetCheapestTicketSegments(a, b)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]ticketSplitSegmentResponse, 0, len(candidates))
-	for _, seg := range candidates {
-		path, calculated, via := ticketSplitPresentation(seg)
-		names := make([]string, len(path))
-		for i, id := range path {
-			names[i] = ticketFullGraph.GetName(id)
-		}
-		result = append(result, ticketSplitSegmentResponse{
-			Path: names, Via: via, Result: calculated, TotalEigyoKilo: calculated.TotalEigyoKilo,
-			Start: ticketFullGraph.GetName(a), End: ticketFullGraph.GetName(b),
-		})
-	}
-	o.cache[key] = result
-	return result, nil
-}
-
-func (o *ticketOutput) send(ids []int, provisional, replace bool) {
-	if o.err != nil {
-		return
-	}
-	choices := make([][]ticketSplitSegmentResponse, len(ids)-1)
-	for i := range choices {
-		choices[i], o.err = o.segments(ids[i], ids[i+1])
-		if o.err != nil {
-			return
-		}
-	}
-	visitCombinations(choices, func(combo []ticketSplitSegmentResponse) {
-		plan := ticketSplitResultResponse{Segments: combo}
-		for _, seg := range combo {
-			plan.TotalAmount += seg.Result.TotalAmount()
-		}
-		if o.emit == nil {
-			// visitCombinations はコールバックのたびに同じ配列を書き換える。
-			plan.Segments = slices.Clone(combo)
-			o.results = append(o.results, plan)
-			return
-		}
-		o.emit(ticketSplitClientResponse{Normal: o.normal, Results: []ticketSplitResultResponse{plan}, Provisional: provisional, Replace: replace})
-		replace = false
-	})
-}
-
-func (o *ticketOutput) finish() interface{} {
-	if o.err != nil {
-		return automaticSplitError(o.err)
-	}
-	if o.emit != nil {
-		return js.ValueOf(`{"streamed":true}`)
-	}
-	data, err := json.Marshal(ticketSplitClientResponse{Normal: o.normal, Results: o.results})
-	if err != nil {
-		return routeTicketError(err)
-	}
-	return js.ValueOf(string(data))
-}
-
 func main() {
 	c := make(chan struct{})
 
@@ -1073,7 +319,7 @@ func main() {
 	js.Global().Set("initPassGraphFromBuffer", js.FuncOf(initPassGraphFromBuffer))
 	js.Global().Set("prepareTicketGraphBuffer", js.FuncOf(prepareTicketGraphBuffer))
 	js.Global().Set("initTicketGraphFromBuffer", js.FuncOf(initTicketGraphFromBuffer))
-	js.Global().Set("reconstructAndCalculate", js.FuncOf(reconstructAndCalculate))
+	js.Global().Set("reconstructAndCalculatePass", js.FuncOf(reconstructAndCalculatePass))
 	js.Global().Set("reconstructAndCalculateTicket", js.FuncOf(reconstructAndCalculateTicket))
 	js.Global().Set("calculateRoutePass", js.FuncOf(calculateRoutePass))
 	js.Global().Set("calculateRouteSplitPass", js.FuncOf(calculateRouteSplitPass))
@@ -1114,28 +360,16 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	offsetNamesBlob := offsetNameOffsets + int(numStations+1)*4
 
 	indptr := unsafe.Slice((*int32)(unsafe.Pointer(&ticketTempBuffer[offsetIndptr])), numStations+1)
-	indices := unsafe.Slice((*int32)(unsafe.Pointer(&ticketTempBuffer[offsetIndices])), numEdges)
 	edgeData := unsafe.Slice((*EdgeBinary)(unsafe.Pointer(&ticketTempBuffer[offsetEdgeData])), numEdges)
 	nameOffsets := unsafe.Slice((*int32)(unsafe.Pointer(&ticketTempBuffer[offsetNameOffsets])), numStations+1)
 	namesBlob := ticketTempBuffer[offsetNamesBlob : offsetNamesBlob+int(nameOffsets[numStations])]
 
-	nameMap := make(map[string]int32, numStations)
-	for i := 0; i < int(numStations); i++ {
-		start := nameOffsets[i]
-		end := nameOffsets[i+1]
-		name := string(namesBlob[start:end])
-		nameMap[name] = int32(i)
-	}
-
-	ticketWasmGraph = &WasmGraph{
+	ticketWasmGraph := &WasmGraph{
 		numStations: numStations,
-		numEdges:    numEdges,
 		indptr:      indptr,
-		indices:     indices,
 		edgeData:    edgeData,
 		nameOffsets: nameOffsets,
 		namesBlob:   namesBlob,
-		nameMap:     nameMap,
 	}
 
 	ticketFullGraph = &ticketgraph.RailwayGraph{
@@ -1164,12 +398,12 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		ticketFullGraph.Edges[i] = ticketEdges
 		ticketFullGraph.PhysicalEdgeCounts[i] = len(ticketEdges)
 	}
-	if err := (&ticketgraphio.JSONLoader{}).AddVirtualEdges(ticketFullGraph, ticketgraphdata.GetFareGraphEdgeReaders()...); err != nil {
+	if err := (&ticketgraphio.JSONLoader{}).AddVirtualEdges(ticketFullGraph, graphdata.GetFareGraphEdgeReaders()...); err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 乗車券用の仮想辺の追加に失敗しました: %v", err))
 	}
 	ticketSearchGraph2028, ticketFullGraph2028, err := (&ticketgraphio.JSONLoader{}).LoadSeparatedGraphs(
-		[]io.Reader{ticketgraphdata.GetEdges2028Reader()},
-		ticketgraphdata.GetFareGraphEdgeReaders2028(),
+		[]io.Reader{graphdata.GetEdges2028Reader()},
+		graphdata.GetFareGraphEdgeReaders2028(),
 	)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 2028年版乗車券グラフの読み込みに失敗しました: %v", err))
@@ -1179,7 +413,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	ticketSearchGraph = ticketgraph.NewPhysicalGraphView(ticketFullGraph)
 
 	// 乗車券コンポーネント初期化
-	zoneRoutesBytes, err := io.ReadAll(ticketgraphdata.GetZoneRoutesReader())
+	zoneRoutesBytes, err := io.ReadAll(graphdata.GetZoneRoutesReader())
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 特定都区市内の経路データの読み込みに失敗しました: %v", err))
 	}
@@ -1188,7 +422,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		return js.ValueOf(fmt.Sprintf("error: 乗車券の特定都区市内の経路データの読み込みに失敗しました: %v", err))
 	}
 
-	arBytes, err := io.ReadAll(ticketgraphdata.GetArticle70RoutesReader())
+	arBytes, err := io.ReadAll(graphdata.GetArticle70RoutesReader())
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 第70条の経路データの読み込みに失敗しました: %v", err))
 	}
@@ -1275,13 +509,13 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
 
 	ticketAmountCalc = ticketusecase.NewCalculateAmount(
+		ticketFullGraph,
 		ticketFareReg,
 		ticketAddonFareReg,
 		ticketTrainSpecificCalc,
 		ticketSpecificMatcher,
 		ticketAdjustedMatcher,
 		ticketPrivateFareReg,
-		ticketFullGraph,
 		ticketZoneRoutes,
 	)
 
@@ -1297,7 +531,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	// 経路補正候補を、運賃特例適用後の通常モードの運賃で比較する。
 	// Correctorには物理経路だけを返すため、評価器が返す変換後経路は破棄する。
 	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -1327,292 +561,25 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		return js.ValueOf(fmt.Sprintf("error: 2028年版運賃の初期化に失敗しました: %v", err))
 	}
 
+	ticketSearchGraph.AssignGroupIDs()
 	ticketGraphInitialized = true
 
 	// 初期化完了に伴い、一時バッファへのピン留めを解除しGCに開放
-	ticketWasmGraph = nil
 	ticketTempBuffer = nil
 
 	return js.ValueOf("ok")
 }
 
-func calculateRouteTicket(this js.Value, args []js.Value) interface{} {
-	var start float64
-	if perf := js.Global().Get("performance"); perf.Truthy() {
-		start = perf.Call("now").Float()
+func wasmError(err error) interface{} {
+	// 内部の駅IDや処理名は画面に出さない。
+	message := err.Error()
+	if errors.Is(err, domain.ErrEdgeNotFound) {
+		message = "指定された経路に直接つながっていない駅があります。経路を確認してください。"
 	}
-
-	if !ticketGraphInitialized {
-		return js.ValueOf(`{"error": "乗車券グラフが初期化されていません"}`)
-	}
-
-	if len(args) < 1 {
-		return js.ValueOf(`{"error": "引数が不正です"}`)
-	}
-
-	jsonStr := args[0].String()
-
-	var req RouteRequest
-	if err := json.Unmarshal([]byte(jsonStr), &req); err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error": "JSONが不正です: %s"}`, err.Error()))
-	}
-
-	calculator, restore := ticketCalculatorForEdition(req.FareEdition)
-	defer restore()
-	pathIDs, err := calculator.ResolvePath(req.ViaSteps())
-	if err != nil {
-		return routeTicketError(err)
-	}
-	fare, err := calculator.CalculateWithPricing(pathIDs, req.ViaSteps(), req.CalculationMode, req.TicketPricingOptions, req.SingleStationOptions)
-	if err != nil {
-		return routeTicketError(err)
-	}
-
-	var elapsed float64
-	if perf := js.Global().Get("performance"); perf.Truthy() {
-		elapsed = perf.Call("now").Float() - start
-	}
-
-	resp := struct {
-		Data ticketusecase.PricedRouteTicketFare `json:"data"`
-		Time float64                             `json:"time"`
-	}{fare, elapsed}
-
-	respBytes, err := json.Marshal(resp)
-	if err != nil {
-		return js.ValueOf(fmt.Sprintf(`{"error": "JSONエンコードエラー: %v"}`, err))
-	}
-
-	return js.ValueOf(string(respBytes))
-}
-
-func calculateOptimalSplitTicket(this js.Value, args []js.Value) interface{} {
-	if !ticketGraphInitialized {
-		return js.ValueOf(`{"error":"乗車券グラフが初期化されていません"}`)
-	}
-	startName := args[0].String()
-	endName := args[1].String()
-	maxSections := 0
-	if len(args) > 2 && args[2].Type() == js.TypeNumber {
-		maxSplits := args[2].Int()
-		if maxSplits < 0 || maxSplits > 10 {
-			return js.ValueOf(`{"error":"maxSplitsは0以上10以下で指定してください"}`)
-		}
-		if maxSplits > 0 {
-			maxSections = maxSplits + 1
-		}
-	}
-	var lockedNames []string
-	if len(args) > 3 && args[3].Type() == js.TypeString && args[3].String() != "" {
-		if err := json.Unmarshal([]byte(args[3].String()), &lockedNames); err != nil {
-			return js.ValueOf(fmt.Sprintf(`{"error":"noSplitStationの解析に失敗しました: %v"}`, err))
-		}
-	}
-
-	startID, ok := ticketFullGraph.GetID(startName)
-	if !ok {
-		return js.ValueOf(fmt.Sprintf(`{"error":"駅が見つかりません: %s"}`, startName))
-	}
-	endID, ok := ticketFullGraph.GetID(endName)
-	if !ok {
-		return js.ValueOf(fmt.Sprintf(`{"error":"駅が見つかりません: %s"}`, endName))
-	}
-	lockedStations := make([]int, 0, len(lockedNames))
-	seenLocked := make(map[int]struct{}, len(lockedNames))
-	for _, name := range lockedNames {
-		id, exists := ticketFullGraph.GetID(name)
-		if !exists {
-			return js.ValueOf(fmt.Sprintf(`{"error":"駅が見つかりません: %s"}`, name))
-		}
-		if _, exists := seenLocked[id]; exists {
-			continue
-		}
-		seenLocked[id] = struct{}{}
-		lockedStations = append(lockedStations, id)
-	}
-
-	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneRegistry)
-
-	search.EnableFareBounds()
-	normalFare, normalFareResult, err := calculateUnsplitTicket(search, startID, endID)
-	if err != nil {
-		return automaticSplitError(err)
-	}
-	out := newTicketOutput(search, unsplitTicketResponse(normalFare, normalFareResult, startID, endID), resultCallback(args, 4))
-	var progress func([]int, bool)
-	if out.emit != nil {
-		progress = func(path []int, replace bool) { out.send(path, true, replace) }
-	}
-	// 未送信の暫定案も含めて確定集合を先頭から送り直す。
-	first := true
-	_, err = search.ExecuteWithProgress(startID, endID, maxSections, lockedStations, progress, func(path []int) {
-		out.send(path, false, first)
-		first = false
-	})
-	if err != nil {
-		return automaticSplitError(err)
-	}
-	return out.finish()
-}
-
-func routeTicketError(err error) interface{} {
-	data, _ := json.Marshal(map[string]string{"error": err.Error()})
+	data, _ := json.Marshal(map[string]string{"error": message})
 	return js.ValueOf(string(data))
 }
 
-func calculateRouteSplitTicket(this js.Value, args []js.Value) interface{} {
-	start := time.Now()
-	if !ticketGraphInitialized {
-		return routeTicketError(errors.New("乗車券グラフが初期化されていません"))
-	}
-	if len(args) < 1 {
-		return routeTicketError(errors.New("引数が不正です"))
-	}
-	var req struct {
-		RouteRequest
-		split.RouteSplitOptions
-		CandidatesOnly bool `json:"candidatesOnly"`
-	}
-	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
-		return routeTicketError(err)
-	}
-	calculator := ticketusecase.NewRouteTicketCalculator(ticketFullGraph, ticketCorrector, ticketSegmentEvaluator, ticketRouteExtensions, ticketZoneRegistry)
-	if req.CandidatesOnly {
-		names, err := calculator.SplitCandidateDetails(req.ViaSteps(), req.CalculationMode)
-		if err != nil {
-			return routeTicketError(err)
-		}
-		data, _ := json.Marshal(names)
-		return js.ValueOf(string(data))
-	}
-	if len(args) > 1 && args[1].Type() == js.TypeFunction {
-		callback := args[1]
-		req.Progress = func(progress split.Progress) {
-			callback.Invoke(progress.Phase, progress.Completed, progress.Total)
-		}
-	}
-	result, err := calculator.SplitWithPricing(req.ViaSteps(), req.CalculationMode, req.TicketPricingOptions, req.RouteSplitOptions)
-	if err != nil {
-		return routeTicketError(err)
-	}
-	data, err := json.Marshal(struct {
-		Data *ticketusecase.RouteSplitResult `json:"data"`
-		Time float64                         `json:"time"`
-	}{result, float64(time.Since(start).Microseconds()) / 1000})
-	if err != nil {
-		return routeTicketError(err)
-	}
-	return js.ValueOf(string(data))
-}
-
-// calculateOptimalSplitPass はAPIと同形式の分割駅列を返し、既存の結果復元を利用します。
-func calculateOptimalSplitPass(this js.Value, args []js.Value) interface{} {
-	fail := func(message string) interface{} {
-		b, _ := json.Marshal(map[string]string{"error": message})
-		return js.ValueOf(string(b))
-	}
-	if !passGraphInitialized {
-		return fail("定期券グラフが初期化されていません")
-	}
-	if len(args) < 1 {
-		return fail("リクエストが不正です")
-	}
-	var req struct {
-		From            string   `json:"from"`
-		To              string   `json:"to"`
-		Months          int      `json:"months"`
-		IsIc            bool     `json:"isIc"`
-		MaxSplits       int      `json:"maxSplits"`
-		NoSplitStations []string `json:"noSplitStations"`
-	}
-	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
-		return automaticSplitError(err)
-	}
-	if req.Months != 1 && req.Months != 3 && req.Months != 6 {
-		return fail("定期券の期間が不正です")
-	}
-	if !req.IsIc && (req.MaxSplits < 0 || req.MaxSplits > 10) {
-		return fail("分割回数が不正です")
-	}
-	g := passBaseGraph
-	maxSections := 0
-	if req.IsIc {
-		g = icGraph
-		maxSections = 2
-	} else if req.MaxSplits > 0 {
-		maxSections = req.MaxSplits + 1
-	}
-	start, okStart := g.GetID(req.From)
-	end, okEnd := g.GetID(req.To)
-	if !okStart || !okEnd {
-		return fail("存在しない駅名が含まれています")
-	}
-	if start == end {
-		return fail("乗車駅と降車駅が同じです")
-	}
-	if g.GetGroupID(start) == 0 || g.GetGroupID(start) != g.GetGroupID(end) {
-		return fail(domain.DisconnectedRouteErrorMessage)
-	}
-	var locked []int
-	for _, name := range req.NoSplitStations {
-		id, ok := g.GetID(name)
-		if !ok {
-			return fail("存在しない分割禁止駅名が含まれています")
-		}
-		locked = append(locked, id)
-	}
-	// APIのIC事前計算も基底グラフの運賃計算器とIC探索グラフの組み合わせ。
-	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(passBaseAmountCalc), passBaseAmountCalc)
-	search := usecase.NewOnDemandSearch(g, split, bypassRules, maxSections)
-	if len(args) > 1 && args[1].Type() == js.TypeFunction {
-		var failure string
-		_, err := search.ExecuteWithOptions(start, end, req.Months, maxSections, locked, func(path []int) {
-			if failure != "" {
-				return
-			}
-			names := make([]string, len(path))
-			for i, id := range path {
-				names[i] = g.GetName(id)
-			}
-			data, _ := json.Marshal(names)
-			response := reconstructAndCalculate(this, []js.Value{js.ValueOf(string(data)), js.ValueOf(req.Months), js.ValueOf(req.IsIc), args[1]}).(js.Value).String()
-			var status struct {
-				Error string `json:"error"`
-			}
-			_ = json.Unmarshal([]byte(response), &status)
-			failure = status.Error
-		})
-		if err != nil {
-			return automaticSplitError(err)
-		}
-		if failure != "" {
-			return fail(failure)
-		}
-		return js.ValueOf(`{"streamed":true}`)
-	}
-	paths, err := search.ExecuteWithOptions(start, end, req.Months, maxSections, locked)
-	if err != nil {
-		return automaticSplitError(err)
-	}
-	results := make([][]string, 0, len(paths))
-	for _, path := range paths {
-		names := make([]string, len(path))
-		for i, id := range path {
-			names[i] = g.GetName(id)
-		}
-		results = append(results, names)
-	}
-	response, err := json.Marshal(struct {
-		Normal  []string   `json:"normal"`
-		Results [][]string `json:"results"`
-	}{[]string{req.From, req.To}, results})
-	if err != nil {
-		return automaticSplitError(err)
-	}
-	return js.ValueOf(string(response))
-}
-
-// visitCombinationsは直積全体を保持せず、組み合わせを1件ずつ通知する。
 func visitCombinations[T any](candidates [][]T, emit func([]T)) {
 	if len(candidates) == 0 {
 		return
@@ -1646,10 +613,10 @@ func resultCallback(args []js.Value, index int) func(any) {
 }
 
 func automaticSplitError(err error) interface{} {
-	if errors.Is(err, domain.ErrNoPathExists) || errors.Is(err, graph.ErrPathNotFound) {
-		return routeTicketError(errors.New(domain.DisconnectedRouteErrorMessage))
+	if errors.Is(err, domain.ErrNoPathExists) {
+		return wasmError(errors.New(domain.DisconnectedRouteErrorMessage))
 	}
-	return routeTicketError(err)
+	return wasmError(err)
 }
 
 func normalizeFareEdition(edition string) string {
@@ -1682,7 +649,7 @@ func initFareEdition2028(
 	addonReg *ticketfare.AddonRegistry,
 	privateReg *ticketfareio.PrivateFareRegistry,
 ) error {
-	zoneRoutesBytes, err := io.ReadAll(ticketgraphdata.GetZoneRoutes2028Reader())
+	zoneRoutesBytes, err := io.ReadAll(graphdata.GetZoneRoutes2028Reader())
 	if err != nil {
 		return fmt.Errorf("2028年版の特定都区市内の経路データの読み込みに失敗しました: %w", err)
 	}
@@ -1737,13 +704,13 @@ func initFareEdition2028(
 	}
 
 	amountCalc := ticketusecase.NewCalculateAmount(
+		graph,
 		ticketfare.New2028Registry(),
 		addonReg,
 		ticketfare.New2028TrainSpecificSectionCalculator(),
 		specificMatcher,
 		adjustedMatcher,
 		privateReg,
-		graph,
 		zoneRoutes,
 	)
 	amountCalc.Enable2028()
@@ -1761,7 +728,7 @@ func initFareEdition2028(
 		previous := ticketgraphio.ZoneCenterStations["大阪市内"]
 		ticketgraphio.ZoneCenterStations["大阪市内"] = "新大阪"
 		defer func() { ticketgraphio.ZoneCenterStations["大阪市内"] = previous }()
-		res, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := evaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}

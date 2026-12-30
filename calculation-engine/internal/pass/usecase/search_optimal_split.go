@@ -18,10 +18,24 @@ const (
 	defaultMaxSectionsLimit = 100
 )
 
+// SplitSegment は分割された個々の区間とその運賃計算結果を保持します。
+type SplitSegment struct {
+	Path           []int
+	Result         *CalculationResult
+	StartStationID int // 本来の利用区間の発駅ID
+	EndStationID   int // 本来の利用区間の着駅ID
+}
+
+// SplitResult は最適な分割結果とその内訳を保持します。
+type SplitResult struct {
+	TotalAmount int
+	Segments    []SplitSegment
+}
+
 // SearchOptimalSplit は候補経路の探索・補正・分割最適化を統括するユースケースです。
 type SearchOptimalSplit struct {
 	graph       *graph.RailwayGraph
-	split       *FindOptimalSplit
+	calc        *CalculateAmount
 	rules       []passdomain.ResolvedBypassRule
 	maxSections int
 	fares       []int32
@@ -32,7 +46,7 @@ type SearchOptimalSplit struct {
 // NewSearchOptimalSplit は新しい SearchOptimalSplit を作成します。
 func NewSearchOptimalSplit(
 	g *graph.RailwayGraph,
-	u *FindOptimalSplit,
+	calc *CalculateAmount,
 	rules []passdomain.ResolvedBypassRule,
 	maxSections int,
 	fares []int32,
@@ -40,7 +54,7 @@ func NewSearchOptimalSplit(
 ) *SearchOptimalSplit {
 	return &SearchOptimalSplit{
 		graph:       g,
-		split:       u,
+		calc:        calc,
 		rules:       makeUniqueBidirectionalRules(rules),
 		maxSections: maxSections,
 		fares:       fares,
@@ -50,8 +64,8 @@ func NewSearchOptimalSplit(
 
 // NewOnDemandSearch は全駅間の表を作らず、候補区間だけを同じ規則で評価します。
 // 検索ごとに作成し、参照を破棄することでキャッシュを解放してください。
-func NewOnDemandSearch(g *graph.RailwayGraph, u *FindOptimalSplit, rules []passdomain.ResolvedBypassRule, maxSections int) *SearchOptimalSplit {
-	search := NewSearchOptimalSplit(g, u, rules, maxSections, nil, int32(g.NumStations()))
+func NewOnDemandSearch(g *graph.RailwayGraph, calc *CalculateAmount, rules []passdomain.ResolvedBypassRule, maxSections int) *SearchOptimalSplit {
+	search := NewSearchOptimalSplit(g, calc, rules, maxSections, nil, int32(g.NumStations()))
 	// 最短経路木は評価中の始点の分だけ保持し、全国分の距離表を作らない。
 	previousStart := -1
 	var prevGisei, prevEigyo []int
@@ -64,7 +78,7 @@ func NewOnDemandSearch(g *graph.RailwayGraph, u *FindOptimalSplit, rules []passd
 			_, prevEigyo = g.FindAllShortestPathsEigyo(start)
 			previousStart = start
 		}
-		return int32(ComputeCheapestNoSplit(g, u.calc, search.rules, prevGisei, prevEigyo, start, end, months))
+		return int32(ComputeCheapestNoSplit(g, calc, search.rules, prevGisei, prevEigyo, start, end, months))
 	}
 	// 候補区間の運賃は既存DPのlocalFaresに一度だけ格納され、各段で再利用される。
 	return search
@@ -82,12 +96,12 @@ func (u *SearchOptimalSplit) CandidateGiseiLimit(startID, endID, months int) (do
 		return 0, fmt.Errorf("searchOptimalSplit: 最短経路の検索に失敗: %w", err)
 	}
 
-	calcResult, err := u.split.calc.Execute(shortest.StationIDs, months)
+	calcResult, err := u.calc.Execute(shortest.StationIDs, months)
 	if err != nil {
 		return 0, fmt.Errorf("searchOptimalSplit: 最短経路の運賃計算に失敗: %w", err)
 	}
 
-	rates, err := u.split.calc.MinimumFareRates()
+	rates, err := u.calc.MinimumFareRates()
 	if err != nil {
 		return 0, err
 	}
@@ -455,7 +469,7 @@ func (u *SearchOptimalSplit) searchOptimalSplitDPWithLocks(startID, endID, month
 		var allSegCandidates [][]SplitSegment
 		isValid := true
 		for i := 0; i < len(path)-1; i++ {
-			segs, err := u.GetCheapestNoSplitSegments(path[i], path[i+1], months)
+			segs, err := u.GetCheapestUnsplitSegments(path[i], path[i+1], months)
 			if err != nil {
 				isValid = false
 				break
@@ -518,228 +532,9 @@ func (u *SearchOptimalSplit) collectOptimalPaths(
 	}
 }
 
-func (u *SearchOptimalSplit) GetCheapestNoSplitSegments(start, end, months int) ([]SplitSegment, error) {
-	shortest, err := u.graph.FindShortestPathGisei(start, end)
-	if err != nil {
-		return nil, domain.ErrInvalidPath
-	}
-	maxGisei := shortest.GiseiKilo + 50
-
-	pathsResult, err := u.graph.FindKShortestPathsGisei(start, end, 10, maxGisei)
-	if err != nil {
-		return nil, domain.ErrInvalidPath
-	}
-
-	dfsPaths := make([][]int, len(pathsResult))
-	for i, pr := range pathsResult {
-		dfsPaths[i] = pr.StationIDs
-	}
-
-	bypassPaths := u.getBypassCandidates(start, end)
-
-	allPaths := append(dfsPaths, bypassPaths...)
-
-	var validPaths [][]int
-	for _, path := range allPaths {
-		if !u.checkMixedRouteConflict(path) {
-			continue
-		}
-		if u.isPureDetourPath(path) {
-			continue
-		}
-		if !containsPath(validPaths, path) {
-			validPaths = append(validPaths, path)
-		}
-	}
-
-	if len(validPaths) == 0 {
-		return nil, domain.ErrInvalidPath
-	}
-
-	minFare := math.MaxInt
-	var bestPaths [][]int
-	var bestResults []*CalculationResult
-
-	for _, path := range validPaths {
-		res, err := u.split.calc.Execute(path, months)
-		if err != nil {
-			continue
-		}
-		fare := res.TotalAmount()
-		if fare < minFare {
-			minFare = fare
-			bestPaths = [][]int{path}
-			bestResults = []*CalculationResult{res}
-		} else if fare == minFare {
-			if !containsPath(bestPaths, path) {
-				bestPaths = append(bestPaths, path)
-				bestResults = append(bestResults, res)
-			}
-		}
-	}
-
-	if minFare == math.MaxInt {
-		return nil, domain.ErrInvalidPath
-	}
-
-	var segs []SplitSegment
-	for i, path := range bestPaths {
-		segs = append(segs, SplitSegment{
-			Path:           path,
-			Result:         bestResults[i],
-			StartStationID: start,
-			EndStationID:   end,
-		})
-	}
-
-	return segs, nil
-}
-
-func (u *SearchOptimalSplit) checkMixedRouteConflict(path []int) bool {
-	pathSet := make(map[int]bool, len(path))
-	for _, sid := range path {
-		pathSet[sid] = true
-	}
-
-	for _, rule := range u.rules {
-		hasShortcutInner := false
-		if len(rule.ShortcutPath) > 2 {
-			for i := 1; i < len(rule.ShortcutPath)-1; i++ {
-				if pathSet[rule.ShortcutPath[i]] {
-					hasShortcutInner = true
-					break
-				}
-			}
-		}
-
-		if !hasShortcutInner {
-			continue
-		}
-
-		hasAllDetour := true
-		for _, detID := range rule.DetourPath {
-			if !pathSet[detID] {
-				hasAllDetour = false
-				break
-			}
-		}
-
-		if hasShortcutInner && hasAllDetour {
-			return false
-		}
-	}
-	return true
-}
-
-func containsSubslice(slice []int, target []int) bool {
-	n := len(slice)
-	m := len(target)
-	if m == 0 || n < m {
-		return false
-	}
-	for i := 0; i <= n-m; i++ {
-		match := true
-		for j := 0; j < m; j++ {
-			if slice[i+j] != target[j] {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
-	}
-	return false
-}
-
-func (u *SearchOptimalSplit) isPureDetourPath(path []int) bool {
-	for _, rule := range u.rules {
-		hasInnerShortcut := false
-		if len(rule.ShortcutPath) > 2 {
-			inner := rule.ShortcutPath[1 : len(rule.ShortcutPath)-1]
-			for _, sID := range inner {
-				for _, pID := range path {
-					if sID == pID {
-						hasInnerShortcut = true
-						break
-					}
-				}
-				if hasInnerShortcut {
-					break
-				}
-			}
-		}
-
-		if hasInnerShortcut {
-			continue
-		}
-
-		if containsSubslice(path, rule.DetourPath) || containsSubslice(path, reverseSlice(rule.DetourPath)) {
-			return true
-		}
-	}
-	return false
-}
-
-func (u *SearchOptimalSplit) getBypassCandidates(start, end int) [][]int {
-	rg := u.graph
-	var cands [][]int
-
-	for _, rule := range u.rules {
-		aOnRule := u.containsStation(rule.ShortcutPath, start) || u.containsStation(rule.DetourPath, start)
-		bOnRule := u.containsStation(rule.ShortcutPath, end) || u.containsStation(rule.DetourPath, end)
-		if aOnRule && bOnRule {
-			aOnDetourMiddle := u.isOnDetourMiddle(start, rule)
-			bOnDetourMiddle := u.isOnDetourMiddle(end, rule)
-			if aOnDetourMiddle || bOnDetourMiddle {
-				shortcutPath := make([]int, len(rule.ShortcutPath))
-				copy(shortcutPath, rule.ShortcutPath)
-				cands = append(cands, shortcutPath)
-				break // 特例区間内での双方向重複生成を遮断
-			}
-		}
-	}
-
-	for _, rule := range u.rules {
-		startOnDetour := u.isOnDetourMiddle(start, rule)
-		endOnDetour := u.isOnDetourMiddle(end, rule)
-
-		if startOnDetour {
-			pathJ2ToEnd, err := rg.FindShortestPathGisei(rule.ShortcutPath[len(rule.ShortcutPath)-1], end)
-			if err == nil && len(pathJ2ToEnd.StationIDs) >= 2 {
-				cand := append([]int(nil), rule.ShortcutPath...)
-				cand = append(cand, pathJ2ToEnd.StationIDs[1:]...)
-				cands = append(cands, cand)
-			}
-
-			pathJ1ToEnd, err := rg.FindShortestPathGisei(rule.ShortcutPath[0], end)
-			if err == nil && len(pathJ1ToEnd.StationIDs) >= 2 {
-				revShortcut := reverseSlice(rule.ShortcutPath)
-				cand := append([]int(nil), revShortcut...)
-				cand = append(cand, pathJ1ToEnd.StationIDs[1:]...)
-				cands = append(cands, cand)
-			}
-		}
-
-		if endOnDetour {
-			pathStartToJ1, err := rg.FindShortestPathGisei(start, rule.ShortcutPath[0])
-			if err == nil && len(pathStartToJ1.StationIDs) >= 2 {
-				cand := append([]int(nil), pathStartToJ1.StationIDs...)
-				cand = append(cand, rule.ShortcutPath[1:]...)
-				cands = append(cands, cand)
-			}
-
-			pathStartToJ2, err := rg.FindShortestPathGisei(start, rule.ShortcutPath[len(rule.ShortcutPath)-1])
-			if err == nil && len(pathStartToJ2.StationIDs) >= 2 {
-				revShortcut := reverseSlice(rule.ShortcutPath)
-				cand := append([]int(nil), pathStartToJ2.StationIDs...)
-				cand = append(cand, revShortcut[1:]...)
-				cands = append(cands, cand)
-			}
-		}
-	}
-
-	return cands
+func (u *SearchOptimalSplit) GetCheapestUnsplitSegments(start, end, months int) ([]SplitSegment, error) {
+	evaluator := PassSegmentEvaluator{graph: u.graph, calc: u.calc, rules: u.rules, bidirectional: true}
+	return evaluator.GetCheapestUnsplitSegments(start, end, months)
 }
 
 func containsPath(paths [][]int, target []int) bool {
@@ -783,24 +578,6 @@ func generateCombinations(candidates [][]SplitSegment) [][]SplitSegment {
 
 	helper(0, nil)
 	return result
-}
-
-func (u *SearchOptimalSplit) containsStation(path []int, stationID int) bool {
-	for _, id := range path {
-		if id == stationID {
-			return true
-		}
-	}
-	return false
-}
-
-func (u *SearchOptimalSplit) isOnDetourMiddle(stationID int, rule passdomain.ResolvedBypassRule) bool {
-	for i := 1; i < len(rule.DetourPath)-1; i++ {
-		if rule.DetourPath[i] == stationID {
-			return true
-		}
-	}
-	return false
 }
 
 func makeUniqueBidirectionalRules(rules []passdomain.ResolvedBypassRule) []passdomain.ResolvedBypassRule {

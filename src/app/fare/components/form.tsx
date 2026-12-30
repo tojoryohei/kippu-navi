@@ -69,7 +69,7 @@ import type {
   Line,
   TicketFareResult,
   PassFareResult,
-  TicketFareResponse,
+  FareResponse,
   IFormInput,
   PathStep,
   CalculationMode,
@@ -265,8 +265,12 @@ export default function Form({
   const formValues = useWatch({ control }) as FormValues;
 
   // React state hooks defined before workerRef / useEffect to satisfy ESLint variable declaration order
-  const [result, setResult] = useState<TicketFareResult | null>(null);
-  const [serverTime, setServerTime] = useState<number | null>(null);
+  const [ticketResult, setTicketResult] = useState<TicketFareResult | null>(
+    null,
+  );
+  const [calculationTimeMs, setCalculationTimeMs] = useState<number | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const calculationBusyRef = useRef(false);
   const [progress, setProgress] = useState<RouteCalculationProgress>({
@@ -298,9 +302,9 @@ export default function Form({
   );
   const passTabDisabled = isFarePage && !fareEditionSupportsPass(fareEdition);
 
-  const [resultPass, setResultPass] = useState<PassFareResult | null>(null);
-  const [correctedStartPass, setCorrectedStartPass] = useState<string>("");
-  const [correctedEndPass, setCorrectedEndPass] = useState<string>("");
+  const [passResult, setPassResult] = useState<PassFareResult | null>(null);
+  const passCorrectedStart = passResult?.correctedPath[0] ?? "";
+  const passCorrectedEnd = passResult?.correctedPath.at(-1) ?? "";
 
   // 種別・期間切り替え時は、入力済みの経路だけ再検証する。
   // 空フォームではNext.js版と同じくエラーを表示しない。
@@ -430,9 +434,9 @@ export default function Form({
     if (isLoading) workerRef.current?.restart();
     setIsLoading(false);
     calculationBusyRef.current = false;
-    setResult(null);
+    setTicketResult(null);
     setSplitResult(null);
-    setServerTime(null);
+    setCalculationTimeMs(null);
     setError(null);
     updateUrlAndState(pathname, "ticket");
   };
@@ -493,12 +497,11 @@ export default function Form({
       setIsLoading(true);
       setError(null);
 
-      setResult(null);
+      setTicketResult(null);
       setSplitResult(null);
-      setResultPass(null);
-      setCorrectedStartPass("");
-      setCorrectedEndPass("");
-      setServerTime(null);
+      setPassResult(null);
+
+      setCalculationTimeMs(null);
 
       // 検索実行時に URL にクエリパラメータ route / months を付与・更新
       // 候補と照合した送信値を共有URLにも使う。
@@ -691,13 +694,9 @@ export default function Form({
             setProgress(e.data as RouteCalculationProgress);
         } else if (type === "success_route_pass") {
           if (requestId === latestCalcIdRef.current) {
-            setResultPass(wResult as PassFareResult);
-            if (wResult.correctedPath) {
-              setCorrectedStartPass(wResult.correctedPath[0] || "");
-              setCorrectedEndPass(
-                wResult.correctedPath[wResult.correctedPath.length - 1] || "",
-              );
-            }
+            const response = wResult as FareResponse<PassFareResult>;
+            setPassResult(response.data);
+            setCalculationTimeMs(response.time);
           }
           setIsLoading(false);
           calculationBusyRef.current = false;
@@ -706,14 +705,14 @@ export default function Form({
           type === "success_route_split_pass"
         ) {
           setSplitResult(wResult.data as SplitFareResult);
-          setServerTime(wResult.time);
+          setCalculationTimeMs(wResult.time);
           setIsLoading(false);
           calculationBusyRef.current = false;
         } else if (type === "success_route_ticket") {
           if (requestId === latestCalcIdRef.current) {
-            const ticketResult = wResult as TicketFareResponse;
-            setResult(ticketResult.data);
-            setServerTime(ticketResult.time);
+            const response = wResult as FareResponse<TicketFareResult>;
+            setTicketResult(response.data);
+            setCalculationTimeMs(response.time);
           }
           setIsLoading(false);
           calculationBusyRef.current = false;
@@ -797,11 +796,11 @@ export default function Form({
     } else {
       replace([{ viaLine: null, destinationStation: null }]);
       setTimeout(() => {
-        setResult(null);
+        setTicketResult(null);
         setSplitResult(null);
-        setResultPass(null);
+        setPassResult(null);
         setError(null);
-        setServerTime(null);
+        setCalculationTimeMs(null);
       }, 0);
     }
 
@@ -946,12 +945,12 @@ export default function Form({
               candidateCount: splitResult.results.length,
             });
           lastTrackedSearch.current = currentSearchKey;
-        } else if (result) {
+        } else if (ticketResult) {
           const runTracking = () => {
             if (context)
               captureSuccessfulSearch(context, {
-                totalFareYen: result.fare,
-                distanceKm: result.totalEigyoKilo / 10,
+                totalFareYen: ticketResult.totalAmount,
+                distanceKm: ticketResult.totalEigyoKilo / 10,
               });
           };
 
@@ -964,15 +963,12 @@ export default function Form({
           lastTrackedSearch.current = currentSearchKey;
         }
         // 2. 定期券の計算結果が返ってきた場合
-        else if (resultPass) {
+        else if (passResult) {
           const runTracking = () => {
             if (context)
               captureSuccessfulSearch(context, {
-                totalFareYen:
-                  resultPass.fare +
-                  resultPass.barrierFreeFee +
-                  resultPass.charge,
-                distanceKm: resultPass.totalEigyoKilo / 10,
+                totalFareYen: passResult.totalAmount,
+                distanceKm: passResult.totalEigyoKilo / 10,
               });
           };
 
@@ -1001,7 +997,7 @@ export default function Form({
         }
       }
     }
-  }, [result, resultPass, splitResult, error, isLoading, getValues]);
+  }, [ticketResult, passResult, splitResult, error, isLoading, getValues]);
 
   const currentType = selectedPeriod;
   const calculateButtonLabel = isRouteSplit
@@ -1011,13 +1007,12 @@ export default function Form({
 
   const handleEditionChange = (edition: FareEdition) => {
     setFareEdition(edition);
-    setResult(null);
+    setTicketResult(null);
     setSplitResult(null);
-    setResultPass(null);
-    setCorrectedStartPass("");
-    setCorrectedEndPass("");
+    setPassResult(null);
+
     setError(null);
-    setServerTime(null);
+    setCalculationTimeMs(null);
     if (!fareEditionSupportsPass(edition) && pathname === "/fare/pass") {
       setSelectedPeriod("ticket");
       updateUrlAndState("/fare/ticket", "ticket", undefined, edition);
@@ -1028,13 +1023,12 @@ export default function Form({
 
   const handleTabChange = (tab: "ticket" | "pass") => {
     if (tab === "pass" && passTabDisabled) return;
-    setResult(null);
+    setTicketResult(null);
     setSplitResult(null);
-    setResultPass(null);
-    setCorrectedStartPass("");
-    setCorrectedEndPass("");
+    setPassResult(null);
+
     setError(null);
-    setServerTime(null);
+    setCalculationTimeMs(null);
 
     const nextPath = isRouteSplit
       ? tab === "ticket"
@@ -1058,13 +1052,12 @@ export default function Form({
     setSelectedPeriod(period);
     setValue("searchType", period);
     refreshValidationForTypeChange();
-    setResult(null);
+    setTicketResult(null);
     setSplitResult(null);
-    setResultPass(null);
-    setCorrectedStartPass("");
-    setCorrectedEndPass("");
+    setPassResult(null);
+
     setError(null);
-    setServerTime(null);
+    setCalculationTimeMs(null);
     // 準備済みの期間切り替えは、従来どおり選択した期間で再計算する。
     const values = getValues();
     if (
@@ -1670,8 +1663,8 @@ export default function Form({
 
       <div className={isRouteSplit ? "my-8" : "my-8 p-4"}>
         <p className="min-h-4 text-right text-xs text-gray-400">
-          {!isLoading && serverTime != null
-            ? `計算時間: ${serverTime}ms`
+          {!isLoading && calculationTimeMs != null
+            ? `計算時間: ${calculationTimeMs.toFixed(1)}ms`
             : null}
         </p>
         {isLoading &&
@@ -1703,15 +1696,15 @@ export default function Form({
             searchedTypeLabel={isPassPage ? "定期券" : "乗車券"}
           />
         )}
-        {!isLoading && result && (
+        {!isLoading && ticketResult && (
           <div>
             <h2 className="pt-5 text-2xl border-t">計算結果</h2>
             <div className="flex justify-between items-center my-3 gap-2">
               <div className="flex-1 text-right">
                 <div
-                  className={`font-bold flex justify-around flex-wrap ${result.departureStation.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
+                  className={`font-bold flex justify-around flex-wrap ${ticketResult.departureStation.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
                 >
-                  {result.departureStation.split("").map((char, idx) => (
+                  {ticketResult.departureStation.split("").map((char, idx) => (
                     <span key={idx}>{char}</span>
                   ))}
                 </div>
@@ -1724,9 +1717,9 @@ export default function Form({
 
               <div className="flex-1 text-left text-wrap">
                 <div
-                  className={`font-bold flex justify-around flex-wrap ${result.arrivalStation.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
+                  className={`font-bold flex justify-around flex-wrap ${ticketResult.arrivalStation.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
                 >
-                  {result.arrivalStation.split("").map((char, idx) => (
+                  {ticketResult.arrivalStation.split("").map((char, idx) => (
                     <span key={idx}>{char}</span>
                   ))}
                 </div>
@@ -1734,48 +1727,51 @@ export default function Form({
             </div>
             <span>
               経由：
-              {result.printedViaLines.length === 0
+              {ticketResult.printedViaLines.length === 0
                 ? "ーーー"
-                : result.printedViaLines.join("・")}
+                : ticketResult.printedViaLines.join("・")}
             </span>
             <div className="flex justify-between items-start mt-2 gap-2">
               <div className="min-w-0">
-                <div>{result.validDays + " 日間有効"}</div>
-                {result.stopoverRestriction && (
+                <div>{ticketResult.validDays + " 日間有効"}</div>
+                {ticketResult.stopoverRestriction && (
                   <div className="ml-3 shrink-0">
-                    {result.stopoverRestriction}
+                    {ticketResult.stopoverRestriction}
                   </div>
                 )}
               </div>
               <div className="shrink-0 text-right">
                 <div className="text-xl">
-                  ¥{result.fare > 0 ? result.fare.toLocaleString() : "***"}
+                  ¥
+                  {ticketResult.totalAmount > 0
+                    ? ticketResult.totalAmount.toLocaleString()
+                    : "***"}
                 </div>
-                {result.appliedDiscount && (
-                  <div>{ticketDiscountLabel(result.appliedDiscount)}</div>
+                {ticketResult.appliedDiscount && (
+                  <div>{ticketDiscountLabel(ticketResult.appliedDiscount)}</div>
                 )}
               </div>
             </div>
             <RouteDistanceTable
               title="入力経路"
-              distances={result.inputDistances}
+              distances={ticketResult.inputDistances}
             />
             <RouteDistanceTable
               title="計算結果"
-              distances={result.correctedDistances}
+              distances={ticketResult.correctedDistances}
             />
           </div>
         )}
 
-        {!isLoading && resultPass && (
+        {!isLoading && passResult && (
           <div>
             <h2 className="pt-5 text-2xl border-t">計算結果</h2>
             <div className="flex justify-between items-center my-3 gap-2">
               <div className="flex-1 text-right">
                 <div
-                  className={`font-bold flex justify-around flex-wrap ${correctedStartPass.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
+                  className={`font-bold flex justify-around flex-wrap ${passCorrectedStart.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
                 >
-                  {correctedStartPass.split("").map((char, idx) => (
+                  {passCorrectedStart.split("").map((char, idx) => (
                     <span key={idx}>{char}</span>
                   ))}
                 </div>
@@ -1787,9 +1783,9 @@ export default function Form({
 
               <div className="flex-1 text-left text-wrap">
                 <div
-                  className={`font-bold flex justify-around flex-wrap ${correctedEndPass.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
+                  className={`font-bold flex justify-around flex-wrap ${passCorrectedEnd.length > 6 ? "text-lg sm:text-xl" : "text-2xl"}`}
                 >
-                  {correctedEndPass.split("").map((char, idx) => (
+                  {passCorrectedEnd.split("").map((char, idx) => (
                     <span key={idx}>{char}</span>
                   ))}
                 </div>
@@ -1797,10 +1793,10 @@ export default function Form({
             </div>
             <span>
               経由：
-              {!resultPass.printedViaLines ||
-              resultPass.printedViaLines.length === 0
+              {!passResult.printedViaLines ||
+              passResult.printedViaLines.length === 0
                 ? "ーーー"
-                : resultPass.printedViaLines.join("・")}
+                : passResult.printedViaLines.join("・")}
             </span>
             <span className="flex justify-between items-center mt-2">
               <span>
@@ -1809,21 +1805,16 @@ export default function Form({
                 ] || 1) + " 箇月有効"}
               </span>
               <span className="text-xl">
-                ¥
-                {(
-                  resultPass.fare +
-                  resultPass.barrierFreeFee +
-                  resultPass.charge
-                ).toLocaleString()}
+                ¥{passResult.totalAmount.toLocaleString()}
               </span>
             </span>
             <RouteDistanceTable
               title="入力経路"
-              distances={resultPass.inputDistances}
+              distances={passResult.inputDistances}
             />
             <RouteDistanceTable
               title="計算結果"
-              distances={resultPass.correctedDistances}
+              distances={passResult.correctedDistances}
             />
           </div>
         )}

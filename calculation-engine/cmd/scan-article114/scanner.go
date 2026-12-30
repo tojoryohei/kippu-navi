@@ -121,7 +121,7 @@ type article114Candidate struct {
 }
 
 type candidateEvaluator interface {
-	ExecuteWithMode([]int, int, string) (*ticketusecase.CalculationResult, []int, error)
+	ExecuteWithMode([]int, string) (*ticketusecase.CalculationResult, []int, error)
 }
 
 type scanStats struct {
@@ -731,7 +731,7 @@ func evaluateFare(evaluator candidateEvaluator, cache map[string]fareEvaluation,
 			return result.amount, result.err
 		}
 	}
-	result, _, err := evaluator.ExecuteWithMode(path, 0, "uncorrect")
+	result, _, err := evaluator.ExecuteWithMode(path, "uncorrect")
 	amount := 0
 	if err == nil {
 		amount = result.TotalAmount()
@@ -788,7 +788,7 @@ func buildEvaluator(full *graph.RailwayGraph, zones *ticketgraphio.SpecialZoneRe
 		return nil, err
 	}
 	trainSpecific := fare.NewTrainSpecificSectionCalculator()
-	calc := ticketusecase.NewCalculateAmount(fareReg, addons, trainSpecific, specific, adjusted, nil, full, routes)
+	calc := ticketusecase.NewCalculateAmount(full, fareReg, addons, trainSpecific, specific, adjusted, nil, routes)
 	applier := ticketusecase.NewSpecialZoneApplier(full, zones)
 	return ticketusecase.NewTicketSegmentEvaluator(calc, applier, ticketusecase.NewPostZoneCleanupCorrector(), zones, full), nil
 }
@@ -816,6 +816,7 @@ func newScanData() (*scanData, error) {
 	if err := full.Validate(); err != nil {
 		return nil, err
 	}
+	full.AssignGroupIDs()
 	fareReg, err := ticketFareRegistry()
 	if err != nil {
 		return nil, err

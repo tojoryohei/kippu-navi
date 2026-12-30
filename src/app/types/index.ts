@@ -50,6 +50,7 @@ export interface CompanyDistance {
 }
 
 export interface TicketFareResult extends FareCalculationSummary {
+  totalAmount: number;
   inputDistances: CompanyDistance[];
   correctedDistances: CompanyDistance[];
   discountApplied: boolean;
@@ -62,6 +63,7 @@ export interface TicketFareResult extends FareCalculationSummary {
 }
 
 export interface PassFareResult extends FareCalculationSummary {
+  totalAmount: number;
   inputDistances: CompanyDistance[];
   correctedDistances: CompanyDistance[];
   fare: number;
@@ -70,8 +72,8 @@ export interface PassFareResult extends FareCalculationSummary {
   correctedPath: string[];
 }
 
-export interface TicketFareResponse {
-  data: TicketFareResult;
+export interface FareResponse<T> {
+  data: T;
   time: number;
 }
 
@@ -125,6 +127,7 @@ export interface SplitCalculationSegment {
   path: string[];
   via: string[];
   totalEigyoKilo: number;
+  totalAmount: number;
   result?: SplitCalculationBreakdown;
 }
 

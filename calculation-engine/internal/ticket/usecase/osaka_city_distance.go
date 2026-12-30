@@ -50,12 +50,12 @@ func (s *routeSummary) deductOsakaZoneDistance(eigyo, gisei domain.DeciKilo) err
 		return fmt.Errorf("大阪発着ゾーンの距離控除: 不正な集計")
 	}
 	west := &s.statsByCompany[domain.JRWest]
-	if s.totalEigyo < eigyo || s.totalGisei < gisei || s.totalPathEigyo < eigyo || west.eigyo < eigyo || west.gisei < gisei {
+	if s.jrEigyo < eigyo || s.jrGisei < gisei || s.totalEigyo < eigyo || west.eigyo < eigyo || west.gisei < gisei {
 		return fmt.Errorf("大阪発着ゾーンの距離控除: 控除距離が集計距離を超えています")
 	}
+	s.jrEigyo -= eigyo
+	s.jrGisei -= gisei
 	s.totalEigyo -= eigyo
-	s.totalGisei -= gisei
-	s.totalPathEigyo -= eigyo
 	west.eigyo -= eigyo
 	west.gisei -= gisei
 	return nil

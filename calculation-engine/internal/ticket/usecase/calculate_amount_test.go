@@ -50,9 +50,9 @@ func TestCalculateAmount_Execute(t *testing.T) {
 
 	adjustedMatcher := fare.NewPathMatcher()
 
-	addonReg := fare.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
 	privateReg, _ := fareio.NewPrivateFareRegistry()
-	calc := usecase.NewCalculateAmount(reg, addonReg, trainSpecificCalc, specificMatcher, adjustedMatcher, privateReg, g, nil)
+	calc := usecase.NewCalculateAmount(g, reg, addonFareReg, trainSpecificCalc, specificMatcher, adjustedMatcher, privateReg, nil)
 
 	t.Run("特定区間運賃に合致", func(t *testing.T) {
 		res, err := calc.Execute([]int{id("X"), id("Y")})
@@ -89,11 +89,14 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		if got := res.Distances[domain.JRCentral]; got.EigyoKilo != 89 || got.GiseiKilo != 77 {
 			t.Errorf("北新地ルール適用後は営業キロ89・換算キロ77を期待しましたが、実際は%+vでした", got)
 		}
-		if res.TotalEigyoKilo != 89 {
-			t.Errorf("JR実経路の営業キロ合計は89を期待しましたが、実際は%dでした", res.TotalEigyoKilo)
+		if res.JRGiseiKilo != 77 || res.TotalGiseiKilo != 77 {
+			t.Errorf("換算キロの集計が不正です: %+v", res)
 		}
-		if res.TotalPathEigyoKilo != 89 {
-			t.Errorf("実経路全体の営業キロ合計は89を期待しましたが、実際は%dでした", res.TotalPathEigyoKilo)
+		if res.JREigyoKilo != 89 {
+			t.Errorf("JR実経路の営業キロ合計は89を期待しましたが、実際は%dでした", res.JREigyoKilo)
+		}
+		if res.TotalEigyoKilo != 89 {
+			t.Errorf("実経路全体の営業キロ合計は89を期待しましたが、実際は%dでした", res.TotalEigyoKilo)
 		}
 	})
 
@@ -109,8 +112,11 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		if res.Fare != 850 {
 			t.Errorf("期待値 850 (JR 330 + 私鉄 520), 実際 %d", res.Fare)
 		}
-		if res.TotalEigyoKilo != 200 {
-			t.Errorf("JR区間の営業キロ合計は200を期待しましたが、実際は%dでした", res.TotalEigyoKilo)
+		if res.TotalGiseiKilo != 423 || res.JRGiseiKilo != 200 || res.TotalEigyoKilo != 423 || res.Distances[domain.Other].EigyoKilo != 223 {
+			t.Errorf("私鉄22.3kmを含む全経路は42.3km、実際は%+v", res)
+		}
+		if res.JREigyoKilo != 200 {
+			t.Errorf("JR区間の営業キロ合計は200を期待しましたが、実際は%dでした", res.JREigyoKilo)
 		}
 	})
 
@@ -146,8 +152,8 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if raw.TotalEigyoKilo != 30 {
-			t.Fatalf("補正前の距離 = %d、期待値30", raw.TotalEigyoKilo)
+		if raw.JREigyoKilo != 30 {
+			t.Fatalf("補正前の距離 = %d、期待値30", raw.JREigyoKilo)
 		}
 
 		corrected, err := corrector.Correct([]int{id("T1"), id("T2"), id("T3"), id("T4")}, g)
@@ -161,8 +167,8 @@ func TestCalculateAmount_Execute(t *testing.T) {
 
 		// 経路が [T1, T2, TX, T3, T4] に補正されて運賃計算に使われているはず
 		// 運賃のキロ程は補正後の (10 + 2 + 3 + 10 = 25km) で計算される
-		if res.TotalEigyoKilo != 25 {
-			t.Errorf("営業キロ合計は25を期待しましたが、実際は%dでした", res.TotalEigyoKilo)
+		if res.JREigyoKilo != 25 {
+			t.Errorf("営業キロ合計は25を期待しましたが、実際は%dでした", res.JREigyoKilo)
 		}
 	})
 
@@ -229,8 +235,8 @@ func TestCalculateAmount_Execute(t *testing.T) {
 
 		// 迂回経路(錦糸町〜品川: 20km)が最短(錦糸町〜品川: 9km)に補正されるため、
 		// 運賃計算キロは 20(千葉〜錦糸町) + 9(最短) + 20(品川〜横浜) = 49km (490デシキロ)
-		if res.TotalEigyoKilo != 490 {
-			t.Errorf("営業キロ合計は490を期待しましたが、実際は%dでした", res.TotalEigyoKilo)
+		if res.JREigyoKilo != 490 {
+			t.Errorf("営業キロ合計は490を期待しましたが、実際は%dでした", res.JREigyoKilo)
 		}
 	})
 }

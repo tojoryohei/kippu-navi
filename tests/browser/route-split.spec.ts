@@ -97,11 +97,12 @@ async function lastResult(page: Page, type: string) {
     ).routeTestReplies;
     return replies.filter((reply) => reply.type === type).at(-1)?.result;
   }, type) as Promise<{
-    fare: number;
-    barrierFreeFee: number;
-    charge: number;
+    time: number;
     data: {
       fare: number;
+      totalAmount: number;
+      barrierFreeFee: number;
+      charge: number;
       replacements?: { from: string; to: string; status: string }[];
       normal: { fare: number };
       results: { totalFare: number; segments: unknown[] }[];
@@ -305,9 +306,11 @@ test("経路入力検索定期券 6箇月 normal: 運賃計算と同じ金額を
   ).toHaveCount(0);
   await page.goto(`/split/route/pass?${query}`);
   const result = await lastResult(page, "success_route_split_pass");
-  expect(result.data.normal.fare).toBe(
-    fare.fare + fare.barrierFreeFee + fare.charge,
+  expect(fare.time).toBeGreaterThanOrEqual(0);
+  expect(fare.data.totalAmount).toBe(
+    fare.data.fare + fare.data.barrierFreeFee + fare.data.charge,
   );
+  expect(result.data.normal.fare).toBe(fare.data.totalAmount);
   expect(result.data.results).toHaveLength(1);
   expect(result.data.results[0].totalFare).toBe(result.data.normal.fare);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -732,7 +735,7 @@ test("追加パターンの件数と再計算", async ({ page }) => {
               path: ["新茂原", "茂原"],
               via: ["外房"],
               totalEigyoKilo: 29,
-              result: { Fare: 150, BarrierFreeFee: 0 },
+              totalAmount: 150,
             },
           ],
         };
@@ -742,7 +745,7 @@ test("追加パターンの件数と再計算", async ({ page }) => {
           this.onmessage?.(
             new MessageEvent("message", {
               data: {
-                type: "success",
+                type: "success_optimal_split_ticket",
                 requestId: message.payload.requestId,
                 result: {
                   normal,

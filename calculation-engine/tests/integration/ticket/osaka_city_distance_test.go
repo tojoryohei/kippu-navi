@@ -48,7 +48,7 @@ func TestOsakaCityDistanceWithoutVirtualEdge(t *testing.T) {
 			}
 			for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
 				t.Run(tt.name+"/"+names[0]+"/"+mode, func(t *testing.T) {
-					result, final, err := evaluator.ExecuteWithMode(path, 0, mode)
+					result, final, err := evaluator.ExecuteWithMode(path, mode)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -74,7 +74,7 @@ func TestOsakaCityDistanceWithoutVirtualEdge(t *testing.T) {
 					if mode == "uncorrect" {
 						deduction = 0
 					}
-					if result.TotalEigyoKilo != raw.TotalEigyoKilo-deduction || result.TotalPathEigyoKilo != raw.TotalPathEigyoKilo-deduction {
+					if result.JREigyoKilo != raw.JREigyoKilo-deduction || result.TotalEigyoKilo != raw.TotalEigyoKilo-deduction {
 						t.Fatalf("距離: 結果=%+v raw=%+v deduction=%d", result, raw, deduction)
 					}
 				})

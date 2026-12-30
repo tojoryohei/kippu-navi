@@ -12,8 +12,8 @@ func TestCalculateJointFare(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		totalEigyo    domain.DeciKilo
-		totalGisei    domain.DeciKilo
+		jrEigyo       domain.DeciKilo
+		jrGisei       domain.DeciKilo
 		totalLineType domain.LineType
 		components    []fare.JointFareComponent
 		want          int
@@ -21,8 +21,8 @@ func TestCalculateJointFare(t *testing.T) {
 	}{
 		{
 			name:          "本州内（東海・西日本）またがり: 加算なし",
-			totalEigyo:    domain.DeciKilo(505), // 50.5km -> 51km
-			totalGisei:    domain.DeciKilo(505),
+			jrEigyo:       domain.DeciKilo(505), // 50.5km -> 51km
+			jrGisei:       domain.DeciKilo(505),
 			totalLineType: domain.LineTypeTrunkOnly,
 			components: []fare.JointFareComponent{
 				{CompanyID: domain.JRCentral, LineType: domain.LineTypeTrunkOnly, EigyoKilo: domain.DeciKilo(200), GiseiKilo: domain.DeciKilo(200)},
@@ -33,8 +33,8 @@ func TestCalculateJointFare(t *testing.T) {
 		},
 		{
 			name:          "東日本またがり（加算あり）",
-			totalEigyo:    domain.DeciKilo(2005), // 200.5km -> 201km
-			totalGisei:    domain.DeciKilo(2005),
+			jrEigyo:       domain.DeciKilo(2005), // 200.5km -> 201km
+			jrGisei:       domain.DeciKilo(2005),
 			totalLineType: domain.LineTypeTrunkOnly,
 			components: []fare.JointFareComponent{
 				{CompanyID: domain.JRCentral, LineType: domain.LineTypeTrunkOnly, EigyoKilo: domain.DeciKilo(1000), GiseiKilo: domain.DeciKilo(1000)},
@@ -50,7 +50,7 @@ func TestCalculateJointFare(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := fare.CalculateJointFare(r, tt.totalEigyo, tt.totalGisei, tt.totalLineType, tt.components)
+			got, err := fare.CalculateJointFare(r, tt.jrEigyo, tt.jrGisei, tt.totalLineType, tt.components)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CalculateJointFare() エラー = %v, エラー発生の期待値 %v", err, tt.wantErr)
 				return

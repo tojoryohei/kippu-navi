@@ -226,7 +226,7 @@ func TestDisconnectedSearchPreservesNoPathError(t *testing.T) {
 	if !errors.Is(err, domain.ErrNoPathExists) || notified {
 		t.Fatalf("err=%v, notified=%v", err, notified)
 	}
-	_, err = search.GetCheapestTicketSegments(a, d)
+	_, err = search.GetCheapestUnsplitSegments(a, d)
 	if !errors.Is(err, domain.ErrNoPathExists) {
 		t.Fatalf("分割前のエラー=%v", err)
 	}
@@ -252,7 +252,7 @@ func TestSplitUsesFareInTravelDirection(t *testing.T) {
 	}
 }
 
-func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
+func TestCalculateUnsplitFareComparesCandidatesInCheapestMode(t *testing.T) {
 	old := waypointGroups
 	waypointGroups = func() []WaypointGroup {
 		return []WaypointGroup{{Via: []string{"X"}, A: []string{"A"}, B: []string{"新茂原"}}}
@@ -280,7 +280,7 @@ func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
 	search := NewSearchOptimalSplit(g, calculator.evaluator, calculator.zones)
 	a, _ := g.GetID("A")
 
-	fare, result, err := search.CalculateUnsplitTicket(a, b, calculator)
+	fare, result, err := search.CalculateUnsplitFare(a, b, calculator)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestCalculateUnsplitTicketComparesCandidatesInCheapestMode(t *testing.T) {
 		t.Fatalf("分割前の券面 = %+v", fare)
 	}
 
-	segments, err := search.GetCheapestTicketSegments(a, b)
+	segments, err := search.GetCheapestUnsplitSegments(a, b)
 	if err != nil || len(segments) != 1 || segments[0].Result.TotalAmount() != 400 {
 		t.Fatalf("分割区間の評価 = %+v, %v", segments, err)
 	}
@@ -440,7 +440,7 @@ func TestUnregisteredEqualFareDetourRestoredOnlyForDisplay(t *testing.T) {
 	if w.DFSPaths() != before {
 		t.Fatal("同額の別経路を事前計算で探索しました")
 	}
-	segments, err := search.GetCheapestTicketSegments(a, b)
+	segments, err := search.GetCheapestUnsplitSegments(a, b)
 	if err != nil || len(segments) != 2 {
 		t.Fatalf("経路数=%d err=%v", len(segments), err)
 	}

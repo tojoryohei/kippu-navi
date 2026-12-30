@@ -26,7 +26,7 @@ func pricingTestCalculator(t testing.TB, g *graph.RailwayGraph, prices map[strin
 		}
 	}
 	zones := &graphio.SpecialZoneRegistry{StationToZones: map[string][]ticketdomain.SpecialZone{}}
-	calc := NewCalculateAmount(fare.NewRegistry(), nil, fare.NewTrainSpecificSectionCalculator(), matcher, nil, nil, g, nil)
+	calc := NewCalculateAmount(g, fare.NewRegistry(), nil, fare.NewTrainSpecificSectionCalculator(), matcher, nil, nil, nil)
 	evaluator := NewTicketSegmentEvaluator(calc, NewSpecialZoneApplier(g, zones), nil, zones, g)
 	return NewRouteTicketCalculator(g, NewPipelineCorrector(), evaluator, nil, zones)
 }
@@ -141,9 +141,9 @@ func TestPricingFirstExtensionBeyondTenStations(t *testing.T) {
 	}
 	input := []int{g.GetOrAddID("0"), g.GetOrAddID("1")}
 	got, err := firstPricingExtension(input, g, extendDestination, 120, (TicketPricingOptions{}).discountEligibilityKilo, nil, func(p []int) (*pricedRouteCandidate, error) {
-		return &pricedRouteCandidate{result: &CalculationResult{TotalEigyoKilo: domain.DeciKilo((len(p) - 1) * 10)}}, nil
+		return &pricedRouteCandidate{result: &CalculationResult{JREigyoKilo: domain.DeciKilo((len(p) - 1) * 10)}}, nil
 	})
-	if err != nil || got == nil || got.result.TotalEigyoKilo != 130 {
+	if err != nil || got == nil || got.result.JREigyoKilo != 130 {
 		t.Fatalf("結果=%+v、エラー=%v", got, err)
 	}
 }

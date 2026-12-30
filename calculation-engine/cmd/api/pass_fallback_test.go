@@ -3,12 +3,11 @@ package main
 import (
 	"bytes"
 	"calculation-engine/internal/domain"
+	data "calculation-engine/internal/pass/data"
 	pd "calculation-engine/internal/pass/domain"
 	"calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	data "calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/handler"
-	"calculation-engine/internal/pass/optimizer"
 	"calculation-engine/internal/pass/usecase"
 	"encoding/binary"
 	"fmt"
@@ -27,6 +26,7 @@ func TestPassPrecomputedFallback(t *testing.T) {
 	for _, p := range [][2]int{{0, 1}, {1, 0}, {1, 2}, {2, 1}} {
 		g.AddEdge(pd.PassEdge{Edge: domain.Edge{FromID: p[0], ToID: p[1], EigyoKilo: 100, GiseiKilo: 100, Company: domain.JREast}, IsIcPassArea: true})
 	}
+	g.AssignGroupIDs()
 	ic, err := graph.NewIcPassGraph(g)
 	if err != nil {
 		t.Fatal(err)
@@ -42,8 +42,8 @@ func TestPassPrecomputedFallback(t *testing.T) {
 	}
 	reg.Register(domain.JREast, fare.NewEastCalculator(table, table))
 	reg.Register(domain.JRCentral, fare.NewStandardCalculator(table, table))
-	calc := usecase.NewCalculateAmount(g, reg, pd.NewAddonRegistry(), pd.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(table), fare.NewPathMatcher(), fare.NewPathMatcher(), nil)
-	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc)
+	calc := usecase.NewCalculateAmount(g, reg, fare.NewAddonRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(table), fare.NewPathMatcher(), fare.NewPathMatcher(), nil)
+
 	buf := new(bytes.Buffer)
 	buf.WriteString("SRVRBIN\x00")
 	write := func(v any) {
@@ -96,7 +96,7 @@ func TestPassPrecomputedFallback(t *testing.T) {
 			}
 			g.DistGisei = nil
 			ic.DistGisei = nil
-			baseFactory, icFactory := newPassSearchFactories(path, g, ic, split, nil)
+			baseFactory, icFactory := newPassSearchFactories(path, g, ic, calc, nil)
 			defer data.ClosePrecomputedFares()
 			if got := len(g.DistGisei) > 0 && len(ic.DistGisei) > 0; got != (tc.name == "valid") {
 				t.Fatalf("距離テーブルの設定状態=%v", got)

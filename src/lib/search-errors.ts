@@ -24,6 +24,8 @@ export type SearchErrorCode =
 const DUPLICATE_ROUTE_ERROR = "経路が重複しています。";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
+const INVALID_EDGE_ERROR =
+  "指定された経路に直接つながっていない駅があります。経路を確認してください。";
 const PATH_NOT_FOUND_ERROR = "経路が見つかりませんでした";
 const DISCONNECTED_ROUTE_ERROR =
   "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。";
@@ -42,7 +44,11 @@ export function classifyCalculationError(
   if (message === COMMUNICATION_RETRY_MESSAGE)
     return "communication_retry_required";
   if (message === DUPLICATE_ROUTE_ERROR) return "duplicate_route";
-  if (message === INVALID_REQUEST_INTERVAL_ERROR) return "path_invalid";
+  if (
+    message === INVALID_REQUEST_INTERVAL_ERROR ||
+    message === INVALID_EDGE_ERROR
+  )
+    return "path_invalid";
   if (message === PATH_NOT_FOUND_ERROR || message === DISCONNECTED_ROUTE_ERROR)
     return "path_invalid";
   if (message.includes(UNREGISTERED_FARE_ERROR)) return "fare_unregistered";

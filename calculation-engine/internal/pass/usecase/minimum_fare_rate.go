@@ -68,7 +68,7 @@ func (u *CalculateAmount) computeMinimumRates() ([3]FareRate, error) {
 	// 登録経路はバリアフリー料金を含む実際の発売額で比較する。
 	for _, matcher := range []*fare.PathMatcher{u.specificFarePathMatcher, u.adjustedFarePathMatcher} {
 		for path, price := range matcher.Paths {
-			summary, err := u.analyzePath(path)
+			summary, err := analyzePath(u.graph, path)
 			if err != nil {
 				return rates, err
 			}

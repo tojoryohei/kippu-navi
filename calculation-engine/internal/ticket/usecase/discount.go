@@ -94,7 +94,7 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 	if base.connection != nil && base.connection.ordinaryFare.adult > 0 && (o.DiscountID == "west50" || o.DiscountID == "east40") {
 		o.DiscountID = "none"
 	}
-	jr := base.JRFare + base.BarrierFreeFee + base.AddonFee
+	jr := base.JRFare + base.BarrierFreeFee
 	private := 0
 	if o.PassengerType == "child" {
 		jr = jr / 20 * 10
@@ -127,14 +127,14 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 	}
 	// 料金は上記で合算・端数整理済み。TotalAmountで二重加算しない。
 	res.BarrierFreeFee = 0
-	res.AddonFee = 0
+	res.TrainSpecificAddon = 0
 	return &res
 }
 
 // discountEligibilityKilo は割引の距離条件に用いる営業キロを返す。
 func (o TicketPricingOptions) discountEligibilityKilo(base *CalculationResult) domain.DeciKilo {
 	if o.DiscountID == "disability" {
-		return base.TotalPathEigyoKilo
+		return base.TotalEigyoKilo
 	}
-	return base.TotalEigyoKilo
+	return base.JREigyoKilo
 }

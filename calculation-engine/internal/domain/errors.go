@@ -6,6 +6,8 @@ import "errors"
 const DisconnectedRouteErrorMessage = "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。"
 
 var (
+	ErrEdgeNotFound = errors.New("駅間に直接のエッジがありません")
+
 	// ErrInvalidMonths は不正な月数が指定された場合のエラーです。
 	ErrInvalidMonths = errors.New("不正な月数です（1, 3, 6のいずれかを指定してください）")
 

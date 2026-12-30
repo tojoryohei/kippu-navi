@@ -24,12 +24,12 @@ func NewRegistry() (*Registry, error) {
 }
 
 func newRegistry(specificJSON, adjustedJSON []byte) (*Registry, error) {
-	sf, err := loadPathAndFare(specificJSON)
+	sf, err := loadPathAndFares(specificJSON)
 	if err != nil {
 		return nil, fmt.Errorf("特定区間運賃の読み込みに失敗しました: %w", err)
 	}
 
-	af, err := loadPathAndFare(adjustedJSON)
+	af, err := loadPathAndFares(adjustedJSON)
 	if err != nil {
 		return nil, fmt.Errorf("調整区間運賃の読み込みに失敗しました: %w", err)
 	}

@@ -16,11 +16,11 @@ func TestAutomaticSplitWithAndWithoutTable(t *testing.T) {
 	// CIでは表を生成しない場合も、端末と同じ探索と券面の復元を検証する。
 	var fares []int32
 	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
-		table, distances, size, err := data.LoadPrecomputedTicketFares(file)
+		table, distances, size, err := data.LoadPrecomputedFares(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer data.ClosePrecomputedTicketFares()
+		defer data.ClosePrecomputedFares()
 		if n != int(size) {
 			t.Fatal("事前計算表の駅数が一致しません")
 		}
@@ -87,7 +87,7 @@ func TestAutomaticSplitWithAndWithoutTable(t *testing.T) {
 					a := path[i]
 					key := [2]int{a, b}
 					if _, ok := amounts[key]; !ok {
-						options, err := search.GetCheapestTicketSegments(a, b)
+						options, err := search.GetCheapestUnsplitSegments(a, b)
 						if err != nil || len(options) == 0 {
 							t.Fatalf("%v: %v", key, err)
 						}

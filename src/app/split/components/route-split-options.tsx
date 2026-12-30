@@ -40,9 +40,7 @@ export function useRouteSplitCandidates(
       if (event.data.type === "success_route_split_candidates")
         setCandidates({
           key,
-          names: Array.isArray(event.data.result)
-            ? event.data.result
-            : event.data.result.names,
+          names: event.data.result.names,
         });
       else if (event.data.type === "error")
         setCandidates({ key, names: [], error: event.data.error });

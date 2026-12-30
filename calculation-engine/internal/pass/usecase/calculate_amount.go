@@ -15,8 +15,8 @@ import (
 type CalculateAmount struct {
 	graph                   graph.Graph
 	reg                     *fare.Registry
-	addonFareReg            *passdomain.AddonRegistry
-	addonChargeReg          *passdomain.AddonRegistry
+	addonFareReg            *fare.AddonRegistry
+	addonChargeReg          *fare.AddonRegistry
 	trainSpecificCalc       *fare.TrainSpecificSectionCalculator
 	specificFarePathMatcher *fare.PathMatcher
 	adjustedFarePathMatcher *fare.PathMatcher
@@ -29,8 +29,8 @@ type CalculateAmount struct {
 func NewCalculateAmount(
 	g graph.Graph,
 	reg *fare.Registry,
-	addonFareReg *passdomain.AddonRegistry,
-	addonChargeReg *passdomain.AddonRegistry,
+	addonFareReg *fare.AddonRegistry,
+	addonChargeReg *fare.AddonRegistry,
 	trainSpecificCalc *fare.TrainSpecificSectionCalculator,
 	specificFarePathMatcher *fare.PathMatcher,
 	adjustedFarePathMatcher *fare.PathMatcher,
@@ -74,6 +74,10 @@ type routeSummary struct {
 
 // CalculationResult は、運賃と料金の計算結果の内訳を保持します。
 type CalculationResult struct {
+	JREigyoKilo    domain.DeciKilo `json:"-"`
+	JRGiseiKilo    domain.DeciKilo `json:"-"`
+	TotalGiseiKilo domain.DeciKilo `json:"-"`
+	Distances      RouteDistances  `json:"-"`
 	Fare           int             // 運賃（基本運賃＋加算運賃）
 	BarrierFreeFee int             // 鉄道バリアフリー料金
 	Charge         int             // 料金（博多南線などの特急料金等）
@@ -85,7 +89,10 @@ func (r *CalculationResult) TotalAmount() int {
 	return r.Fare + r.BarrierFreeFee + r.Charge
 }
 
-func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
+func analyzePath(g graph.Graph, path []int) (*routeSummary, error) {
+	if len(path) < 2 {
+		return nil, domain.ErrInvalidPath
+	}
 	summary := &routeSummary{
 		edges: make([]*domain.Edge, 0, len(path)-1),
 	}
@@ -96,7 +103,7 @@ func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
 
 		// エッジを検索
 		var edge *domain.Edge
-		edges := u.graph.GetEdges(fromID)
+		edges := g.GetEdges(fromID)
 		for j := range edges {
 			if edges[j].ToID == toID {
 				edge = &edges[j].Edge
@@ -104,7 +111,7 @@ func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
 			}
 		}
 		if edge == nil {
-			return nil, fmt.Errorf("analyzePath: %w: ID %d -> ID %d", graph.ErrEdgeNotFound, fromID, toID)
+			return nil, fmt.Errorf("analyzePath: %w: %s(%d) -> %s(%d)", domain.ErrEdgeNotFound, g.GetName(fromID), fromID, g.GetName(toID), toID)
 		}
 		summary.edges = append(summary.edges, edge)
 
@@ -145,12 +152,21 @@ func (u *CalculateAmount) Execute(path []int, months int) (*CalculationResult, e
 	}
 
 	// 経路情報の集計
-	summary, err := u.analyzePath(path)
+	summary, err := analyzePath(u.graph, path)
 	if err != nil {
 		return nil, err
 	}
 
-	return u.calculateFare(path, summary, months)
+	result, err := u.calculateFare(path, summary, months)
+	if err != nil {
+		return nil, err
+	}
+	result.Distances = summary.distances()
+	result.TotalEigyoKilo = summary.totalEigyo
+	result.TotalGiseiKilo = summary.totalGisei
+	result.JREigyoKilo = summary.totalEigyo - result.Distances[domain.Other].EigyoKilo
+	result.JRGiseiKilo = summary.totalGisei - result.Distances[domain.Other].GiseiKilo
+	return result, nil
 }
 
 func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, months int) (*CalculationResult, error) {
@@ -203,7 +219,6 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 				Fare:           adjustedFare + addon2028,
 				BarrierFreeFee: adjustedBarrierFree,
 				Charge:         0,
-				TotalEigyoKilo: summary.totalEigyo,
 			}, nil
 		}
 	}
@@ -227,7 +242,6 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 				Fare:           val + addon2028,
 				BarrierFreeFee: barrierFreeFee,
 				Charge:         0,
-				TotalEigyoKilo: summary.totalEigyo,
 			}, nil
 		}
 	}
@@ -260,7 +274,6 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 			Fare:           totalFare,
 			BarrierFreeFee: barrierFreeFee,
 			Charge:         0,
-			TotalEigyoKilo: summary.totalEigyo,
 		}, nil
 	}
 
@@ -348,6 +361,5 @@ func (u *CalculateAmount) calculateFare(path []int, summary *routeSummary, month
 		Fare:           totalFare,
 		BarrierFreeFee: barrierFreeFee,
 		Charge:         limitedExpressCharge,
-		TotalEigyoKilo: summary.totalEigyo,
 	}, nil
 }

@@ -138,13 +138,13 @@ func run(args []string) (runErr error) {
 	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
 
 	ticketAmountCalc := ticketusecase.NewCalculateAmount(
+		ticketFullGraph,
 		ticketFareReg,
 		ticketAddonFareReg,
 		ticketTrainSpecificCalc,
 		ticketSpecificMatcher,
 		ticketAdjustedMatcher,
 		ticketPrivateFareReg,
-		ticketFullGraph,
 		ticketZoneRoutes,
 	)
 
@@ -166,7 +166,7 @@ func run(args []string) (runErr error) {
 		return err
 	}
 	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}

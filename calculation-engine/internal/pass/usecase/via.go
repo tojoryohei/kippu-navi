@@ -138,7 +138,7 @@ var viaRules = []viaBypassRule{
 }
 
 // GetVia は経路中の分岐駅の名前リストを返します。
-func GetVia(
+func GetFareVia(
 	g interface {
 		graph.StationProvider
 		graph.TopologyProvider
