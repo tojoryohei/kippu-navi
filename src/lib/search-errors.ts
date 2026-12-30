@@ -18,6 +18,7 @@ export type SearchErrorCode =
   | "communication_retry_required"
   | "duplicate_route"
   | "fare_unregistered"
+  | "extension_search_limit"
   | "unsupported_environment"
   | "unknown";
 
@@ -28,6 +29,8 @@ const ROUTE_TOO_LONG_ERROR =
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
 const UNREGISTERED_PASS_FARE_ERROR = "私鉄定期運賃が見つかりません:";
+const EXTENSION_SEARCH_LIMIT_ERROR =
+  "延長経路の探索量が上限を超えました。通常モードで計算するか経路を指定し直してください";
 const INVALID_EDGE_ERROR =
   "指定された経路に直接つながっていない駅があります。経路を確認してください。";
 const PATH_NOT_FOUND_ERROR = "経路が見つかりませんでした";
@@ -48,6 +51,7 @@ export function classifyCalculationError(
   if (message === COMMUNICATION_RETRY_MESSAGE)
     return "communication_retry_required";
   if (message === DUPLICATE_ROUTE_ERROR) return "duplicate_route";
+  if (message === EXTENSION_SEARCH_LIMIT_ERROR) return "extension_search_limit";
   if (
     message === SAME_STATION_ERROR ||
     message === ROUTE_TOO_LONG_ERROR ||
@@ -197,6 +201,7 @@ const BUSINESS_ERROR_CODES = new Set<SearchErrorCode>([
   "duplicate_route",
   "path_invalid",
   "fare_unregistered",
+  "extension_search_limit",
   "communication_retry_required",
 ]);
 
