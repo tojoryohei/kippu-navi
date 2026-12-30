@@ -6,6 +6,7 @@ import (
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"fmt"
+	"slices"
 )
 
 // RouteTicketCalculator は、運賃計算ページと経路指定分割で乗車券の計算を共用します。
@@ -116,6 +117,10 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 }
 
 func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
+	if i := ayaseMetroEdge(path, c.graph); i >= 0 && len(steps) == len(path) {
+		steps = slices.Clone(steps)
+		steps[i].LineName = chiyodaLine
+	}
 	via := res.printedVia(presentationMode, steps, path, transformed, c.graph, c.zones)
 	if logKanaCodes {
 		logCalculatedFareViaKanasForEdition(presentationMode, steps, path, transformed, c.graph, c.edition2028)

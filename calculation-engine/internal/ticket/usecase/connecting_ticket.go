@@ -2,10 +2,20 @@ package usecase
 
 import (
 	"calculation-engine/internal/domain"
+	ticketdomain "calculation-engine/internal/ticket/domain"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"slices"
 )
+
+// WASMの在来線バイナリでは路線名を省略するので、経由印字と同じ駅間表を使う。
+func connectionLine(g graph.Graph, edge *ticketdomain.TicketEdge) string {
+	if edge.Line != "" {
+		return edge.Line
+	}
+	loadViaData()
+	return viaData.physicalLineByPair[stationPair(g.GetName(edge.FromID), g.GetName(edge.ToID))]
+}
 
 type transportKind uint8
 
@@ -19,10 +29,31 @@ const (
 // start と end は最初と最後のJR辺の外端（駅の添字）。接続駅は両区間に含める。
 type jrSection struct{ start, end int }
 
+const chiyodaLine = "メトロ千代"
+
+// 北千住〜綾瀬はグラフ上は常磐線。1枚の券の端で千代田線から綾瀬に
+// 着く場合とその逆だけ、東京メトロとして計算する辺の位置を返す。
+// 亀有・南千住方面へ続く券と、2駅間だけの発売制限はJRのまま扱う。
+// https://www.tokyometro.jp/ticket/particularcase/ayase_kitasenju/index.html
+func ayaseMetroEdge(path []int, g graph.StationProvider) int {
+	if len(path) < 3 {
+		return -1
+	}
+	last := len(path) - 1
+	if g.GetName(path[0]) == "綾瀬" && g.GetName(path[1]) == "北千住" && g.GetName(path[2]) == "西日暮里" {
+		return 0
+	}
+	if g.GetName(path[last]) == "綾瀬" && g.GetName(path[last-1]) == "北千住" && g.GetName(path[last-2]) == "西日暮里" {
+		return last - 1
+	}
+	return -1
+}
+
 func classifyTransport(path []int, g graph.Graph) (transportKind, jrSection) {
 	first, last := -1, -1
+	metro := ayaseMetroEdge(path, g)
 	for i := 0; i+1 < len(path); i++ {
-		if isPrivateTicketEdge(path[i], path[i+1], g) {
+		if i == metro || isPrivateTicketEdge(path[i], path[i+1], g) {
 			continue
 		}
 		if first < 0 {
@@ -62,21 +93,24 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 	if err != nil {
 		return nil, err
 	}
-	for _, tail := range [][]int{path[:section.start+1], path[section.end:]} {
-		if len(tail) < 2 {
-			continue
-		}
-		private, err := u.execute(tail, false)
+	// 旅客連絡運輸規則第43条第2項で前後の会社線を通算する場合が
+	// あるため、JR運賃の補正後も会社線は券全体の駅順から計算する。
+	summary, err := analyzePath(u.graph, path)
+	if err != nil {
+		return nil, err
+	}
+	distance := summary.distances()[domain.Other]
+	res.Distances[domain.Other] = distance
+	res.TotalEigyoKilo += distance.EigyoKilo
+	res.TotalGiseiKilo += distance.GiseiKilo
+	if u.privateFareReg != nil {
+		res.PrivateFareAmounts, err = u.calculatePrivateFareAmounts(summary.edges)
 		if err != nil {
 			return nil, err
 		}
-		distance := private.Distances[domain.Other]
-		res.Distances[domain.Other].EigyoKilo += distance.EigyoKilo
-		res.Distances[domain.Other].GiseiKilo += distance.GiseiKilo
-		res.TotalEigyoKilo += private.TotalEigyoKilo
-		res.TotalGiseiKilo += private.TotalGiseiKilo
-		res.PrivateFareAmounts = append(res.PrivateFareAmounts, private.PrivateFareAmounts...)
-		res.Fare += private.Fare
+		for _, amount := range res.PrivateFareAmounts {
+			res.Fare += amount.Adult
+		}
 	}
 	fare := ordinaryTransferFare(path, section, u.graph, res)
 	res.connection = &connectingTicket{jrSection: section, jrFarePath: res.FinalPath, ordinaryFare: fare}

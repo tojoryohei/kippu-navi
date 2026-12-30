@@ -112,3 +112,43 @@ test('博多で地下鉄に乗り継ぐ場合は姪浜止まりでも通し運�
     assert.ok(split.data.results.some(plan => plan.segments.length === 1 && plan.totalFare === 1520));
     assert.ok(split.data.results.some(plan => plan.segments.length === 2 && plan.totalFare === 1520));
 });
+
+test('しなの鉄道は長野支線の前後を通算する', () => {
+    const fullPath = [
+        ['小諸', 'しなの鉄道'], ['篠ノ井', 'シンエ３'], ['今井', 'シンエ３'], ['川中島', 'シンエ３'],
+        ['安茂里', 'シンエ３'], ['長野', '北しなの'], ['豊野', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    for (const fareEdition of ['2026', '2028']) {
+        const result = calculate([], { fullPath, fareEdition });
+        assert.equal(result.error, undefined);
+        assert.equal(result.data.fare, 1410);
+    }
+});
+
+test('北千住〜綾瀬の単独発着を拒否し、券ごとにJRと千代田線を判定する', () => {
+    const path = [
+        ['田端', 'ヤマテ２'], ['西日暮里', 'メトロ千代'], ['北千住', 'シヨハ'],
+        ['綾瀬', 'シヨハ'], ['亀有', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    for (const fareEdition of ['2026', '2028']) {
+        for (const calculationMode of ['normal', 'cheapest', 'uncorrect']) {
+            const options = { fareEdition, calculationMode };
+            for (const names of [['北千住', '綾瀬'], ['綾瀬', '北千住']]) {
+                const fullPath = names.map(stationName => ({ stationName, lineName: 'シヨハ' }));
+                assert.match(calculate([], { ...options, fullPath }).error, /再考：要求区間誤り/);
+                const split = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({ ...options, fullPath })));
+                assert.match(split.error, /再考：要求区間誤り/);
+            }
+            const metro = calculate([], { ...options, fullPath: path.slice(1, 4), discountId: 'east40' }).data;
+            assert.equal(metro.fare, 210);
+            assert.equal(metro.discountApplied, false);
+            assert.deepEqual(metro.printedViaLines, ['千代田線']);
+            const connection = calculate([], { ...options, fullPath: path.slice(0, 4) }).data;
+            assert.equal(connection.fare, 340);
+            assert.equal(connection.correctedDistances[0].eigyoKilo, 68);
+            const beyond = calculate([], { ...options, fullPath: path.slice(1) }).data;
+            assert.equal(beyond.fare, 360);
+            assert.equal(beyond.correctedDistances[0].eigyoKilo, 43);
+        }
+    }
+});

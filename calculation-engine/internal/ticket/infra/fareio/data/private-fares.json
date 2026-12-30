@@ -126,6 +126,24 @@
     "fare": 180
   },
   {
+    "company": "東京地下鉄",
+    "startStation": "西日暮里",
+    "endStation": "綾瀬",
+    "fare": 210
+  },
+  {
+    "company": "しなの鉄道",
+    "startStation": "小諸",
+    "endStation": "豊野",
+    "fare": 1200
+  },
+  {
+    "company": "しなの鉄道",
+    "startStation": "小諸",
+    "endStation": "妙高高原",
+    "fare": 1800
+  },
+  {
     "company": "しなの鉄道",
     "startStation": "小諸",
     "endStation": "篠ノ井",

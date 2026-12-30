@@ -7,6 +7,8 @@ import (
 	"calculation-engine/internal/ticket/usecase"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -54,6 +56,25 @@ func TestRouteSplitRealRoutesAndModes(t *testing.T) {
 			if len(got.Results) != 1 || len(got.Results[0].Segments) != 1 {
 				t.Fatalf("分割回数上限 %d: 通しの1枚が必要です: %+v", maxSplits, got)
 			}
+		}
+	})
+	t.Run("綾瀬・北千住間の迂回は補正後の経路で発売を判定", func(t *testing.T) {
+		names := strings.Fields("綾瀬 亀有 金町 松戸 北松戸 馬橋 新松戸 新八柱 東松戸 市川大野 船橋法典 西船橋 下総中山 本八幡 市川 小岩 新小岩 平井 亀戸 錦糸町 馬喰町 新日本橋 東京 神田 秋葉原 御徒町 上野 鶯谷 日暮里 三河島 南千住 北千住")
+		for range 2 {
+			path, steps := connectionSteps(t, g, names)
+			for _, mode := range []string{"normal", "cheapest"} {
+				if got, err := calculator.CalculateWithPricing(path, steps, mode, usecase.TicketPricingOptions{}); !errors.Is(err, domain.ErrRequestedSection) {
+					t.Errorf("%s発 %s: 運賃=%d, エラー=%v", names[0], mode, got.Fare, err)
+				}
+				if _, err := calculator.Split(steps, mode); !errors.Is(err, domain.ErrRequestedSection) {
+					t.Errorf("%s発 %s: 分割前の運賃のエラー=%v", names[0], mode, err)
+				}
+			}
+			got, err := calculator.CalculateWithPricing(path, steps, "uncorrect", usecase.TicketPricingOptions{})
+			if err != nil || got.Fare != 1040 {
+				t.Errorf("%s発 補正禁止: 運賃=%d, エラー=%v", names[0], got.Fare, err)
+			}
+			slices.Reverse(names)
 		}
 	})
 	// 第88条の運賃比較が近郊区間の候補経路を上書きしていた区間。
