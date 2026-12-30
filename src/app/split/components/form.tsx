@@ -1385,7 +1385,7 @@ export default function SplitForm({
 
       <div className="my-8">
         <p className="min-h-4 text-right text-xs text-gray-400">
-          {serverTime != null ? `計算時間: ${serverTime}ms` : null}
+          {serverTime != null ? `計算時間: ${serverTime.toFixed(1)}ms` : null}
         </p>
         {isCalculating && !result && (
           <p className="py-5 border-t text-center text-gray-500">

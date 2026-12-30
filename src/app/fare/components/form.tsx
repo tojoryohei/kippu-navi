@@ -1664,7 +1664,7 @@ export default function Form({
       <div className={isRouteSplit ? "my-8" : "my-8 p-4"}>
         <p className="min-h-4 text-right text-xs text-gray-400">
           {!isLoading && calculationTimeMs != null
-            ? `計算時間: ${calculationTimeMs}ms`
+            ? `計算時間: ${calculationTimeMs.toFixed(1)}ms`
             : null}
         </p>
         {isLoading &&
