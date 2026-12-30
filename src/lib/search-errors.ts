@@ -22,6 +22,7 @@ export type SearchErrorCode =
   | "unknown";
 
 const DUPLICATE_ROUTE_ERROR = "経路が重複しています。";
+const SAME_STATION_ERROR = "乗車駅と降車駅が同じです";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
 const INVALID_EDGE_ERROR =
@@ -45,6 +46,7 @@ export function classifyCalculationError(
     return "communication_retry_required";
   if (message === DUPLICATE_ROUTE_ERROR) return "duplicate_route";
   if (
+    message === SAME_STATION_ERROR ||
     message === INVALID_REQUEST_INTERVAL_ERROR ||
     message === INVALID_EDGE_ERROR
   )

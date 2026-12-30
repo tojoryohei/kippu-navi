@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { defaultStackParser } from '@sentry/browser';
 import { exceptionDiagnostics } from '../../src/lib/error-diagnostics.ts';
+import { classifyCalculationError, SearchOperationError } from '../../src/lib/search-errors.ts';
 
 const events = [], completed = [];
 let scope, sentryOptions;
@@ -330,6 +331,41 @@ test('Sentryは既知の外部スクリプトの未処理例外だけを送信�
   assert.ok(send({ ...scroll, stacktrace: undefined }));
   assert.ok(send({ ...ad, stacktrace: stack('    at https://kippu-navi.com/api/ad_spot.ashx:1:1') }));
   assert.ok(send({ ...ad, stacktrace: stack('    at https://spnativeapi-tls.i-mobile.co.jp/api/ad_spot.ashx.js:1:1') }));
+});
+
+test('入力条件による計算エラーはSentryに送らずPostHogの業務エラーに記録する', t => {
+  const originalWindow = globalThis.window, originalDocument = globalThis.document;
+  globalThis.document = testDocument;
+  t.after(() => { globalThis.window = originalWindow; globalThis.document = originalDocument; });
+  const before = events.length;
+  const sameStation = '乗車駅と降車駅が同じです';
+  for (const [capability, source, message, expectedCode] of [
+    ['ticket', 'api', sameStation, 'path_invalid'],
+    ['pass', 'api', sameStation, 'path_invalid'],
+    ['ticket', 'worker', sameStation, 'path_invalid'],
+    ['pass', 'worker', sameStation, 'path_invalid'],
+  ]) {
+    const searchSurface = message === sameStation ? 'split' : 'fare';
+    const path = searchSurface === 'split' ? '/split/auto/' : '/fare/';
+    globalThis.window = { location: new URL(path + capability, 'https://example.test') };
+    const destinationStation = message === sameStation ? '東京' : '大宮';
+    const context = {
+      capability, searchId: 'business-error', startedAt: performance.now(), searchType: capability,
+      search: { searchSurface, searchUrl: window.location.href, originStation: '東京', destinationStation, routeStations: ['東京', destinationStation] },
+    };
+    const httpStatus = source === 'api' ? 400 : undefined;
+    const recorded = completed.length;
+    analytics.captureSearchError(new SearchOperationError({
+      message, code: classifyCalculationError(message, httpStatus), source, httpStatus, capability,
+      stage: 'calculation', retryable: false, retryCount: 0, workerRestartCount: 0,
+    }), context);
+    assert.equal(events.length, before, message);
+    assert.equal(completed.length, recorded + 1);
+    assert.equal(completed.at(-1).name, 'search_completed');
+    assert.equal(completed.at(-1).properties.outcome, 'business_error');
+    assert.equal(completed.at(-1).properties.error_code, expectedCode);
+  }
+  assert.equal(classifyCalculationError('必要なパラメーター(from, to)が不足しています', 400), 'calculation_failed');
 });
 
 test('リロード後の同じ検索だけを元障害に結び付け、成功・失敗を記録する', async t => {
