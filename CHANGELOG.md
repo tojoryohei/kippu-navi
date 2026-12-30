@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.5...kippu-navi-v6.8.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* 業務エラーの判定漏れと定期券の会社線入力チェックを修正する ([#1547](https://github.com/tojoryohei/kippu-navi/issues/1547)) ([be59e52](https://github.com/tojoryohei/kippu-navi/commit/be59e5247d8366d47301c98fd7ae8d7391054b84))
+
 ## [6.8.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.4...kippu-navi-v6.8.5) (2026-12-30)
 
 
