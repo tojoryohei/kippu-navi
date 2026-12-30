@@ -75,7 +75,7 @@ export const articles = [
   {
     slug: "ordinary-ticket-fare",
     published: "2026-12-03",
-    updated: "2026-12-28",
+    updated: "2026-12-30",
     related: [
       "ticket-route-correction",
       "fare-reversal",
