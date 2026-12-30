@@ -38,7 +38,7 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		IsTrainSpecificSection: false,
 	}})
 
-	// ユニットテストでは InitRegistry を使わず、必要な計算機のみを手動で登録する
+	// ユニットテストでは NewCalculators を使わず、必要な計算機のみを手動で登録する
 	reg := fare.NewRegistry()
 
 	// ダミーの運賃テーブル（すべてのキロ数で定額を返すような単純なもの）
@@ -54,7 +54,7 @@ func TestCalculateAmount_Execute(t *testing.T) {
 	reg.Register(domain.JREast, eastCalc)
 	reg.Register(domain.JRCentral, stdCalc)
 
-	addonFareReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
 	// 加算運賃：B-C間に100円加算
 	addonFareReg.Register("B", "C", passdomain.PassPrice{OneMonth: 100, ThreeMonth: 300, SixMonth: 600})
 	_ = addonFareReg.ResolveIDs(func(name string) (int, bool) {
@@ -62,7 +62,7 @@ func TestCalculateAmount_Execute(t *testing.T) {
 		return id, ok
 	})
 
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 	// 特急料金：B-C間に100円加算
 	addonChargeReg.Register("B", "C", passdomain.PassPrice{OneMonth: 100, ThreeMonth: 300, SixMonth: 600})
 	_ = addonChargeReg.ResolveIDs(func(name string) (int, bool) {

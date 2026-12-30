@@ -63,7 +63,7 @@ func (c *RoutePassCalculator) Calculate(path []int, months int, mode string) (Ro
 	for i, id := range finalPath {
 		names[i] = c.graph.GetName(id)
 	}
-	via := GetVia(c.graph, finalPath)
+	via := GetFareVia(c.graph, finalPath)
 	if via == nil {
 		via = []string{}
 	}

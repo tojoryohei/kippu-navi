@@ -50,6 +50,10 @@ func LoadPrecomputedFares(path string) (
 	// 2. Read numStations (4 bytes / オフセット8から始まるためアライメント適合)
 	numStations = *(*int32)(unsafe.Pointer(&mmapData[8]))
 
+	if numStations <= 0 {
+		ClosePrecomputedFares()
+		return nil, nil, nil, nil, 0, fmt.Errorf("data: 駅数が不正です: %d", numStations)
+	}
 	size := int(3 * numStations * numStations)
 	flatSize := int(numStations * numStations)
 

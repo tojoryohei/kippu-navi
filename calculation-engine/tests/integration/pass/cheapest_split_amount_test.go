@@ -1,9 +1,10 @@
 package pass_test
 
 import (
+	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
+	fare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	"calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/optimizer"
@@ -111,7 +112,7 @@ func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchO
 	if err != nil {
 		t.Fatal(err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
 		t.Fatalf("運賃計算機の初期化に失敗: %v", err)
 	}
@@ -127,7 +128,7 @@ func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchO
 	}
 
 	amount := usecase.NewCalculateAmount(
-		g, calcs.Registry, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+		g, calcs.Registry, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 		calcs.TrainSpecific, calcs.SpecificRoute, calcs.AdjustedRoute, nil,
 	)
 	opt := optimizer.NewDPOptimizer(amount)

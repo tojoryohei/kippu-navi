@@ -15,6 +15,7 @@ import (
 	"calculation-engine/internal/domain"
 	ticketgraphdata "calculation-engine/internal/graphdata"
 	passdomain "calculation-engine/internal/pass/domain"
+	passfare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/optimizer"
@@ -270,12 +271,12 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	icGraph = ic
 
 	// passBaseAmountCalc の構築
-	passBaseCalcs, err := fareio.InitRegistry(passBaseGraph)
+	passBaseCalcs, err := fareio.NewCalculators(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
 
-	passAddonFareReg := passdomain.NewAddonRegistry()
+	passAddonFareReg := passfare.NewAddonRegistry()
 	passAddonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	passAddonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	passAddonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -287,7 +288,7 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		return passBaseGraph.GetID(name)
 	})
 
-	passAddonChargeReg := passdomain.NewAddonRegistry()
+	passAddonChargeReg := passfare.NewAddonRegistry()
 	passAddonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 	passAddonChargeReg.ResolveIDs(func(name string) (int, bool) {
 		return passBaseGraph.GetID(name)
@@ -309,7 +310,7 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		passPrivateFareReg,
 	)
 
-	passBaseCalcs2028, err := fareio.Init2028Registry(passBaseGraph)
+	passBaseCalcs2028, err := fareio.New2028Calculators(passBaseGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 2028年版定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
@@ -326,7 +327,7 @@ func initPassGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	passBaseAmountCalc2028.Enable2028()
 
 	// passIcAmountCalc の構築
-	passIcCalcs, err := fareio.InitRegistry(icGraph)
+	passIcCalcs, err := fareio.NewCalculators(icGraph)
 	if err != nil {
 		return js.ValueOf(fmt.Sprintf("error: IC定期券運賃レジストリーの初期化に失敗しました: %v", err))
 	}
@@ -427,7 +428,7 @@ func reconstructAndCalculate(this js.Value, args []js.Value) interface{} {
 		for k, id := range seg.Path {
 			pathNames[k] = passWasmGraph.GetName(id)
 		}
-		viaNames := usecase.GetVia(activeGraph, seg.Path)
+		viaNames := usecase.GetFareVia(activeGraph, seg.Path)
 		var eigyo domain.DeciKilo
 		if seg.Result != nil {
 			eigyo = seg.Result.TotalEigyoKilo
@@ -467,7 +468,7 @@ func reconstructAndCalculate(this js.Value, args []js.Value) interface{} {
 			for k, id := range seg.Path {
 				pathNames[k] = passWasmGraph.GetName(id)
 			}
-			viaNames := usecase.GetVia(activeGraph, seg.Path)
+			viaNames := usecase.GetFareVia(activeGraph, seg.Path)
 			var eigyo domain.DeciKilo
 			if seg.Result != nil {
 				eigyo = seg.Result.TotalEigyoKilo

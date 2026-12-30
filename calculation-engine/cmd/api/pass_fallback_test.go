@@ -3,10 +3,10 @@ package main
 import (
 	"bytes"
 	"calculation-engine/internal/domain"
+	data "calculation-engine/internal/pass/data"
 	pd "calculation-engine/internal/pass/domain"
 	"calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	data "calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/handler"
 	"calculation-engine/internal/pass/optimizer"
 	"calculation-engine/internal/pass/usecase"
@@ -42,7 +42,7 @@ func TestPassPrecomputedFallback(t *testing.T) {
 	}
 	reg.Register(domain.JREast, fare.NewEastCalculator(table, table))
 	reg.Register(domain.JRCentral, fare.NewStandardCalculator(table, table))
-	calc := usecase.NewCalculateAmount(g, reg, pd.NewAddonRegistry(), pd.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(table), fare.NewPathMatcher(), fare.NewPathMatcher(), nil)
+	calc := usecase.NewCalculateAmount(g, reg, fare.NewAddonRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(table), fare.NewPathMatcher(), fare.NewPathMatcher(), nil)
 	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc)
 	buf := new(bytes.Buffer)
 	buf.WriteString("SRVRBIN\x00")

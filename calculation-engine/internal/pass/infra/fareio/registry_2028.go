@@ -21,13 +21,13 @@ var trainSpecificSectionFares2028JSON []byte
 //go:embed data/specific-fares-2028.json
 var specificFares2028JSON []byte
 
-// Init2028Registry は2028年版のJR西日本運賃表を使って運賃計算機を初期化します。
-func Init2028Registry(g graph.Graph) (*Calculators, error) {
-	return Init2028RegistryWithOptions(g, false)
+// New2028Calculators は2028年版のJR西日本運賃表を使って運賃計算機を初期化します。
+func New2028Calculators(g graph.Graph) (*Calculators, error) {
+	return New2028CalculatorsWithOptions(g, false)
 }
 
-// Init2028RegistryWithOptions は2028年版の運賃計算機を初期化します。
-func Init2028RegistryWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
+// New2028CalculatorsWithOptions は2028年版の運賃計算機を初期化します。
+func New2028CalculatorsWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
 	eastTrunk, err := loadFareTable(eastTrunkFaresJSON)
 	if err != nil {
 		return nil, fmt.Errorf("eastTrunkFaresの読み込みに失敗: %w", err)

@@ -15,8 +15,8 @@ import (
 type CalculateAmount struct {
 	graph                   graph.Graph
 	reg                     *fare.Registry
-	addonFareReg            *passdomain.AddonRegistry
-	addonChargeReg          *passdomain.AddonRegistry
+	addonFareReg            *fare.AddonRegistry
+	addonChargeReg          *fare.AddonRegistry
 	trainSpecificCalc       *fare.TrainSpecificSectionCalculator
 	specificFarePathMatcher *fare.PathMatcher
 	adjustedFarePathMatcher *fare.PathMatcher
@@ -29,8 +29,8 @@ type CalculateAmount struct {
 func NewCalculateAmount(
 	g graph.Graph,
 	reg *fare.Registry,
-	addonFareReg *passdomain.AddonRegistry,
-	addonChargeReg *passdomain.AddonRegistry,
+	addonFareReg *fare.AddonRegistry,
+	addonChargeReg *fare.AddonRegistry,
 	trainSpecificCalc *fare.TrainSpecificSectionCalculator,
 	specificFarePathMatcher *fare.PathMatcher,
 	adjustedFarePathMatcher *fare.PathMatcher,

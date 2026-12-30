@@ -77,11 +77,11 @@ func TestSplitBoundedRealPairs(t *testing.T) {
 	if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
 		t.Skip("サーバー用運賃表なし")
 	}
-	f, ds, size, err := data.LoadPrecomputedTicketFares(file)
+	f, ds, size, err := data.LoadPrecomputedFares(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer data.ClosePrecomputedTicketFares()
+	defer data.ClosePrecomputedFares()
 	g, _, err := (&graphio.JSONLoader{}).LoadSeparatedGraphs([]io.Reader{graphdata.GetEdgesReader()}, graphdata.GetFareGraphEdgeReaders())
 	if err != nil {
 		t.Fatal(err)

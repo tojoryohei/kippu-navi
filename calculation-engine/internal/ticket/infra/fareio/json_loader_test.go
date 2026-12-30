@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestLoadPathAndFare(t *testing.T) {
+func TestLoadPathAndFares(t *testing.T) {
 	tests := []struct {
 		name      string
 		jsonData  []byte
@@ -75,15 +75,15 @@ func TestLoadPathAndFare(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotFares, err := loadPathAndFare(tt.jsonData)
+			gotFares, err := loadPathAndFares(tt.jsonData)
 
 			if (err != nil) != tt.wantErr {
-				t.Errorf("loadPathAndFare() エラー = %v, 期待されるエラー発生 = %v", err, tt.wantErr)
+				t.Errorf("loadPathAndFares() エラー = %v, 期待されるエラー発生 = %v", err, tt.wantErr)
 				return
 			}
 
 			if !tt.wantErr && !reflect.DeepEqual(gotFares, tt.wantFares) {
-				t.Errorf("loadPathAndFare() 取得データ = %v, 期待値 = %v", gotFares, tt.wantFares)
+				t.Errorf("loadPathAndFares() 取得データ = %v, 期待値 = %v", gotFares, tt.wantFares)
 			}
 		})
 	}

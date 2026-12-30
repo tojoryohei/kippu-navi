@@ -18,7 +18,7 @@ type JointFareComponent struct {
 // 第85条 他の旅客鉄道会社線を連続して乗車する場合の大人普通旅客運賃
 // 1. 全区間を通算キロで Standard 運賃計算
 // 2. 各社ごとに (自社運賃 - Standard運賃) を加算
-func CalculateJointFare(r *Registry, totalEigyo, totalGisei domain.DeciKilo, totalLineType domain.LineType, components []JointFareComponent) (int, error) {
+func CalculateJointFare(r *Registry, jrEigyo, jrGisei domain.DeciKilo, totalLineType domain.LineType, components []JointFareComponent) (int, error) {
 	standardCalc, err := r.Get(domain.JRCentral)
 	if err != nil {
 		return 0, fmt.Errorf("joint_fare: standardの運賃計算機が見つかりません: %w", err)
@@ -27,8 +27,8 @@ func CalculateJointFare(r *Registry, totalEigyo, totalGisei domain.DeciKilo, tot
 	// 1. 基準運賃（全区間 Standard）
 	baseParams := ticketdomain.TicketFareParams{
 		LineType:  totalLineType,
-		EigyoKilo: totalEigyo,
-		GiseiKilo: totalGisei,
+		EigyoKilo: jrEigyo,
+		GiseiKilo: jrGisei,
 	}
 	totalFare, err := standardCalc.Calculate(baseParams)
 	if err != nil {

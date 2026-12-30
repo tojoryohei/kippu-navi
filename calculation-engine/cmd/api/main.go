@@ -13,9 +13,10 @@ import (
 	"time"
 
 	"calculation-engine/internal/graphdata"
+	passdata "calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
+	passfare "calculation-engine/internal/pass/fare"
 	passgraph "calculation-engine/internal/pass/graph"
-	passdata "calculation-engine/internal/pass/graph/data"
 	passhandler "calculation-engine/internal/pass/handler"
 	passfareio "calculation-engine/internal/pass/infra/fareio"
 	passgraphio "calculation-engine/internal/pass/infra/graphio"
@@ -143,13 +144,13 @@ func run() error {
 	}
 
 	// 定期券の運賃計算レジストリの初期化
-	passCalcs, err := passfareio.InitRegistry(g)
+	passCalcs, err := passfareio.NewCalculators(g)
 	if err != nil {
 		return fmt.Errorf("運賃計算機の初期化に失敗しました: %w", err)
 	}
 
 	// 定期券の特定区間加算運賃の設定
-	passAddonFareReg := passdomain.NewAddonRegistry()
+	passAddonFareReg := passfare.NewAddonRegistry()
 	passAddonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	passAddonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	passAddonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -165,7 +166,7 @@ func run() error {
 	}
 
 	// 特急料金の設定
-	passAddonChargeReg := passdomain.NewAddonRegistry()
+	passAddonChargeReg := passfare.NewAddonRegistry()
 	passAddonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 
 	// IDを解決
@@ -362,7 +363,7 @@ func run() error {
 	ticketSearchUseCase := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
 	ticketSearchUseCase.EnableFareBounds()
 
-	ticketFares, _, numTicketStations, err := ticketdata.LoadPrecomputedTicketFares(filepath.Join(precomputedDataDir, "ticket.bin"))
+	ticketFares, _, numTicketStations, err := ticketdata.LoadPrecomputedFares(filepath.Join(precomputedDataDir, "ticket.bin"))
 	if err != nil {
 		slog.Error("乗車券の事前計算運賃を読み込めませんでした", "error", err)
 		// 失敗しても起動できるようにする（データが存在しない初期時などのため）

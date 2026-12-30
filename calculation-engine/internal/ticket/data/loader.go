@@ -11,9 +11,9 @@ var (
 	mmapFileObj *os.File
 )
 
-// LoadPrecomputedTicketFares は事前計算した乗車券運賃と物理グラフの距離を、
+// LoadPrecomputedFares は事前計算した乗車券運賃と物理グラフの距離を、
 // Linuxではmmap、それ以外ではファイルの一括読み込みで取得します。
-func LoadPrecomputedTicketFares(filepath string) ([]int32, []uint16, int32, error) {
+func LoadPrecomputedFares(filepath string) ([]int32, []uint16, int32, error) {
 	data, file, err := mmapFile(filepath)
 	if err != nil {
 		return nil, nil, 0, err
@@ -22,17 +22,17 @@ func LoadPrecomputedTicketFares(filepath string) ([]int32, []uint16, int32, erro
 	mmapFileObj = file
 
 	if len(mmapData) < 16 {
-		ClosePrecomputedTicketFares()
+		ClosePrecomputedFares()
 		return nil, nil, 0, fmt.Errorf("data: ファイルサイズが小さすぎます")
 	}
 	if magic := string(mmapData[:8]); magic != "TKSRV2\x00\x00" {
-		ClosePrecomputedTicketFares()
+		ClosePrecomputedFares()
 		return nil, nil, 0, fmt.Errorf("data: 不正なマジックヘッダーです: %q", magic)
 	}
 
 	numStations := *(*int32)(unsafe.Pointer(&mmapData[8]))
 	if numStations <= 0 {
-		ClosePrecomputedTicketFares()
+		ClosePrecomputedFares()
 		return nil, nil, 0, fmt.Errorf("data: 駅数が不正です: %d", numStations)
 	}
 
@@ -41,7 +41,7 @@ func LoadPrecomputedTicketFares(filepath string) ([]int32, []uint16, int32, erro
 	offsetDistGisei := offsetFares + flatSize*4
 	requiredSize := offsetDistGisei + flatSize*2
 	if len(mmapData) < requiredSize {
-		ClosePrecomputedTicketFares()
+		ClosePrecomputedFares()
 		return nil, nil, 0, fmt.Errorf("data: ファイルサイズが不足しています (期待: %d, 実際: %d)", requiredSize, len(mmapData))
 	}
 
@@ -50,8 +50,8 @@ func LoadPrecomputedTicketFares(filepath string) ([]int32, []uint16, int32, erro
 	return fares, distGisei, numStations, nil
 }
 
-// ClosePrecomputedTicketFares はマッピングしたデータとファイルを解放します。
-func ClosePrecomputedTicketFares() {
+// ClosePrecomputedFares はマッピングしたデータとファイルを解放します。
+func ClosePrecomputedFares() {
 	if mmapData != nil {
 		_ = munmapFile(mmapData)
 		mmapData = nil

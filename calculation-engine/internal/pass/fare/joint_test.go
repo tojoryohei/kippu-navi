@@ -2,9 +2,9 @@ package fare_test
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
 	"calculation-engine/internal/pass/fare"
-	"calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"testing"
@@ -16,7 +16,7 @@ func TestCalculateJointFare(t *testing.T) {
 	if err != nil {
 		t.Fatalf("グラフデータのロードに失敗: %v", err)
 	}
-	calcs, err := fareio.InitRegistry(g)
+	calcs, err := fareio.NewCalculators(g)
 	if err != nil {
 		t.Fatalf("レジストリの初期化に失敗しました: %v", err)
 	}

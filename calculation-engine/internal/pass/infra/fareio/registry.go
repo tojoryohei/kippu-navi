@@ -77,9 +77,9 @@ type Calculators struct {
 	AdjustedRoute *fare.PathMatcher
 }
 
-// InitRegistryWithOptions は JSON データをデコードし、全ての運賃計算機を初期化して返します。
+// NewCalculatorsWithOptions は JSON データをデコードし、全ての運賃計算機を初期化して返します。
 // ignoreMissing が true の場合、特定運賃等の ID 解決エラーを無視してスキップします（モックテスト用）。
-func InitRegistryWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
+func NewCalculatorsWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, error) {
 	return initRegistryWithOptions(g, ignoreMissing)
 }
 
@@ -164,7 +164,7 @@ func initRegistryWithOptions(g graph.Graph, ignoreMissing bool) (*Calculators, e
 	}, nil
 }
 
-// InitRegistry はJSONデータをデコードし、全ての運賃計算機を初期化して返します。
-func InitRegistry(g graph.Graph) (*Calculators, error) {
-	return InitRegistryWithOptions(g, false)
+// NewCalculators はJSONデータをデコードし、全ての運賃計算機を初期化して返します。
+func NewCalculators(g graph.Graph) (*Calculators, error) {
+	return NewCalculatorsWithOptions(g, false)
 }

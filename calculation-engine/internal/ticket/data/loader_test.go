@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestLoadPrecomputedTicketFares(t *testing.T) {
+func TestLoadPrecomputedFares(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ticket.bin")
 	file, err := os.Create(path)
 	if err != nil {
@@ -29,8 +29,8 @@ func TestLoadPrecomputedTicketFares(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fares, distances, numStations, err := LoadPrecomputedTicketFares(path)
-	t.Cleanup(ClosePrecomputedTicketFares)
+	fares, distances, numStations, err := LoadPrecomputedFares(path)
+	t.Cleanup(ClosePrecomputedFares)
 	if err != nil {
 		t.Fatal(err)
 	}

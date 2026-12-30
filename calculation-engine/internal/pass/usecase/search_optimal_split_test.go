@@ -43,7 +43,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 	reg.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable, dummyTable))
 
 	calcAmount := usecase.NewCalculateAmount(
-		g, reg, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+		g, reg, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 		fare.NewTrainSpecificSectionCalculator(dummyTable),
 		fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 	)
@@ -94,7 +94,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		tieRegistry.Register(domain.JREast, fare.NewEastCalculator(tieTable, tieTable))
 		tieRegistry.Register(domain.JRCentral, fare.NewStandardCalculator(tieTable, tieTable))
 		tieCalc := usecase.NewCalculateAmount(
-			g, tieRegistry, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g, tieRegistry, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(tieTable),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -183,7 +183,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg2.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable2, dummyTable2))
 
 		calcAmount2 := usecase.NewCalculateAmount(
-			g2, reg2, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g2, reg2, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable2),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -295,7 +295,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg3.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable3, dummyTable3))
 
 		calcAmount3 := usecase.NewCalculateAmount(
-			g3, reg3, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g3, reg3, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable3),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -362,7 +362,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg4.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable4, dummyTable4))
 
 		calcAmount4 := usecase.NewCalculateAmount(
-			g4, reg4, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g4, reg4, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable4),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -437,7 +437,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg5.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable5, dummyTable5))
 
 		calcAmount5 := usecase.NewCalculateAmount(
-			g5, reg5, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g5, reg5, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable5),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -495,7 +495,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg6.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable6, dummyTable6))
 
 		calcAmount6 := usecase.NewCalculateAmount(
-			g6, reg6, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g6, reg6, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable6),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -559,7 +559,7 @@ func TestSearchOptimalSplit_Execute(t *testing.T) {
 		reg7.Register(domain.JRCentral, fare.NewStandardCalculator(dummyTable7, dummyTable7))
 
 		calcAmount7 := usecase.NewCalculateAmount(
-			g7, reg7, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(),
+			g7, reg7, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 			fare.NewTrainSpecificSectionCalculator(dummyTable7),
 			fare.NewPathMatcher(), fare.NewPathMatcher(), nil,
 		)
@@ -651,7 +651,7 @@ func TestMinimumFareRates(t *testing.T) {
 	reg.Register(domain.JREast, fare.NewEastCalculator(trunk, local))
 	adjusted := fare.NewPathMatcher()
 	newCalc := func() *usecase.CalculateAmount {
-		return usecase.NewCalculateAmount(g, reg, passdomain.NewAddonRegistry(), passdomain.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(train), fare.NewPathMatcher(), adjusted, nil)
+		return usecase.NewCalculateAmount(g, reg, fare.NewAddonRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(train), fare.NewPathMatcher(), adjusted, nil)
 	}
 	want := [3]usecase.FareRate{{Amount: 40000, Distance: 1000}, {Amount: 15000, Distance: 150}, {Amount: 2100, Distance: 10}}
 	if got, err := newCalc().MinimumFareRates(); err != nil || got != want {

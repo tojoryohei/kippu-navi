@@ -1,9 +1,10 @@
 package pass_test
 
 import (
+	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
+	fare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
-	"calculation-engine/internal/pass/graph/data"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/usecase"
@@ -19,12 +20,12 @@ func setup2028(t *testing.T) (*usecase.CalculateAmount, graph.Graph) {
 		t.Fatalf("データのロードに失敗しました: %v", err)
 	}
 
-	calcs, err := fareio.Init2028Registry(g)
+	calcs, err := fareio.New2028Calculators(g)
 	if err != nil {
 		t.Fatalf("2028年版運賃計算レジストリの初期化に失敗しました: %v", err)
 	}
 
-	addonFareReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
 	addonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	addonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	addonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -32,7 +33,7 @@ func setup2028(t *testing.T) (*usecase.CalculateAmount, graph.Graph) {
 	addonFareReg.Register("児島", "宇多津", passdomain.PassPrice{OneMonth: 1610, ThreeMonth: 4600, SixMonth: 8170})
 	addonFareReg.Register("田吉", "宮崎空港", passdomain.PassPrice{OneMonth: 3840, ThreeMonth: 10960, SixMonth: 18680})
 
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 	addonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 
 	if err := addonFareReg.ResolveIDs(func(name string) (int, bool) {

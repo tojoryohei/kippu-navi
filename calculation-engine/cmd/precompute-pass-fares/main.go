@@ -11,6 +11,7 @@ import (
 
 	"calculation-engine/internal/domain"
 	passdomain "calculation-engine/internal/pass/domain"
+	fare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
@@ -49,13 +50,13 @@ func run(args []string) (runErr error) {
 	log.Printf("駅数 = %d", numStations)
 
 	// 運賃計算機の初期化
-	calcs, err := fareio.InitRegistry(baseGraph)
+	calcs, err := fareio.NewCalculators(baseGraph)
 	if err != nil {
 		return fmt.Errorf("運賃計算レジストリの初期化に失敗しました: %w", err)
 	}
 
 	// 加算運賃の登録（本番と同様）
-	addonFareReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
 	addonFareReg.Register("南千歳", "新千歳空港", passdomain.PassPrice{OneMonth: 660, ThreeMonth: 1880, SixMonth: 3180})
 	addonFareReg.Register("日根野", "りんくうタウン", passdomain.PassPrice{OneMonth: 4690, ThreeMonth: 13320, SixMonth: 22440})
 	addonFareReg.Register("日根野", "関西空港", passdomain.PassPrice{OneMonth: 6640, ThreeMonth: 18900, SixMonth: 31820})
@@ -70,7 +71,7 @@ func run(args []string) (runErr error) {
 	}
 
 	// 特急料金の登録
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 	addonChargeReg.Register("博多", "博多南", passdomain.PassPrice{OneMonth: 4680, ThreeMonth: 13340, SixMonth: 25270})
 
 	if err := addonChargeReg.ResolveIDs(func(name string) (int, bool) {

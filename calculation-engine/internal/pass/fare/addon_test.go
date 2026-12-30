@@ -1,7 +1,8 @@
-package domain
+package fare
 
 import (
 	basedomain "calculation-engine/internal/domain"
+	passdomain "calculation-engine/internal/pass/domain"
 	"errors"
 	"testing"
 )
@@ -25,7 +26,7 @@ func TestAddonRegistry_ResolveIDs(t *testing.T) {
 		name      string
 		registers []struct {
 			s1, s2 string
-			fare   PassPrice
+			fare   passdomain.PassPrice
 		}
 		wantLookup []struct {
 			id1, id2 int
@@ -38,9 +39,9 @@ func TestAddonRegistry_ResolveIDs(t *testing.T) {
 			name: "異常系: 同一駅の登録",
 			registers: []struct {
 				s1, s2 string
-				fare   PassPrice
+				fare   passdomain.PassPrice
 			}{
-				{"StationA", "StationA", PassPrice{OneMonth: 100}},
+				{"StationA", "StationA", passdomain.PassPrice{OneMonth: 100}},
 			},
 			wantErr: basedomain.ErrSameStation,
 		},
@@ -48,9 +49,9 @@ func TestAddonRegistry_ResolveIDs(t *testing.T) {
 			name: "異常系: 存在しない駅名が含まれる",
 			registers: []struct {
 				s1, s2 string
-				fare   PassPrice
+				fare   passdomain.PassPrice
 			}{
-				{"StationA", "UnknownStation", PassPrice{OneMonth: 200}},
+				{"StationA", "UnknownStation", passdomain.PassPrice{OneMonth: 200}},
 			},
 			wantErr: basedomain.ErrStationNotFound,
 		},
@@ -58,10 +59,10 @@ func TestAddonRegistry_ResolveIDs(t *testing.T) {
 			name: "正常系: 複数の区間を登録",
 			registers: []struct {
 				s1, s2 string
-				fare   PassPrice
+				fare   passdomain.PassPrice
 			}{
-				{"StationA", "StationB", PassPrice{OneMonth: 100}},
-				{"StationB", "StationC", PassPrice{OneMonth: 200}},
+				{"StationA", "StationB", passdomain.PassPrice{OneMonth: 100}},
+				{"StationB", "StationC", passdomain.PassPrice{OneMonth: 200}},
 			},
 			wantLookup: []struct {
 				id1, id2 int
@@ -105,7 +106,7 @@ func TestAddonRegistry_ResolveIDs(t *testing.T) {
 
 func TestAddonRegistry_ResolveIDs_Recalculation(t *testing.T) {
 	r := NewAddonRegistry()
-	r.Register("A", "B", PassPrice{OneMonth: 100})
+	r.Register("A", "B", passdomain.PassPrice{OneMonth: 100})
 
 	// 1回目の解決 (A=1, B=2)
 	_ = r.ResolveIDs(func(name string) (int, bool) {

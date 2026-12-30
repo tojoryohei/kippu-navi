@@ -67,8 +67,8 @@ func TestFindOptimalSplit_Execute(t *testing.T) {
 	reg.Register(domain.JREast, eastCalc)
 	reg.Register(domain.JRCentral, stdCalc)
 
-	addonFareReg := passdomain.NewAddonRegistry()
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 
 	calc := usecase.NewCalculateAmount(
 		g,
@@ -246,8 +246,8 @@ func TestFindOptimalSplit_Execute_MultipleOptimalPaths(t *testing.T) {
 	reg.Register(domain.JREast, eastCalc)
 	reg.Register(domain.JRCentral, stdCalc)
 
-	addonFareReg := passdomain.NewAddonRegistry()
-	addonChargeReg := passdomain.NewAddonRegistry()
+	addonFareReg := fare.NewAddonRegistry()
+	addonChargeReg := fare.NewAddonRegistry()
 
 	calc := usecase.NewCalculateAmount(
 		g, reg, addonFareReg, addonChargeReg,
