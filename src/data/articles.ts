@@ -90,7 +90,7 @@ export const articles = [
   {
     slug: "ticket-route-correction",
     published: "2026-12-03",
-    updated: "2026-12-28",
+    updated: "2026-12-30",
     related: [
       "ordinary-ticket-fare",
       "calculation-scope",
