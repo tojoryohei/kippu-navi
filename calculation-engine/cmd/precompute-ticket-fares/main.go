@@ -138,13 +138,13 @@ func run(args []string) (runErr error) {
 	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
 
 	ticketAmountCalc := ticketusecase.NewCalculateAmount(
+		ticketFullGraph,
 		ticketFareReg,
 		ticketAddonFareReg,
 		ticketTrainSpecificCalc,
 		ticketSpecificMatcher,
 		ticketAdjustedMatcher,
 		ticketPrivateFareReg,
-		ticketFullGraph,
 		ticketZoneRoutes,
 	)
 

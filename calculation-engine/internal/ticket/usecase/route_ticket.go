@@ -125,14 +125,14 @@ func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentatio
 	}
 	departure, arrival := res.ticketEndpoints()
 	fare := RouteTicketFare{
-		TotalEigyoKilo:   int(res.TotalPathEigyoKilo),
+		TotalEigyoKilo:   int(res.TotalEigyoKilo),
 		DepartureStation: c.graph.GetName(departure),
 		ArrivalStation:   c.graph.GetName(arrival),
 		PrintedViaLines:  via,
 		Fare:             res.TotalAmount(),
-		ValidDays:        CalculateTicketValidDays(res.TotalPathEigyoKilo, suburban, c.graph),
+		ValidDays:        CalculateTicketValidDays(res.TotalEigyoKilo, suburban, c.graph),
 	}
-	fare.StopoverRestriction = CalculateStopoverRestriction(res.TotalPathEigyoKilo, suburban, c.graph, c.zones, fare.DepartureStation, fare.ArrivalStation)
+	fare.StopoverRestriction = CalculateStopoverRestriction(res.TotalEigyoKilo, suburban, c.graph, c.zones, fare.DepartureStation, fare.ArrivalStation)
 	return fare, res, nil
 }
 
@@ -213,6 +213,7 @@ func (c *RouteTicketCalculator) PrepareSplitPath(steps []ViaStep, mode string) (
 	path, _, err := c.prepareSplitPath(steps, mode)
 	return path, err
 }
+
 func (c *RouteTicketCalculator) prepareSplitPath(steps []ViaStep, mode string) ([]int, []split.RouteReplacement, error) {
 	path, err := c.ResolvePath(steps)
 	if err != nil {
@@ -223,6 +224,7 @@ func (c *RouteTicketCalculator) prepareSplitPath(steps []ViaStep, mode string) (
 	}
 	return path, nil, nil
 }
+
 func (c *RouteTicketCalculator) SplitCandidates(steps []ViaStep, mode string) ([]string, error) {
 	result, err := c.SplitCandidateDetails(steps, mode)
 	if err != nil {
@@ -230,6 +232,7 @@ func (c *RouteTicketCalculator) SplitCandidates(steps []ViaStep, mode string) ([
 	}
 	return result.Names, nil
 }
+
 func (c *RouteTicketCalculator) SplitCandidateDetails(steps []ViaStep, mode string) (*split.RouteSplitCandidates, error) {
 	path, replacements, err := c.prepareSplitPath(steps, mode)
 	if err != nil {
@@ -238,14 +241,14 @@ func (c *RouteTicketCalculator) SplitCandidateDetails(steps []ViaStep, mode stri
 	if len(path) < 2 {
 		return nil, domain.ErrInvalidPath
 	}
-	names := []string{}
+	candidateNames := []string{}
 	seen := map[string]bool{}
 	for _, id := range path[1 : len(path)-1] {
 		name := c.graph.GetName(id)
 		if !seen[name] && id != path[0] && id != path[len(path)-1] {
-			names = append(names, name)
+			candidateNames = append(candidateNames, name)
 			seen[name] = true
 		}
 	}
-	return &split.RouteSplitCandidates{Names: names, Replacements: replacements}, nil
+	return &split.RouteSplitCandidates{Names: candidateNames, Replacements: replacements}, nil
 }

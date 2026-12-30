@@ -28,7 +28,8 @@ func TestRoutePassCorrectionAndExtensionBoundaries(t *testing.T) {
 		if reflect.DeepEqual(path, []int{a, b, c, d}) {
 			amount = 600
 		}
-		return &CalculationResult{Fare: amount * months, BarrierFreeFee: 7 * months, Charge: 11 * months}, nil
+		distance := domain.DeciKilo((len(path) - 1) * 10)
+		return &CalculationResult{Distances: RouteDistances{domain.JREast: {distance, distance}}, Fare: amount * months, BarrierFreeFee: 7 * months, Charge: 11 * months}, nil
 	})
 	calculator := NewRoutePassCalculator(g, evaluator, rules, rules)
 	for _, months := range []int{1, 3, 6} {
@@ -117,7 +118,8 @@ func TestRoutePassCheapestRejectsLoopedExtensionCandidate(t *testing.T) {
 		if domain.HasDuplicateStation(path) {
 			amount = 1
 		}
-		return &CalculationResult{Fare: amount}, nil
+		distance := domain.DeciKilo((len(path) - 1) * 10)
+		return &CalculationResult{Distances: RouteDistances{domain.JREast: {distance, distance}}, Fare: amount}, nil
 	})
 	calculator := NewRoutePassCalculator(g, evaluator, rules, rules)
 	result, err := calculator.Calculate([]int{b, c}, 1, "cheapest")

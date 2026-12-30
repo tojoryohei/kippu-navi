@@ -27,7 +27,7 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 	if err != nil {
 		return PricedRouteTicketFare{}, err
 	}
-	inputSummary, err := c.evaluator.calculation.calc.analyzePath(path)
+	inputSummary, err := analyzePath(c.graph, path)
 	if err != nil {
 		return PricedRouteTicketFare{}, err
 	}

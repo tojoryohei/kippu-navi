@@ -1276,13 +1276,13 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
 
 	ticketAmountCalc = ticketusecase.NewCalculateAmount(
+		ticketFullGraph,
 		ticketFareReg,
 		ticketAddonFareReg,
 		ticketTrainSpecificCalc,
 		ticketSpecificMatcher,
 		ticketAdjustedMatcher,
 		ticketPrivateFareReg,
-		ticketFullGraph,
 		ticketZoneRoutes,
 	)
 
@@ -1738,13 +1738,13 @@ func initFareEdition2028(
 	}
 
 	amountCalc := ticketusecase.NewCalculateAmount(
+		graph,
 		ticketfare.New2028Registry(),
 		addonReg,
 		ticketfare.New2028TrainSpecificSectionCalculator(),
 		specificMatcher,
 		adjustedMatcher,
 		privateReg,
-		graph,
 		zoneRoutes,
 	)
 	amountCalc.Enable2028()

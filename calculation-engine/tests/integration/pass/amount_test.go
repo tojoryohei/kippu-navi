@@ -1,6 +1,10 @@
 package pass_test
 
 import (
+	"slices"
+	"testing"
+
+	"calculation-engine/internal/domain"
 	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
 	fare "calculation-engine/internal/pass/fare"
@@ -8,8 +12,6 @@ import (
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/usecase"
-	"slices"
-	"testing"
 )
 
 // setup はテスト用に本番データを含むユースケースを初期化します。
@@ -181,6 +183,14 @@ func TestAmountCalculation_Integration(t *testing.T) {
 					t.Errorf("Execute() = nil, 期待値 %v", tt.want)
 					return
 				}
+				tt.want.Distances = expectedDistances(g, tt.path)
+				for company, distance := range tt.want.Distances {
+					tt.want.TotalGiseiKilo += distance.GiseiKilo
+					if domain.CompanyID(company) != domain.Other {
+						tt.want.JREigyoKilo += distance.EigyoKilo
+						tt.want.JRGiseiKilo += distance.GiseiKilo
+					}
+				}
 				if *got != tt.want {
 					t.Errorf("Execute() = %v, 期待値 %v", *got, tt.want)
 				}
@@ -211,4 +221,17 @@ func TestCheapestPassViaShinagawa(t *testing.T) {
 	if !slices.Equal(fare.CorrectedPath, []string{"品川", "大井町", "大森", "蒲田", "川崎", "鶴見"}) || fare.Fare+fare.BarrierFreeFee+fare.Charge != 41630 {
 		t.Fatalf("品川・鶴見間の6か月定期を期待: %+v", fare)
 	}
+}
+
+func expectedDistances(g graph.Graph, path []int) (distances usecase.RouteDistances) {
+	for i, from := range path[:len(path)-1] {
+		for _, edge := range g.GetEdges(from) {
+			if edge.ToID == path[i+1] {
+				distances[edge.Company].EigyoKilo += edge.EigyoKilo
+				distances[edge.Company].GiseiKilo += edge.GiseiKilo
+				break
+			}
+		}
+	}
+	return
 }

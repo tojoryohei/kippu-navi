@@ -73,14 +73,15 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 		distance := private.Distances[domain.Other]
 		res.Distances[domain.Other].EigyoKilo += distance.EigyoKilo
 		res.Distances[domain.Other].GiseiKilo += distance.GiseiKilo
-		res.TotalPathEigyoKilo += private.TotalPathEigyoKilo
+		res.TotalEigyoKilo += private.TotalEigyoKilo
+		res.TotalGiseiKilo += private.TotalGiseiKilo
 		res.PrivateFareAmounts = append(res.PrivateFareAmounts, private.PrivateFareAmounts...)
 		res.Fare += private.Fare
 	}
 	fare := ordinaryTransferFare(path, section, u.graph, res)
 	res.connection = &connectingTicket{jrSection: section, jrFarePath: res.FinalPath, ordinaryFare: fare}
 	if fare.adult > 0 {
-		res.Fare = fare.adult - res.BarrierFreeFee - res.AddonFee
+		res.Fare = fare.adult - res.BarrierFreeFee
 	}
 	res.FinalPath = path
 	return res, nil

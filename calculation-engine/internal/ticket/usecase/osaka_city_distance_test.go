@@ -55,13 +55,13 @@ func TestOsakaZoneDistanceDeductionDirection(t *testing.T) {
 }
 
 func TestOsakaZoneDistanceSummary(t *testing.T) {
-	s := &routeSummary{totalEigyo: 2100, totalGisei: 2200, totalPathEigyo: 2300, statsByCompany: make([]companyStats, domain.CompanyCount)}
+	s := &routeSummary{jrEigyo: 2100, jrGisei: 2200, totalEigyo: 2300, statsByCompany: make([]companyStats, domain.CompanyCount)}
 	s.statsByCompany[domain.JRWest] = companyStats{used: true, eigyo: 1000, gisei: 1100}
 	s.statsByCompany[domain.JRCentral] = companyStats{used: true, eigyo: 1100, gisei: 1100}
 	if err := s.deductOsakaZoneDistance(76, 84); err != nil {
 		t.Fatal(err)
 	}
-	if s.totalEigyo != 2024 || s.totalGisei != 2116 || s.totalPathEigyo != 2224 || s.statsByCompany[domain.JRWest].eigyo != 924 || s.statsByCompany[domain.JRWest].gisei != 1016 || s.statsByCompany[domain.JRCentral].eigyo != 1100 {
+	if s.jrEigyo != 2024 || s.jrGisei != 2116 || s.totalEigyo != 2224 || s.statsByCompany[domain.JRWest].eigyo != 924 || s.statsByCompany[domain.JRWest].gisei != 1016 || s.statsByCompany[domain.JRCentral].eigyo != 1100 {
 		t.Fatalf("集計が不正: %+v", s)
 	}
 	if err := s.deductOsakaZoneDistance(3000, 3000); err == nil {
@@ -71,7 +71,7 @@ func TestOsakaZoneDistanceSummary(t *testing.T) {
 
 func newOsakaDistanceTestCalculator(g *graph.RailwayGraph) *CalculateAmount {
 	privateReg, _ := fareio.NewPrivateFareRegistry()
-	return NewCalculateAmount(fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), fare.NewPathMatcher(), fare.NewPathMatcher(), privateReg, g, ticketdomain.ZoneRoutes{"大阪市内": {"新大阪": {"大阪", "新大阪"}}})
+	return NewCalculateAmount(g, fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), fare.NewPathMatcher(), fare.NewPathMatcher(), privateReg, ticketdomain.ZoneRoutes{"大阪市内": {"新大阪": {"大阪", "新大阪"}}})
 }
 
 func TestOsakaCityThresholdAfterDeduction(t *testing.T) {
@@ -99,7 +99,7 @@ func TestOsakaCityThresholdAfterDeduction(t *testing.T) {
 			if isCity != (distance > 2000) {
 				t.Fatalf("距離%dで市内判定が不正: %v", distance, final)
 			}
-			if isCity && result.TotalEigyoKilo != distance {
+			if isCity && result.JREigyoKilo != distance {
 				t.Fatalf("距離が不正: %+v", result)
 			}
 		})
@@ -131,7 +131,7 @@ func TestOsakaCityDeductionWithKitashinchiReplacement(t *testing.T) {
 			t.Fatal(err)
 		}
 		// 物理経路は38+369+2000+89、北新地置換後は末尾77。両者から一度だけ76を控除する。
-		if result.TotalEigyoKilo != 2420 || result.TotalPathEigyoKilo != 2420 {
+		if result.JREigyoKilo != 2420 || result.TotalEigyoKilo != 2420 {
 			t.Fatalf("物理距離が不正: %+v", result)
 		}
 		// 運賃集計にも控除が反映されたことを、同じ合計距離の単一区間と比較する。

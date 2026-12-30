@@ -788,7 +788,7 @@ func buildEvaluator(full *graph.RailwayGraph, zones *ticketgraphio.SpecialZoneRe
 		return nil, err
 	}
 	trainSpecific := fare.NewTrainSpecificSectionCalculator()
-	calc := ticketusecase.NewCalculateAmount(fareReg, addons, trainSpecific, specific, adjusted, nil, full, routes)
+	calc := ticketusecase.NewCalculateAmount(full, fareReg, addons, trainSpecific, specific, adjusted, nil, routes)
 	applier := ticketusecase.NewSpecialZoneApplier(full, zones)
 	return ticketusecase.NewTicketSegmentEvaluator(calc, applier, ticketusecase.NewPostZoneCleanupCorrector(), zones, full), nil
 }
@@ -816,6 +816,7 @@ func newScanData() (*scanData, error) {
 	if err := full.Validate(); err != nil {
 		return nil, err
 	}
+
 	fareReg, err := ticketFareRegistry()
 	if err != nil {
 		return nil, err

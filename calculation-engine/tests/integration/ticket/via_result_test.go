@@ -249,8 +249,8 @@ func TestArticle88ShinkansenCorrectionRespectsMode(t *testing.T) {
 			for i, id := range transformed {
 				got[i] = g.GetName(id)
 			}
-			if !slices.Equal(got, want) || int(result.TotalEigyoKilo) != wantKilo {
-				t.Fatalf("モード=%s 逆方向=%v 経路=%v 距離=%v; 期待値 %v %d", mode, reverse, got, result.TotalEigyoKilo, want, wantKilo)
+			if !slices.Equal(got, want) || int(result.JREigyoKilo) != wantKilo {
+				t.Fatalf("モード=%s 逆方向=%v 経路=%v 距離=%v; 期待値 %v %d", mode, reverse, got, result.JREigyoKilo, want, wantKilo)
 			}
 		}
 	}
@@ -311,8 +311,8 @@ func TestOsakaViaShinOsakaToHimeji(t *testing.T) {
 			if mode == "uncorrect" {
 				wantKilo, wantFare = 955, 1640
 			}
-			if int(result.TotalEigyoKilo) != wantKilo || result.TotalAmount() != wantFare {
-				t.Fatalf("%s 逆方向=%v: 距離=%v 運賃=%d", mode, reverse, result.TotalEigyoKilo, result.TotalAmount())
+			if int(result.JREigyoKilo) != wantKilo || result.TotalAmount() != wantFare {
+				t.Fatalf("%s 逆方向=%v: 距離=%v 運賃=%d", mode, reverse, result.JREigyoKilo, result.TotalAmount())
 			}
 			end := 0
 			if reverse {
@@ -321,7 +321,7 @@ func TestOsakaViaShinOsakaToHimeji(t *testing.T) {
 			if g.GetName(result.FinalPath[end]) != "大阪・新大阪" {
 				t.Fatal("第88条未適用")
 			}
-			if days := usecase.CalculateTicketValidDays(result.TotalPathEigyoKilo, before, g); days != 1 {
+			if days := usecase.CalculateTicketValidDays(result.TotalEigyoKilo, before, g); days != 1 {
 				t.Fatalf("有効日数=%d", days)
 			}
 			want := []string{"新大阪", "新幹線", "西明石", "山陽"}
@@ -387,8 +387,8 @@ func TestConsecutiveKyushuOverlap(t *testing.T) {
 				slices.Reverse(want)
 			}
 			via := usecase.GetCalculatedFareVia(mode, steps, path, p, r.FinalPath, g, zones)
-			if !slices.Equal(via, want) || r.TotalEigyoKilo != 698 || r.TotalAmount() != 1220 || usecase.CalculateTicketValidDays(r.TotalPathEigyoKilo, before, g) != 1 {
-				t.Fatalf("%s 逆方向=%v 経由=%v kilo=%v 運賃=%d", mode, reverse, via, r.TotalEigyoKilo, r.TotalAmount())
+			if !slices.Equal(via, want) || r.JREigyoKilo != 698 || r.TotalAmount() != 1220 || usecase.CalculateTicketValidDays(r.TotalEigyoKilo, before, g) != 1 {
+				t.Fatalf("%s 逆方向=%v 経由=%v kilo=%v 運賃=%d", mode, reverse, via, r.JREigyoKilo, r.TotalAmount())
 			}
 		}
 	}

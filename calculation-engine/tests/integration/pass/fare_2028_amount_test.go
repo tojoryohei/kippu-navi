@@ -1,6 +1,9 @@
 package pass_test
 
 import (
+	"testing"
+
+	"calculation-engine/internal/domain"
 	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
 	fare "calculation-engine/internal/pass/fare"
@@ -8,7 +11,6 @@ import (
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
 	"calculation-engine/internal/pass/usecase"
-	"testing"
 )
 
 func setup2028(t *testing.T) (*usecase.CalculateAmount, graph.Graph) {
@@ -231,6 +233,14 @@ func Test2028PassAmountCalculation(t *testing.T) {
 			got, err := u.Execute(getIDs(g, tt.path...), tt.months)
 			if err != nil {
 				t.Fatalf("Execute() エラー = %v", err)
+			}
+			tt.want.Distances = expectedDistances(g, getIDs(g, tt.path...))
+			for company, distance := range tt.want.Distances {
+				tt.want.TotalGiseiKilo += distance.GiseiKilo
+				if domain.CompanyID(company) != domain.Other {
+					tt.want.JREigyoKilo += distance.EigyoKilo
+					tt.want.JRGiseiKilo += distance.GiseiKilo
+				}
 			}
 			if *got != tt.want {
 				t.Errorf("Execute() = %+v, 期待値 %+v", *got, tt.want)

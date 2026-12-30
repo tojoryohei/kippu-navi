@@ -74,7 +74,7 @@ func TestOsakaCityDistanceWithoutVirtualEdge(t *testing.T) {
 					if mode == "uncorrect" {
 						deduction = 0
 					}
-					if result.TotalEigyoKilo != raw.TotalEigyoKilo-deduction || result.TotalPathEigyoKilo != raw.TotalPathEigyoKilo-deduction {
+					if result.JREigyoKilo != raw.JREigyoKilo-deduction || result.TotalEigyoKilo != raw.TotalEigyoKilo-deduction {
 						t.Fatalf("距離: 結果=%+v raw=%+v deduction=%d", result, raw, deduction)
 					}
 				})

@@ -1,5 +1,21 @@
 package usecase
 
+import "calculation-engine/internal/domain"
+
+type CompanyDistance struct {
+	EigyoKilo domain.DeciKilo `json:"eigyoKilo"`
+	GiseiKilo domain.DeciKilo `json:"giseiKilo"`
+}
+
+type RouteDistances [domain.CompanyCount]CompanyDistance
+
+func (s *routeSummary) distances() (result RouteDistances) {
+	for i, stats := range s.statsByCompany {
+		result[i] = CompanyDistance{stats.eigyo, stats.gisei}
+	}
+	return
+}
+
 // RouteTicketFareWithDistances は運賃ページに入力経路と補正後の距離を返します。
 type RouteTicketFareWithDistances struct {
 	RouteTicketFare
@@ -12,7 +28,7 @@ func (c *RouteTicketCalculator) CalculateWithDistances(path []int, steps []ViaSt
 	if err != nil {
 		return RouteTicketFareWithDistances{}, err
 	}
-	input, err := c.evaluator.calculation.calc.analyzePath(path)
+	input, err := analyzePath(c.graph, path)
 	if err != nil {
 		return RouteTicketFareWithDistances{}, err
 	}

@@ -22,7 +22,7 @@ func TestRouteSplitExtendsTicketsButNeverSplitBoundaries(t *testing.T) {
 	if err := specific.Insert([]int{a, b, c}, 100); err != nil {
 		t.Fatal(err)
 	}
-	calc := NewCalculateAmount(fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), specific, fare.NewPathMatcher(), nil, g, nil)
+	calc := NewCalculateAmount(g, fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), specific, fare.NewPathMatcher(), nil, nil)
 	zones := &graphio.SpecialZoneRegistry{StationToZones: map[string][]ticketdomain.SpecialZone{}}
 	evaluator := NewTicketSegmentEvaluator(calc, NewSpecialZoneApplier(g, zones), nil, zones, g)
 	extensions, err := NewRouteExtensionMatcher([]ticketdomain.RouteExtension{{InputPath: []string{"A", "B"}, OutputPath: []string{"A", "B", "C"}}}, g)
@@ -88,7 +88,7 @@ func TestRouteSplitStopsViaLinesAtTheCut(t *testing.T) {
 		}
 	}
 	zones := &graphio.SpecialZoneRegistry{StationToZones: map[string][]ticketdomain.SpecialZone{}}
-	calc := NewCalculateAmount(fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), specific, fare.NewPathMatcher(), nil, g, nil)
+	calc := NewCalculateAmount(g, fare.NewRegistry(), fare.NewAddonRegistry(), fare.NewTrainSpecificSectionCalculator(), specific, fare.NewPathMatcher(), nil, nil)
 	evaluator := NewTicketSegmentEvaluator(calc, NewSpecialZoneApplier(g, zones), nil, zones, g)
 	calculator := NewRouteTicketCalculator(g, NewPipelineCorrector(), evaluator, nil, zones)
 	steps := []ViaStep{{StationName: "A", LineName: "トウカ"}, {StationName: "B", LineName: "チユト"}, {StationName: "C"}}

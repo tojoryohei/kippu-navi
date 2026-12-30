@@ -60,7 +60,7 @@ func (u *TicketCalculationUseCase) evaluateCandidates(path []int, mode string, o
 			lastErr = err
 			continue
 		}
-		if candidate.CheckThreshold && res.TotalEigyoKilo <= candidate.ThresholdKilo {
+		if candidate.CheckThreshold && res.JREigyoKilo <= candidate.ThresholdKilo {
 			continue
 		}
 		return res, nil

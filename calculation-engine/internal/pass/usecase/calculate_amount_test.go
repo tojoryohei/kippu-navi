@@ -154,6 +154,22 @@ func TestCalculateAmount_Execute(t *testing.T) {
 					return
 				}
 
+				for i, from := range tt.path[:len(tt.path)-1] {
+					for _, edge := range g.GetEdges(from) {
+						if edge.ToID == tt.path[i+1] {
+							tt.want.Distances[edge.Company].EigyoKilo += edge.EigyoKilo
+							tt.want.Distances[edge.Company].GiseiKilo += edge.GiseiKilo
+							break
+						}
+					}
+				}
+				for company, distance := range tt.want.Distances {
+					tt.want.TotalGiseiKilo += distance.GiseiKilo
+					if domain.CompanyID(company) != domain.Other {
+						tt.want.JREigyoKilo += distance.EigyoKilo
+						tt.want.JRGiseiKilo += distance.GiseiKilo
+					}
+				}
 				if *got != tt.want {
 					t.Errorf("Execute() の内訳が一致しません。\n実際:  %+v\n期待値: %+v", *got, tt.want)
 				}

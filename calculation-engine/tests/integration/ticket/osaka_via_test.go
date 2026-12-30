@@ -127,7 +127,7 @@ func TestOsakaShinkansenFareViaResult(t *testing.T) {
 					ArrivalStation:   g.GetName(result.FinalPath[len(result.FinalPath)-1]),
 					PrintedViaLines:  usecase.GetCalculatedFareVia("normal", viaSteps, pathIDs, transformedPath, result.FinalPath, g, zones),
 					Fare:             result.TotalAmount(),
-					ValidDays:        usecase.CalculateTicketValidDays(result.TotalPathEigyoKilo, suburbanPath, g),
+					ValidDays:        usecase.CalculateTicketValidDays(result.TotalEigyoKilo, suburbanPath, g),
 				}
 				if !reflect.DeepEqual(got, want) {
 					t.Fatalf("結果=%+v; 期待値=%+v", got, want)

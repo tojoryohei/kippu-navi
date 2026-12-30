@@ -9,13 +9,6 @@ import (
 	"fmt"
 )
 
-type CompanyDistance struct {
-	EigyoKilo domain.DeciKilo `json:"eigyoKilo"`
-	GiseiKilo domain.DeciKilo `json:"giseiKilo"`
-}
-
-type RouteDistances [domain.CompanyCount]CompanyDistance
-
 var specialZoneCompanies = map[string]domain.CompanyID{
 	"札幌市内":   domain.JRHokkaido,
 	"仙台市内":   domain.JREast,
@@ -31,13 +24,6 @@ var specialZoneCompanies = map[string]domain.CompanyID{
 	"福岡市内":   domain.JRKyushu,
 }
 
-func (s *routeSummary) distances() (result RouteDistances) {
-	for i, stats := range s.statsByCompany {
-		result[i] = CompanyDistance{stats.eigyo, stats.gisei}
-	}
-	return
-}
-
 type CalculationResult struct {
 	connection         *connectingTicket
 	Distances          RouteDistances      `json:"-"`
@@ -48,47 +34,49 @@ type CalculationResult struct {
 	DiscountApplied    bool                `json:"-"`
 	Fare               int
 	BarrierFreeFee     int
-	AddonFee           int
+	TrainSpecificAddon int `json:"-"` // Fareに含まれる電車特定区間加算運賃
 	edition2028        bool
-	TotalEigyoKilo     domain.DeciKilo // 中心駅の距離控除を反映したJRの合計（表示・閾値判定用）
-	TotalPathEigyoKilo domain.DeciKilo // 中心駅の距離控除を反映した全経路の合計（有効日数計算用）
+	JRGiseiKilo        domain.DeciKilo `json:"-"`
+	TotalGiseiKilo     domain.DeciKilo `json:"-"`
+	JREigyoKilo        domain.DeciKilo `json:"-"` // 中心駅の距離控除を反映したJRの合計（閾値判定用）
+	TotalEigyoKilo     domain.DeciKilo // 中心駅の距離控除を反映した全経路の合計（有効日数計算用）
 	FinalPath          []int
 }
 
 func (c *CalculationResult) TotalAmount() int {
-	return c.Fare + c.BarrierFreeFee + c.AddonFee
+	return c.Fare + c.BarrierFreeFee
 }
 
 type CalculateAmount struct {
+	graph                   graph.Graph
 	reg                     *fare.Registry
-	addonReg                *fare.AddonRegistry
+	addonFareReg            *fare.AddonRegistry
 	trainSpecificCalc       *fare.TrainSpecificSectionCalculator
 	specificFarePathMatcher *fare.PathMatcher
 	adjustedFarePathMatcher *fare.PathMatcher
 	privateFareReg          *fareio.PrivateFareRegistry
-	graph                   graph.Graph
 	zoneRoutes              ticketdomain.ZoneRoutes
 	edition2028             bool
 }
 
 func NewCalculateAmount(
+	g graph.Graph,
 	reg *fare.Registry,
-	addonReg *fare.AddonRegistry,
+	addonFareReg *fare.AddonRegistry,
 	trainSpecificCalc *fare.TrainSpecificSectionCalculator,
 	specificFarePathMatcher *fare.PathMatcher,
 	adjustedFarePathMatcher *fare.PathMatcher,
 	privateFareReg *fareio.PrivateFareRegistry,
-	graph graph.Graph,
 	zoneRoutes ticketdomain.ZoneRoutes,
 ) *CalculateAmount {
 	return &CalculateAmount{
+		graph:                   g,
 		reg:                     reg,
-		addonReg:                addonReg,
+		addonFareReg:            addonFareReg,
 		trainSpecificCalc:       trainSpecificCalc,
 		specificFarePathMatcher: specificFarePathMatcher,
 		adjustedFarePathMatcher: adjustedFarePathMatcher,
 		privateFareReg:          privateFareReg,
-		graph:                   graph,
 		zoneRoutes:              zoneRoutes,
 	}
 }
@@ -100,9 +88,9 @@ func (u *CalculateAmount) Enable2028() {
 
 type routeSummary struct {
 	edges          []*ticketdomain.TicketEdge
-	totalEigyo     domain.DeciKilo // JRの合計
-	totalGisei     domain.DeciKilo // JRの合計
-	totalPathEigyo domain.DeciKilo // JR・私鉄を含めた経路全体の営業キロ
+	jrEigyo        domain.DeciKilo // JRの合計
+	jrGisei        domain.DeciKilo // JRの合計
+	totalEigyo     domain.DeciKilo // JR・私鉄を含めた経路全体の営業キロ
 	hasTrunk       bool
 	hasLocal       bool
 	statsByCompany []companyStats
@@ -116,7 +104,7 @@ type companyStats struct {
 	gisei    domain.DeciKilo
 }
 
-func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
+func analyzePath(g graph.Graph, path []int) (*routeSummary, error) {
 	if len(path) < 2 {
 		return nil, domain.ErrInvalidPath
 	}
@@ -131,7 +119,7 @@ func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
 		toID := path[i+1]
 
 		var edge *ticketdomain.TicketEdge
-		edges := u.graph.GetEdges(fromID)
+		edges := g.GetEdges(fromID)
 		for j := range edges {
 			if edges[j].ToID == toID {
 				edge = &edges[j]
@@ -139,9 +127,9 @@ func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
 			}
 		}
 		if edge == nil {
-			fromName := u.graph.GetName(fromID)
-			toName := u.graph.GetName(toID)
-			return nil, fmt.Errorf("CalculateAmount: 経路が見つかりません: %s(%d) -> %s(%d)", fromName, fromID, toName, toID)
+			fromName := g.GetName(fromID)
+			toName := g.GetName(toID)
+			return nil, fmt.Errorf("analyzePath: %w: %s(%d) -> %s(%d)", domain.ErrEdgeNotFound, fromName, fromID, toName, toID)
 		}
 
 		summary.edges = append(summary.edges, edge)
@@ -160,12 +148,12 @@ func (u *CalculateAmount) analyzePath(path []int) (*routeSummary, error) {
 		}
 
 		// JR・私鉄を問わず全経路の営業キロを合算
-		summary.totalPathEigyo += edge.EigyoKilo
+		summary.totalEigyo += edge.EigyoKilo
 
 		// JRの距離のみを合計（CompanyID 0 は私鉄として除外）
 		if cID != domain.Other {
-			summary.totalEigyo += edge.EigyoKilo
-			summary.totalGisei += edge.GiseiKilo
+			summary.jrEigyo += edge.EigyoKilo
+			summary.jrGisei += edge.GiseiKilo
 
 			if edge.IsLocal {
 				summary.hasLocal = true
@@ -192,13 +180,13 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 	// 北新地の置換は運賃計算だけに使い、営業キロは置換前の物理経路から求める。
 	farePathBeforeKitashinchi, farePath := u.buildFarePaths(path)
 
-	summary, err := u.analyzePath(farePath)
+	summary, err := analyzePath(u.graph, farePath)
 	if err != nil {
 		return nil, err
 	}
 	physicalSummary := summary
 	if !sameIntPath(farePathBeforeKitashinchi, farePath) {
-		physicalSummary, err = u.analyzePath(farePathBeforeKitashinchi)
+		physicalSummary, err = analyzePath(u.graph, farePathBeforeKitashinchi)
 		if err != nil {
 			return nil, err
 		}
@@ -222,7 +210,7 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 
 	var totalFare int
 	var barrierFreeFee int
-	var addonFee int
+	var trainSpecificAddon int
 
 	// JR運賃の計算に使う区間を抽出する。
 	var jrEdges []*domain.Edge
@@ -261,8 +249,8 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 		if isTrainSpecific {
 			params := ticketdomain.TicketFareParams{
 				LineType:  domain.LineTypeTrunkOnly, // ドメインルール: 電車特定区間は幹線のみ
-				EigyoKilo: summary.totalEigyo,
-				GiseiKilo: summary.totalGisei,
+				EigyoKilo: summary.jrEigyo,
+				GiseiKilo: summary.jrGisei,
 			}
 			f, err := u.trainSpecificCalc.Calculate(params)
 			if err != nil {
@@ -304,7 +292,7 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 				})
 			}
 
-			fareVal, err := fare.CalculateJointFare(u.reg, summary.totalEigyo, summary.totalGisei, totalLineType, components)
+			fareVal, err := fare.CalculateJointFare(u.reg, summary.jrEigyo, summary.jrGisei, totalLineType, components)
 			if err != nil {
 				return nil, fmt.Errorf("運賃の計算に失敗しました: %w", err)
 			}
@@ -313,14 +301,15 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 	}
 
 	// 加算運賃の適用
-	if u.addonReg != nil {
-		addons := u.addonReg.GetApplicableAddons(path)
+	if u.addonFareReg != nil {
+		addons := u.addonFareReg.GetApplicableAddons(path)
 		for _, a := range addons {
 			totalFare += a
 		}
 	}
 	if u.edition2028 && usesConventionalTrainSpecificSection(summary.edges) {
-		addonFee = 10
+		trainSpecificAddon = 10
+		totalFare += trainSpecificAddon
 	}
 
 	jrFare := totalFare
@@ -355,10 +344,12 @@ func (u *CalculateAmount) execute(path []int, allowOsakaZoneDistanceAdjustment b
 		JRFare:    jrFare, PrivateFareAmounts: privateAmounts, JRCompanies: companies,
 		Fare:               totalFare,
 		BarrierFreeFee:     barrierFreeFee,
-		AddonFee:           addonFee,
+		TrainSpecificAddon: trainSpecificAddon,
 		edition2028:        u.edition2028,
+		JRGiseiKilo:        summary.jrGisei,
+		TotalGiseiKilo:     summary.jrGisei + distances[domain.Other].GiseiKilo,
+		JREigyoKilo:        physicalSummary.jrEigyo,
 		TotalEigyoKilo:     physicalSummary.totalEigyo,
-		TotalPathEigyoKilo: physicalSummary.totalPathEigyo,
 		FinalPath:          path,
 	}, nil
 }

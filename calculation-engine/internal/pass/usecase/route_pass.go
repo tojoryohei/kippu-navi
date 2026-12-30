@@ -26,6 +26,7 @@ func NewRoutePassCalculator(g graph.Graph, evaluator RoutePassEvaluator, rules, 
 }
 
 type RoutePassFare struct {
+	TotalAmount     int      `json:"totalAmount"`
 	Fare            int      `json:"fare"`
 	BarrierFreeFee  int      `json:"barrierFreeFee"`
 	Charge          int      `json:"charge"`
@@ -35,8 +36,9 @@ type RoutePassFare struct {
 }
 
 func (f RoutePassFare) summary() split.RouteFare {
-	return split.RouteFare{DepartureStation: f.CorrectedPath[0], ArrivalStation: f.CorrectedPath[len(f.CorrectedPath)-1], Fare: f.Fare + f.BarrierFreeFee + f.Charge, TotalEigyoKilo: f.TotalEigyoKilo, PrintedViaLines: f.PrintedViaLines}
+	return split.RouteFare{DepartureStation: f.CorrectedPath[0], ArrivalStation: f.CorrectedPath[len(f.CorrectedPath)-1], Fare: f.TotalAmount, TotalEigyoKilo: f.TotalEigyoKilo, PrintedViaLines: f.PrintedViaLines}
 }
+
 func (c *RoutePassCalculator) ResolvePath(names []string) ([]int, error) {
 	if len(names) < 2 || len(names) >= 3000 {
 		return nil, domain.ErrInvalidPath
@@ -54,11 +56,16 @@ func (c *RoutePassCalculator) ResolvePath(names []string) ([]int, error) {
 	}
 	return path, nil
 }
+
 func (c *RoutePassCalculator) Calculate(path []int, months int, mode string) (RoutePassFare, error) {
 	finalPath, res, err := c.CalculatePath(path, months, mode)
 	if err != nil {
 		return RoutePassFare{}, err
 	}
+	return c.present(finalPath, res), nil
+}
+
+func (c *RoutePassCalculator) present(finalPath []int, res *CalculationResult) RoutePassFare {
 	names := make([]string, len(finalPath))
 	for i, id := range finalPath {
 		names[i] = c.graph.GetName(id)
@@ -67,7 +74,7 @@ func (c *RoutePassCalculator) Calculate(path []int, months int, mode string) (Ro
 	if via == nil {
 		via = []string{}
 	}
-	return RoutePassFare{res.Fare, res.BarrierFreeFee, res.Charge, int(res.TotalEigyoKilo), via, names}, nil
+	return RoutePassFare{Fare: res.Fare, BarrierFreeFee: res.BarrierFreeFee, Charge: res.Charge, TotalAmount: res.TotalAmount(), TotalEigyoKilo: int(res.TotalEigyoKilo), PrintedViaLines: via, CorrectedPath: names}
 }
 
 // CalculatePath は指定モードで採用した駅列と、その運賃計算結果を返します。
@@ -167,12 +174,21 @@ func (c *RoutePassCalculator) PrepareSplitPath(names []string, mode string) ([]i
 	}
 	return path, nil
 }
+
 func (c *RoutePassCalculator) SplitCandidates(names []string, mode string) ([]string, error) {
+	details, err := c.SplitCandidateDetails(names, mode)
+	if err != nil {
+		return nil, err
+	}
+	return details.Names, nil
+}
+
+func (c *RoutePassCalculator) SplitCandidateDetails(names []string, mode string) (*split.RouteSplitCandidates, error) {
 	path, err := c.PrepareSplitPath(names, mode)
 	if err != nil {
 		return nil, err
 	}
-	namesOut := []string{}
+	candidateNames := []string{}
 	seen := map[string]bool{}
 	if len(path) < 2 {
 		return nil, domain.ErrInvalidPath
@@ -180,11 +196,11 @@ func (c *RoutePassCalculator) SplitCandidates(names []string, mode string) ([]st
 	for _, id := range path[1 : len(path)-1] {
 		name := c.graph.GetName(id)
 		if !seen[name] && id != path[0] && id != path[len(path)-1] {
-			namesOut = append(namesOut, name)
+			candidateNames = append(candidateNames, name)
 			seen[name] = true
 		}
 	}
-	return namesOut, nil
+	return &split.RouteSplitCandidates{Names: candidateNames}, nil
 }
 
 func (c *RoutePassCalculator) hasDuplicateStation(path []int) bool {

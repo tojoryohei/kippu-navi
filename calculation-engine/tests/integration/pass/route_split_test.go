@@ -1,15 +1,16 @@
 package pass_test
 
 import (
-	"calculation-engine/internal/domain"
-	passdomain "calculation-engine/internal/pass/domain"
-	"calculation-engine/internal/pass/usecase"
 	"errors"
 	"fmt"
 	"math"
 	"reflect"
 	"sort"
 	"testing"
+
+	"calculation-engine/internal/domain"
+	passdomain "calculation-engine/internal/pass/domain"
+	"calculation-engine/internal/pass/usecase"
 )
 
 func TestRoutePassSplitAgainstEnumeration(t *testing.T) {
