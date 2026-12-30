@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.5](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.4...kippu-navi-v6.8.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* 博多南線の定期券・会社線の学割・第70条の経路補正について記事の説明を修正 ([#1540](https://github.com/tojoryohei/kippu-navi/issues/1540)) ([c13f107](https://github.com/tojoryohei/kippu-navi/commit/c13f1071527e3e97c8b96297fe974af9b5b40c3b))
+
 ## [6.8.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.3...kippu-navi-v6.8.4) (2026-12-30)
 
 
