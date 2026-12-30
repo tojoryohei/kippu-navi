@@ -26,7 +26,7 @@ export const articles = [
   {
     slug: "calculation-scope",
     published: "2026-10-19",
-    updated: "2026-12-28",
+    updated: "2026-12-30",
     related: [
       "popular-routes",
       "how-to-buy-split-pass",
