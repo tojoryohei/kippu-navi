@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.4](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.3...kippu-navi-v6.8.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* 計算準備でWorkerの起動を待っているときに限り一度だけ再試行する ([#1535](https://github.com/tojoryohei/kippu-navi/issues/1535)) ([a57e044](https://github.com/tojoryohei/kippu-navi/commit/a57e04420fc7c89885d51b438aea44ff647c0221))
+
 ## [6.8.3](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.2...kippu-navi-v6.8.3) (2026-12-29)
 
 
