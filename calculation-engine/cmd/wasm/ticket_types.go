@@ -10,7 +10,7 @@ type PathStep struct {
 	LineName    *string `json:"lineName"`
 }
 
-type RouteRequest struct {
+type ticketRouteRequest struct {
 	ticketusecase.TicketPricingOptions
 	ticketusecase.SingleStationOptions
 	FullPath        []PathStep `json:"fullPath"`
@@ -19,7 +19,7 @@ type RouteRequest struct {
 }
 
 // ViaSteps は入力経路のカナコードを経由印字用に渡します。
-func (r RouteRequest) ViaSteps() []ticketusecase.ViaStep {
+func (r ticketRouteRequest) ViaSteps() []ticketusecase.ViaStep {
 	steps := make([]ticketusecase.ViaStep, len(r.FullPath))
 	for i, step := range r.FullPath {
 		steps[i].StationName = step.StationName

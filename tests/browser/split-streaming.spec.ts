@@ -97,7 +97,7 @@ for (const mode of ["online", "offline"]) {
           path: ["新茂原", "茂原"],
           via: ["外房"],
           totalEigyoKilo: 29,
-          result: { Fare: 160 },
+          totalAmount: 160,
         },
       ],
     };
@@ -110,7 +110,7 @@ for (const mode of ["online", "offline"]) {
           path: [`候補${id}`, "茂原"],
           via: ["外房"],
           totalEigyoKilo: 29,
-          result: { Fare: fare },
+          totalAmount: fare,
         },
       ],
     });
@@ -194,10 +194,7 @@ for (const mode of ["online", "offline"]) {
       for (const stale of [
         { type: "error", error: "旧リクエストのエラー" },
         {
-          type:
-            mode === "offline"
-              ? "success_calculate_optimal_split_ticket"
-              : "success",
+          type: "success_optimal_split_ticket",
           result: { streamed: true },
         },
       ]) {
@@ -214,10 +211,7 @@ for (const mode of ["online", "offline"]) {
         ).toHaveCount(0);
       }
       await send({
-        type:
-          mode === "offline"
-            ? "success_calculate_optimal_split_ticket"
-            : "success",
+        type: "success_optimal_split_ticket",
         result: { streamed: true },
       });
       await expect(provisional).toHaveCount(0);
@@ -233,10 +227,7 @@ for (const mode of ["online", "offline"]) {
       for (const stale of [
         { type: "error", error: "旧リクエストのエラー" },
         {
-          type:
-            mode === "offline"
-              ? "success_calculate_optimal_split_ticket"
-              : "success",
+          type: "success_optimal_split_ticket",
           result: { normal, results: [plan(99)] },
         },
       ]) {
@@ -324,7 +315,7 @@ test("端末内探索の暫定結果は値下がりで置き換わり、完了�
         path: ["新茂原", "茂原"],
         via: ["外房"],
         totalEigyoKilo: 29,
-        result: { Fare: 160 },
+        totalAmount: 160,
       },
     ],
   };
@@ -337,7 +328,7 @@ test("端末内探索の暫定結果は値下がりで置き換わり、完了�
         path: [`候補${id}`, "茂原"],
         via: ["外房"],
         totalEigyoKilo: 29,
-        result: { Fare: fare },
+        totalAmount: fare,
       },
     ],
   });
@@ -379,7 +370,7 @@ test("端末内探索の暫定結果は値下がりで置き換わり、完了�
     result: { normal, replace: true, results: [plan(2, 140), plan(3, 140)] },
   });
   await send({
-    type: "success_calculate_optimal_split_ticket",
+    type: "success_optimal_split_ticket",
     result: { streamed: true },
   });
   await expect(

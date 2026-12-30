@@ -53,6 +53,7 @@ test('計算エラーは業務上のエラーとシステム障害を区別す�
   assert.equal(classifyCalculationError('指定された駅間はJR在来線のみで繋がっていません。', 422), 'path_invalid');
   assert.equal(classifyCalculationError('経路が見つかりませんでした'), 'path_invalid');
   assert.equal(normalizeCalculationError('経路が見つかりませんでした'), '指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。');
+  assert.equal(classifyCalculationError('指定された経路に直接つながっていない駅があります。経路を確認してください。'), 'path_invalid');
   assert.equal(classifyCalculationError('unexpected failure'), 'calculation_failed');
 });
 

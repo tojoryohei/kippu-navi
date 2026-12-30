@@ -119,10 +119,6 @@ function adaptWasmResponseToSplitFareResult(
     (res: SplitCalculationResult) => {
       const segments: SplitFareSegment[] = (res.segments || []).map(
         (seg: SplitCalculationSegment) => {
-          const segFare =
-            (seg.result?.Fare || 0) +
-            (seg.result?.BarrierFreeFee || 0) +
-            (seg.result?.Charge || 0);
           return {
             departureStation: seg.start,
             arrivalStation: seg.end,
@@ -131,7 +127,7 @@ function adaptWasmResponseToSplitFareResult(
               arrivalStation: seg.path[seg.path.length - 1],
               totalEigyoKilo: seg.totalEigyoKilo || 0,
               printedViaLines: seg.via || [],
-              fare: segFare,
+              fare: seg.totalAmount,
             },
           };
         },
@@ -179,6 +175,7 @@ function validateSplitStationResponse(
   const validShape =
     Array.isArray(response.normal) &&
     Array.isArray(response.results) &&
+    response.results.length > 0 &&
     paths.every(
       (path) =>
         Array.isArray(path) &&
@@ -665,8 +662,7 @@ export default function SplitForm({
           };
           const months = monthsMap[data.searchType] || 1;
 
-          const splitPaths =
-            res.results && res.results.length > 0 ? res.results : [res.normal];
+          const splitPaths = res.results;
 
           if (abort.signal.aborted) return;
           workerRef.current.postMessage({
@@ -773,8 +769,8 @@ export default function SplitForm({
                 ),
           );
         } else if (
-          type === "success" ||
-          type === "success_calculate_optimal_split_ticket"
+          type === "success_optimal_split_pass" ||
+          type === "success_optimal_split_ticket"
         ) {
           // 最新のリクエストIDと一致する場合のみ結果を反映（古い計算結果を破棄）
           if (requestId === latestCalcIdRef.current && !result.streamed) {
