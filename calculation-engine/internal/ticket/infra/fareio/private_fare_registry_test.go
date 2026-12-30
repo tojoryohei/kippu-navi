@@ -65,6 +65,8 @@ func TestPrivateFaresCoverCompanyComponents(t *testing.T) {
 			}
 		}
 	}
+	// 北千住〜綾瀬は常磐線の辺を共用し、千代田線内で完結する券は通常運賃。
+	expected[[3]string{"東京地下鉄", "綾瀬", "西日暮里"}] = true
 	// 信越本線を挟む別成分間の通算運賃。公式運賃表の総額からJRの210円を除く。
 	// https://www.shinanorailway.co.jp/rail-info/fare/docs/20260314_shinetsu.pdf#page=6
 	for end, total := range map[string]int{"豊野": 1410, "妙高高原": 2010} {

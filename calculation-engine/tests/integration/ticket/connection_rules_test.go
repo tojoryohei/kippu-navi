@@ -1,6 +1,7 @@
 package ticket_test
 
 import (
+	"calculation-engine/internal/domain"
 	"calculation-engine/internal/split"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/usecase"
@@ -93,5 +94,75 @@ func TestConnectionFaresIgnoreSalesArea(t *testing.T) {
 			}
 			slices.Reverse(stations)
 		}
+	}
+}
+
+func TestChiyodaTicketBoundary(t *testing.T) {
+	c, g := setupPricedRoute(t)
+	for _, tc := range []struct {
+		route        string
+		adult, child int
+		jr, metro    domain.DeciKilo
+	}{
+		{"西日暮里 北千住 綾瀬", 210, 110, 0, 68},
+		{"田端 西日暮里 北千住 綾瀬", 340, 170, 8, 68},
+		{"駒込 田端 西日暮里 北千住 綾瀬", 340, 170, 24, 68},
+		{"南千住 北千住 綾瀬", 200, 100, 43, 0},
+		{"北千住 綾瀬 亀有", 200, 100, 47, 0},
+		{"西日暮里 北千住 綾瀬 亀有", 360, 180, 47, 43},
+		{"西日暮里 北千住 綾瀬 亀有 金町", 370, 180, 66, 43},
+	} {
+		names := strings.Fields(tc.route)
+		for range 2 {
+			path, steps := connectionSteps(t, g, names)
+			original := slices.Clone(steps)
+			for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
+				for passenger, want := range map[string]int{"adult": tc.adult, "child": tc.child} {
+					f, err := c.CalculateWithPricing(path, steps, mode, usecase.TicketPricingOptions{PassengerType: passenger})
+					if err != nil || f.Fare != want {
+						t.Fatalf("%v %s %s: 運賃=%d 期待値=%d err=%v", names, mode, passenger, f.Fare, want, err)
+					}
+					for _, d := range []usecase.RouteDistances{f.InputDistances, f.CorrectedDistances} {
+						if d[domain.JREast].EigyoKilo != tc.jr || d[domain.Other].EigyoKilo != tc.metro {
+							t.Errorf("%v %s: 距離=%v", names, mode, d)
+						}
+					}
+					if slices.Contains(f.PrintedViaLines, "千代田線") != (tc.metro > 0) ||
+						slices.Contains(f.PrintedViaLines, "常磐") != (tc.metro != 68) {
+						t.Errorf("%v %s: 経由=%v", names, mode, f.PrintedViaLines)
+					}
+				}
+			}
+			if !slices.Equal(steps, original) {
+				t.Fatalf("計算で入力の路線が変わった: %v", steps)
+			}
+			slices.Reverse(names)
+		}
+	}
+}
+
+func TestChiyodaSplitAtAyase(t *testing.T) {
+	c, g := setupPricedRoute(t)
+	names := strings.Fields("西日暮里 北千住 綾瀬 亀有 金町 松戸")
+	for range 2 {
+		_, steps := connectionSteps(t, g, names)
+		for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
+			r, err := c.Split(steps, mode, split.RouteSplitOptions{MaxSplits: 1, NoSplitStations: []string{"北千住", "亀有", "金町"}})
+			if err != nil || r.Normal.Fare != 440 || len(r.Results) == 0 || r.Results[0].TotalFare != 420 {
+				t.Fatalf("%v %s: %+v %v", names, mode, r, err)
+			}
+			segments := r.Results[0].Segments
+			if len(segments) != 2 || segments[0].ArrivalStation != "綾瀬" {
+				t.Fatalf("綾瀬分割を期待: %+v", segments)
+			}
+			for _, segment := range segments {
+				metro := segment.DepartureStation == "西日暮里" || segment.ArrivalStation == "西日暮里"
+				if segment.Fare.Fare != 210 || slices.Contains(segment.Fare.PrintedViaLines, "千代田線") != metro ||
+					slices.Contains(segment.Fare.PrintedViaLines, "常磐") == metro {
+					t.Errorf("%s: %+v", mode, segment)
+				}
+			}
+		}
+		slices.Reverse(names)
 	}
 }

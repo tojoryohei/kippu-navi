@@ -338,3 +338,34 @@ test("しなの鉄道と北しなの線を通算した運賃を表示する", as
   await page.goto(`/fare/ticket?${params}`);
   await expect(page.getByText("¥1,410", { exact: true })).toBeVisible();
 });
+
+test("北千住〜綾瀬の単独指定はエラー、千代田線からの綾瀬発着は運賃を表示する", async ({
+  page,
+}) => {
+  const openRoute = (route: string) =>
+    page.goto(`/fare/ticket?${new URLSearchParams({ route, mode: "normal" })}`);
+  await openRoute("北千住[常磐線]綾瀬");
+  await expect(page.getByText(/再考：要求区間誤り/)).toBeVisible();
+  const metro = "西日暮里[メトロ千代]北千住[常磐線]綾瀬";
+  await openRoute(metro);
+  await expect(page.getByText("¥210", { exact: true })).toBeVisible();
+  await openRoute("田端[京浜東北線]" + metro);
+  await expect(page.getByText("¥340", { exact: true })).toBeVisible();
+  await expect(page.getByText(/西日暮里・千代田線/)).toBeVisible();
+});
+
+test("綾瀬から北千住への迂回は補正禁止のときだけ経路どおりの運賃を表示する", async ({
+  page,
+}) => {
+  const route =
+    "綾瀬[常磐線]新松戸[武蔵野]西船橋[総武]東京[東北]日暮里[常磐線]北千住";
+  const params = new URLSearchParams({ route });
+  await page.goto(`/fare/ticket?${params}`);
+  await expect(page.getByText(/再考：要求区間誤り/)).toBeVisible();
+  params.set("mode", "cheapest");
+  await page.goto(`/fare/ticket?${params}`);
+  await expect(page.getByText(/再考：要求区間誤り/)).toBeVisible();
+  params.set("mode", "uncorrect");
+  await page.goto(`/fare/ticket?${params}`);
+  await expect(page.getByText("¥1,040", { exact: true })).toBeVisible();
+});

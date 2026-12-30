@@ -178,6 +178,9 @@ func edgeForPathStep(path []int, index int, g graph.Graph) *domain.Edge {
 			edge = &edgeCopy
 		}
 	}
+	if edge != nil && (index == 0 || index == len(path)-2) && index == ayaseMetroEdge(path, g) {
+		edge.Company = domain.Other
+	}
 	return edge
 }
 
@@ -203,6 +206,11 @@ func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJR
 	}
 	// 1. 最短擬制キロ経路
 	if result, err := s.findShortestPathGisei(startID, endID, jrArea, g); err == nil {
+		// 乗車券全体が北千住〜綾瀬の1駅間に補正される場合は、運賃比較で
+		// 発売不可の候補を除外して迂回経路に戻さず、補正後の発売判定に委ねる。
+		if len(original) == len(path) && domain.IsKitaSenjuAyasePath(result.StationIDs, g.GetName) {
+			return [][]int{result.StationIDs}
+		}
 		appendCandidate(result.StationIDs)
 	}
 	// 2. 地方交通線のみで完結すると運賃表が変わるため、同じ近郊区間内で別途探索する。

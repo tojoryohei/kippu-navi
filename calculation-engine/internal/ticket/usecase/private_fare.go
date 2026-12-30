@@ -66,6 +66,7 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 			continue
 		}
 		loadViaData()
+		startEdge := i
 		var sections []privateFareSection
 		for i < len(edges) && edges[i].Company == domain.Other {
 			edge := edges[i]
@@ -91,6 +92,13 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 			f, ok := u.privateFareReg.GetFare(section.company, section.start, section.end)
 			if !ok {
 				return nil, fmt.Errorf("運賃が未登録です: %s: %s - %s", section.company, section.start, section.end)
+			}
+			// 綾瀬発着で西日暮里からJR線に乗り継ぐ連絡券のメトロ分。
+			// https://www.tokyometro.jp/support/guide/operation/pdf/information_20260314.pdf#page=10
+			if section.company == "東京地下鉄" &&
+				(section.start == "綾瀬" && section.end == "西日暮里" && i < len(edges) ||
+					section.end == "綾瀬" && section.start == "西日暮里" && startEdge > 0) {
+				f = 180
 			}
 			amount := privateFareAmount(section.company, f)
 			if section.distance > 1000 && (section.company == "青い森鉄道" || section.company == "近鉄線") {

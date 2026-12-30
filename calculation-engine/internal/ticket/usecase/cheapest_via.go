@@ -86,6 +86,9 @@ func cheapestViaSteps(g graph.StationProvider, path []int) []ViaStep {
 			steps[i].LineName = lines[i]
 		}
 	}
+	if i := ayaseMetroEdge(path, g); i >= 0 {
+		steps[i].LineName = chiyodaLine
+	}
 	return steps
 }
 

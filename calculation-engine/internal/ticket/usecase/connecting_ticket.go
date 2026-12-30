@@ -29,10 +29,31 @@ const (
 // start と end は最初と最後のJR辺の外端（駅の添字）。接続駅は両区間に含める。
 type jrSection struct{ start, end int }
 
+const chiyodaLine = "メトロ千代"
+
+// 北千住〜綾瀬はグラフ上は常磐線。1枚の券の端で千代田線から綾瀬に
+// 着く場合とその逆だけ、東京メトロとして計算する辺の位置を返す。
+// 亀有・南千住方面へ続く券と、2駅間だけの発売制限はJRのまま扱う。
+// https://www.tokyometro.jp/ticket/particularcase/ayase_kitasenju/index.html
+func ayaseMetroEdge(path []int, g graph.StationProvider) int {
+	if len(path) < 3 {
+		return -1
+	}
+	last := len(path) - 1
+	if g.GetName(path[0]) == "綾瀬" && g.GetName(path[1]) == "北千住" && g.GetName(path[2]) == "西日暮里" {
+		return 0
+	}
+	if g.GetName(path[last]) == "綾瀬" && g.GetName(path[last-1]) == "北千住" && g.GetName(path[last-2]) == "西日暮里" {
+		return last - 1
+	}
+	return -1
+}
+
 func classifyTransport(path []int, g graph.Graph) (transportKind, jrSection) {
 	first, last := -1, -1
+	metro := ayaseMetroEdge(path, g)
 	for i := 0; i+1 < len(path); i++ {
-		if isPrivateTicketEdge(path[i], path[i+1], g) {
+		if i == metro || isPrivateTicketEdge(path[i], path[i+1], g) {
 			continue
 		}
 		if first < 0 {

@@ -114,6 +114,7 @@ func analyzePath(g graph.Graph, path []int) (*routeSummary, error) {
 		statsByCompany: make([]companyStats, domain.CompanyCount),
 	}
 
+	metro := ayaseMetroEdge(path, g)
 	for i := 0; i < len(path)-1; i++ {
 		fromID := path[i]
 		toID := path[i+1]
@@ -132,6 +133,13 @@ func analyzePath(g graph.Graph, path []int) (*routeSummary, error) {
 			return nil, fmt.Errorf("analyzePath: %w: %s(%d) -> %s(%d)", domain.ErrEdgeNotFound, fromName, fromID, toName, toID)
 		}
 
+		if i == metro {
+			// 分割位置により会社が変わるため、共有グラフの辺は変更しない。
+			copyEdge := *edge
+			copyEdge.Company = domain.Other
+			copyEdge.Line = chiyodaLine
+			edge = &copyEdge
+		}
 		summary.edges = append(summary.edges, edge)
 
 		cID := edge.Company
