@@ -149,6 +149,40 @@ test("旧iOSのWorker内import非対応は更新を案内し、再起動やSentr
   );
 });
 
+test("Workerの初回通信だけが失敗した場合は経路指定の自動計算を一度で完了する", async ({
+  page,
+  context,
+}) => {
+  let starts = 0;
+  let probes = 0;
+  let failures = 0;
+  await context.route("**/*", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (!["localhost", "127.0.0.1"].includes(url.hostname))
+      return route.abort();
+    if (url.pathname === "/monitoring") {
+      if (request.postData()?.includes("worker_runtime_failed")) failures++;
+      return route.fulfill({ json: {} });
+    }
+    if (/\/split-worker[^/]*\.js$/.test(url.pathname)) {
+      if (request.resourceType() === "fetch") probes++;
+      else if (++starts === 1) return route.abort();
+    }
+    return route.continue();
+  });
+  await page.goto(
+    "/split/route/ticket?" +
+      new URLSearchParams({ route: "東京[東海道]品川", mode: "normal" }),
+  );
+  await expect(
+    page.getByRole("heading", { name: "計算結果", exact: true }),
+  ).toBeVisible();
+  expect(starts).toBe(2);
+  expect(probes).toBe(1);
+  expect(failures).toBe(0);
+});
+
 test("Workerの読込失敗を元の検索に記録し、通常の計算ボタンから実WASMで復旧する", async ({
   page,
   context,

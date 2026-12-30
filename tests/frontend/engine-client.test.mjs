@@ -260,6 +260,114 @@ test('環境確認だけで待機を解除し、準備完了とは分離して�
   await assert.rejects(a.ensureEnvironmentSupported());
 });
 
+function mockWorkerProbe(t, contentType = 'application/javascript; charset=utf-8') {
+  const originalWindow = globalThis.window;
+  globalThis.window = { location: new URL('https://example.test/fare/ticket') };
+  t.after(() => { globalThis.window = originalWindow; });
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { headers: { 'content-type': contentType } }));
+}
+
+test('画面の先読みだけでは再起動せず、後から準備を待つときに一度だけ起動し直す', async t => {
+  mockWorkerProbe(t);
+  const { workers, client } = setup(t);
+  const a = client();
+  await workers[0].fail();
+  assert.equal(workers.length, 1);
+  assert.equal(a.getState('ticket').status, 'failed');
+  assert.equal(globalThis.workerErrors.length, 1);
+  const originalId = globalThis.workerErrors[0].details.failureId;
+  const environment = a.ensureEnvironmentSupported();
+  const ready = a.ensureReady('ticket');
+  assert.equal(workers.length, 2);
+  workers[1].reply({ type: 'environment_supported' });
+  workers[1].reply({ type: 'ready', capability: 'ticket' });
+  await environment;
+  assert.equal((await ready).initialError.failureId, originalId);
+  assert.equal(globalThis.workerErrors.length, 1);
+});
+
+test('Workerの通信を再試行しても環境確認と両券種の待機を維持し、旧世代の通知を無視する', async t => {
+  mockWorkerProbe(t);
+  const { workers, client } = setup(t);
+  const a = client();
+  const environment = a.ensureEnvironmentSupported();
+  const ready = Promise.all([a.ensureReady('ticket'), a.ensureReady('pass')]);
+  await workers[0].fail();
+  assert.equal(workers.length, 2);
+  assert.equal(workers[0].stopped, true);
+  assert.equal(workers[1].url, workers[0].url);
+  workers[0].reply({ type: 'ready', capability: 'ticket' });
+  assert.equal(a.getState('ticket').status, 'preparing');
+  workers[1].reply({ type: 'environment_supported' });
+  await environment;
+  for (const capability of ['ticket', 'pass']) workers[1].reply({ type: 'ready', capability });
+  const [ticket, pass] = await ready;
+  assert.equal(ticket.initialError.failureId, pass.initialError.failureId);
+  assert.equal(ticket.initialError.diagnostics.workerBootstrapRetried, true);
+  assert.equal(ticket.workerRestartCount, 1);
+  assert.equal(globalThis.workerErrors.length, 0);
+});
+
+test('Workerが再度起動に失敗したら両試行を一度だけ報告して手動再計算を待つ', async t => {
+  mockWorkerProbe(t);
+  const { workers, client } = setup(t);
+  const a = client();
+  const pending = assert.rejects(a.ensureReady('ticket'), error => {
+    assert.equal(error.details.workerRestartCount, 1);
+    const [first, retry] = error.details.diagnostics.attempts;
+    assert.equal(first.diagnostics.workerScriptProbe.status, 200);
+    assert.notEqual(first.diagnostics.generation, retry.diagnostics.generation);
+    assert.equal(retry.diagnostics.generation, error.details.diagnostics.generation);
+    assert.equal(error.details.failureId, globalThis.workerErrors[0].details.failureId);
+    return true;
+  });
+  await workers[0].fail();
+  await workers[1].fail();
+  await pending;
+  assert.equal(workers.length, 2);
+  assert.equal(globalThis.workerErrors.length, 1);
+  assert.doesNotThrow(() => JSON.stringify(globalThis.workerErrors[0].details));
+  a.restart();
+  const manual = assert.rejects(a.ensureReady('ticket'));
+  await workers[2].fail();
+  await manual;
+  assert.equal(workers.length, 3);
+  assert.equal(a.getState('ticket').status, 'failed');
+});
+
+test('起動を再試行したWorkerが無応答でも環境確認がタイムアウトし、元の起動失敗も残る', async t => {
+  mockWorkerProbe(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { workers, client } = setup(t);
+  const a = client();
+  const pending = assert.rejects(a.ensureEnvironmentSupported(), error => {
+    assert.equal(error.details.code, 'engine_initialization_timeout');
+    assert.equal(error.details.diagnostics.attempts[0].diagnostics.workerPhase, 'before_start');
+    return true;
+  });
+  await workers[0].fail();
+  t.mock.timers.tick(60_001);
+  await pending;
+  assert.equal(globalThis.workerErrors.length, 1);
+});
+
+test('診断の200がHTMLの場合や元の例外が判明している場合はWorkerを再起動しない', async t => {
+  mockWorkerProbe(t, 'text/html');
+  const { workers, client } = setup(t);
+  const a = client();
+  const html = assert.rejects(a.ensureReady('ticket'));
+  await workers[0].fail();
+  await html;
+  assert.equal(a.getState('ticket').status, 'failed');
+  globalThis.fetch.mock.mockImplementation(async () => new Response(null, { headers: { 'content-type': 'text/javascript' } }));
+  const b = client();
+  const syntax = assert.rejects(b.ensureReady('ticket'));
+  await workers[1].fail({ message: 'SyntaxError' });
+  await syntax;
+  assert.equal(b.getState('ticket').status, 'failed');
+  assert.equal(workers.length, 2);
+});
+
 test('起動前のWorkerが404の場合は共有待機を終了し、同じURLを再起動しない', async t => {
   const originalWindow = globalThis.window, originalFetch = globalThis.fetch;
   globalThis.window = { location: new URL('https://example.test/fare/ticket') };
