@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.6...kippu-navi-v6.8.7) (2026-12-30)
+
+
+### Bug Fixes
+
+* 博多で地下鉄に乗り継ぐ場合に小倉の折返し特例を適用する ([#1550](https://github.com/tojoryohei/kippu-navi/issues/1550)) ([cdebbbc](https://github.com/tojoryohei/kippu-navi/commit/cdebbbc30c9877a451818e0878862af0410a9248))
+
 ## [6.8.6](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.5...kippu-navi-v6.8.6) (2026-12-30)
 
 
