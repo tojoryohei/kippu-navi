@@ -347,6 +347,8 @@ test('入力条件による計算エラーはSentryに送らずPostHogの業務�
     ['pass', 'worker', sameStation, 'path_invalid'],
     ['ticket', 'worker', tooLong, 'path_invalid'],
     ['pass', 'worker', tooLong, 'path_invalid'],
+    ['ticket', 'worker', '運賃が未登録です: 会社線: A - B', 'fare_unregistered'],
+    ['pass', 'worker', '私鉄定期運賃が見つかりません: A - B', 'fare_unregistered'],
   ]) {
     const searchSurface = message === sameStation ? 'split' : 'fare';
     const path = searchSurface === 'split' ? '/split/auto/' : '/fare/';

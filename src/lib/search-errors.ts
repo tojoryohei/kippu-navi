@@ -27,6 +27,7 @@ const ROUTE_TOO_LONG_ERROR =
   "途中駅を含む駅数が上限の2999駅を超えています。経路を短くしてください。";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
+const UNREGISTERED_PASS_FARE_ERROR = "私鉄定期運賃が見つかりません:";
 const INVALID_EDGE_ERROR =
   "指定された経路に直接つながっていない駅があります。経路を確認してください。";
 const PATH_NOT_FOUND_ERROR = "経路が見つかりませんでした";
@@ -56,7 +57,11 @@ export function classifyCalculationError(
     return "path_invalid";
   if (message === PATH_NOT_FOUND_ERROR || message === DISCONNECTED_ROUTE_ERROR)
     return "path_invalid";
-  if (message.includes(UNREGISTERED_FARE_ERROR)) return "fare_unregistered";
+  if (
+    message.includes(UNREGISTERED_FARE_ERROR) ||
+    message.startsWith(UNREGISTERED_PASS_FARE_ERROR)
+  )
+    return "fare_unregistered";
   return "calculation_failed";
 }
 
