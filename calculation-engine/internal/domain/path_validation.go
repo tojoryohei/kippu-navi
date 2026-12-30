@@ -1,5 +1,18 @@
 package domain
 
+// MaxRouteStations は発着駅と途中駅を含む経路指定計算の駅数上限です。
+const MaxRouteStations = 2999
+
+func ValidateRouteStationCount(count int) error {
+	if count < 2 {
+		return ErrInvalidPath
+	}
+	if count > MaxRouteStations {
+		return ErrRouteTooLong
+	}
+	return nil
+}
+
 // HasDuplicateStation は、発売不可となる駅重複があるかを判定します。
 //
 // 環状線や6の字経路では、終着駅が経路中の駅と一致することがあります。

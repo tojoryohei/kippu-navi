@@ -190,6 +190,22 @@ test('両券種で同駅・不明駅・不正な分割回数を同じエラー�
   }
 });
 
+test('両券種の経路指定で駅数不足と上限超過を区別する', () => {
+  for (const [count, message] of [
+    [1, '経路には少なくとも2つの駅が必要です'],
+    [3000, '途中駅を含む駅数が上限の2999駅を超えています。経路を短くしてください。'],
+  ]) {
+    const stationNames = Array(count).fill('東京');
+    const fullPath = stationNames.map(stationName => ({ stationName, lineName: null }));
+    for (const calculate of [globalThis.calculateRouteTicket, globalThis.calculateRouteSplitTicket]) {
+      assert.equal(JSON.parse(calculate(JSON.stringify({ fullPath }))).error, message);
+    }
+    for (const calculate of [globalThis.calculateRoutePass, globalThis.calculateRouteSplitPass]) {
+      assert.equal(JSON.parse(calculate(JSON.stringify({ stationNames, months: 1 }))).error, message);
+    }
+  }
+});
+
 test('経路指定で隣接しない駅を渡した場合は駅IDを表示せず訂正を促す', () => {
   const stationNames = ['東京', '大阪'];
   const fullPath = stationNames.map(stationName => ({ stationName, lineName: null }));

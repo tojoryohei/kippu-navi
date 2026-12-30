@@ -18,12 +18,19 @@ export type SearchErrorCode =
   | "communication_retry_required"
   | "duplicate_route"
   | "fare_unregistered"
+  | "extension_search_limit"
   | "unsupported_environment"
   | "unknown";
 
 const DUPLICATE_ROUTE_ERROR = "経路が重複しています。";
+const SAME_STATION_ERROR = "乗車駅と降車駅が同じです";
+const ROUTE_TOO_LONG_ERROR =
+  "途中駅を含む駅数が上限の2999駅を超えています。経路を短くしてください。";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
+const UNREGISTERED_PASS_FARE_ERROR = "私鉄定期運賃が見つかりません:";
+const EXTENSION_SEARCH_LIMIT_ERROR =
+  "延長経路の探索量が上限を超えました。通常モードで計算するか経路を指定し直してください";
 const INVALID_EDGE_ERROR =
   "指定された経路に直接つながっていない駅があります。経路を確認してください。";
 const PATH_NOT_FOUND_ERROR = "経路が見つかりませんでした";
@@ -44,14 +51,21 @@ export function classifyCalculationError(
   if (message === COMMUNICATION_RETRY_MESSAGE)
     return "communication_retry_required";
   if (message === DUPLICATE_ROUTE_ERROR) return "duplicate_route";
+  if (message === EXTENSION_SEARCH_LIMIT_ERROR) return "extension_search_limit";
   if (
+    message === SAME_STATION_ERROR ||
+    message === ROUTE_TOO_LONG_ERROR ||
     message === INVALID_REQUEST_INTERVAL_ERROR ||
     message === INVALID_EDGE_ERROR
   )
     return "path_invalid";
   if (message === PATH_NOT_FOUND_ERROR || message === DISCONNECTED_ROUTE_ERROR)
     return "path_invalid";
-  if (message.includes(UNREGISTERED_FARE_ERROR)) return "fare_unregistered";
+  if (
+    message.includes(UNREGISTERED_FARE_ERROR) ||
+    message.startsWith(UNREGISTERED_PASS_FARE_ERROR)
+  )
+    return "fare_unregistered";
   return "calculation_failed";
 }
 
@@ -187,6 +201,7 @@ const BUSINESS_ERROR_CODES = new Set<SearchErrorCode>([
   "duplicate_route",
   "path_invalid",
   "fare_unregistered",
+  "extension_search_limit",
   "communication_retry_required",
 ]);
 

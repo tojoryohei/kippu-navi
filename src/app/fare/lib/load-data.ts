@@ -11,7 +11,12 @@ function createRouteKey(
 }
 
 let kanas: Map<string, string> | undefined;
-const privateLineNames = new Set(Object.keys(privateViaData.lines));
+const privateLineCodes = new Set(Object.keys(privateViaData.lines));
+const privateLineNames = new Set(privateLineCodes);
+// 近鉄大阪線・近鉄山田線など、複数の表示路線が同じ会社線のカナコードを使う。
+for (const { line, kana } of kanaData) {
+  if (privateLineCodes.has(kana)) privateLineNames.add(line.split("_")[0]);
+}
 
 function getKanas(): Map<string, string> {
   if (kanas) return kanas;

@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // DisconnectedRouteErrorMessage は、JR在来線だけでは接続できない区間に対する案内です。
 const DisconnectedRouteErrorMessage = "指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。"
@@ -25,6 +28,8 @@ var (
 
 	// ErrInvalidPath は、経路が無効な場合（駅数が足りないなど）のエラーです。
 	ErrInvalidPath = errors.New("経路には少なくとも2つの駅が必要です")
+
+	ErrRouteTooLong = fmt.Errorf("途中駅を含む駅数が上限の%d駅を超えています。経路を短くしてください。", MaxRouteStations)
 
 	// ErrDuplicateRoute は、発売不可となる駅重複を含む経路が指定された場合のエラーです。
 	ErrDuplicateRoute = errors.New("経路が重複しています。")

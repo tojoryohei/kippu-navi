@@ -40,8 +40,8 @@ func (f RoutePassFare) summary() split.RouteFare {
 }
 
 func (c *RoutePassCalculator) ResolvePath(names []string) ([]int, error) {
-	if len(names) < 2 || len(names) >= 3000 {
-		return nil, domain.ErrInvalidPath
+	if err := domain.ValidateRouteStationCount(len(names)); err != nil {
+		return nil, err
 	}
 	path := make([]int, len(names))
 	for i, name := range names {
