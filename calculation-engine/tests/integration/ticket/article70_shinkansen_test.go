@@ -31,7 +31,7 @@ func TestArticle70Shinkansen(t *testing.T) {
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	corrector := usecase.NewPipelineCorrector(
 		usecase.NewSuburbanAreaCorrector(func(path []int) (int, error) {
-			result, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+			result, _, err := evaluator.ExecuteWithMode(path, "normal")
 			if err != nil {
 				return 0, err
 			}

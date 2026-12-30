@@ -167,7 +167,7 @@ func Test2028OsakaCityHiroshimaUsesShinOsakaDistance(t *testing.T) {
 		path[i] = id
 	}
 
-	result, final, err := evaluator.ExecuteWithMode(path, 0, "normal")
+	result, final, err := evaluator.ExecuteWithMode(path, "normal")
 	if err != nil {
 		t.Fatal(err)
 	}

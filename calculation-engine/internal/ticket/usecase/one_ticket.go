@@ -21,7 +21,7 @@ const (
 type ticketBest struct {
 	source   string
 	allTies  bool
-	segments []TicketSplitSegment
+	segments []SplitSegment
 	firstErr error
 }
 
@@ -32,7 +32,7 @@ func (b ticketBest) amount() int {
 	return b.segments[0].Result.TotalAmount()
 }
 
-func (b ticketBest) result() ([]TicketSplitSegment, error) {
+func (b ticketBest) result() ([]SplitSegment, error) {
 	if len(b.segments) == 0 {
 		if b.firstErr != nil {
 			return nil, b.firstErr
@@ -43,7 +43,7 @@ func (b ticketBest) result() ([]TicketSplitSegment, error) {
 }
 
 func (b *ticketBest) consider(e *TicketSegmentEvaluator, path []int) {
-	res, final, err := e.ExecuteForSplit(path, 0)
+	res, final, err := e.ExecuteForSplit(path)
 	if err != nil {
 		if b.firstErr == nil {
 			b.firstErr = err
@@ -62,7 +62,7 @@ func (b *ticketBest) consider(e *TicketSegmentEvaluator, path []int) {
 			return
 		}
 	}
-	b.segments = append(b.segments, TicketSplitSegment{Path: final, SourcePath: slices.Clone(path), Result: res, StartStationID: path[0], EndStationID: path[len(path)-1]})
+	b.segments = append(b.segments, SplitSegment{Path: final, SourcePath: slices.Clone(path), Result: res, StartStationID: path[0], EndStationID: path[len(path)-1]})
 }
 
 // 分割位置の探索とは独立に、1枚の乗車券の経路を評価する。

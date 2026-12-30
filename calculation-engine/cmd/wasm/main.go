@@ -18,7 +18,6 @@ import (
 	passfare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
 	"calculation-engine/internal/pass/infra/fareio"
-	"calculation-engine/internal/pass/optimizer"
 	"calculation-engine/internal/pass/usecase"
 	"calculation-engine/internal/split"
 	ticketdomain "calculation-engine/internal/ticket/domain"
@@ -889,7 +888,7 @@ func calculateRouteSplitPass(this js.Value, args []js.Value) interface{} {
 }
 
 // ticketSplitPresentation は近郊区間内の計算済み結果をそのまま印字に使います。
-func ticketSplitPresentation(seg ticketusecase.TicketSplitSegment) ([]int, *ticketusecase.CalculationResult, []string) {
+func ticketSplitPresentation(seg ticketusecase.SplitSegment) ([]int, *ticketusecase.CalculationResult, []string) {
 	if ticketusecase.IsSuburbanAreaComplete(seg.SourcePath, ticketFullGraph) {
 		return seg.Path, seg.Result, ticketusecase.GetAutomaticFareViaForResult(ticketFullGraph, seg.Path, seg.Result.FinalPath)
 	}
@@ -938,7 +937,7 @@ func unsplitTicketResponse(fare ticketusecase.RouteTicketFare, result *ticketuse
 
 func calculateUnsplitTicket(search *ticketusecase.SearchOptimalSplit, start, end int) (ticketusecase.RouteTicketFare, *ticketusecase.CalculationResult, error) {
 	calculator := ticketusecase.NewRouteTicketCalculator(ticketFullGraph, ticketCorrector, ticketSegmentEvaluator, ticketRouteExtensions, ticketZoneRegistry)
-	return search.CalculateUnsplitTicket(start, end, calculator)
+	return search.CalculateUnsplitFare(start, end, calculator)
 }
 
 func reconstructAndCalculateTicket(this js.Value, args []js.Value) interface{} {
@@ -1006,7 +1005,7 @@ func (o *ticketOutput) segments(a, b int) ([]ticketSplitSegmentResponse, error) 
 	if cached, ok := o.cache[key]; ok {
 		return cached, nil
 	}
-	candidates, err := o.search.GetCheapestTicketSegments(a, b)
+	candidates, err := o.search.GetCheapestUnsplitSegments(a, b)
 	if err != nil {
 		return nil, err
 	}
@@ -1298,7 +1297,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	// 経路補正候補を、運賃特例適用後の通常モードの運賃で比較する。
 	// Correctorには物理経路だけを返すため、評価器が返す変換後経路は破棄する。
 	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -1563,8 +1562,7 @@ func calculateOptimalSplitPass(this js.Value, args []js.Value) interface{} {
 		locked = append(locked, id)
 	}
 	// APIのIC事前計算も基底グラフの運賃計算器とIC探索グラフの組み合わせ。
-	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(passBaseAmountCalc), passBaseAmountCalc)
-	search := usecase.NewOnDemandSearch(g, split, bypassRules, maxSections)
+	search := usecase.NewOnDemandSearch(g, passBaseAmountCalc, bypassRules, maxSections)
 	if len(args) > 1 && args[1].Type() == js.TypeFunction {
 		var failure string
 		_, err := search.ExecuteWithOptions(start, end, req.Months, maxSections, locked, func(path []int) {
@@ -1762,7 +1760,7 @@ func initFareEdition2028(
 		previous := ticketgraphio.ZoneCenterStations["大阪市内"]
 		ticketgraphio.ZoneCenterStations["大阪市内"] = "新大阪"
 		defer func() { ticketgraphio.ZoneCenterStations["大阪市内"] = previous }()
-		res, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := evaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}

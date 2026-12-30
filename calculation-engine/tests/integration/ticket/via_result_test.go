@@ -62,7 +62,7 @@ func TestFareViaWithAppliedCityZone(t *testing.T) {
 					}
 				}
 			}
-			result, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+			result, _, err := evaluator.ExecuteWithMode(path, "normal")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -111,7 +111,7 @@ func TestFareViaOsakaShinOsakaToOkayama(t *testing.T) {
 			steps[i].LineName = "シンカ"
 		}
 	}
-	result, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+	result, _, err := evaluator.ExecuteWithMode(path, "normal")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestFareViaWithShinkansenOverlap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, _, err := evaluator.ExecuteWithMode(corrected, 0, tt.mode)
+			result, _, err := evaluator.ExecuteWithMode(corrected, tt.mode)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -224,7 +224,7 @@ func TestArticle88ShinkansenCorrectionRespectsMode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, transformed, err := evaluator.ExecuteWithMode(corrected, 0, mode)
+			result, transformed, err := evaluator.ExecuteWithMode(corrected, mode)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -264,7 +264,7 @@ func TestOsakaViaShinOsakaToHimeji(t *testing.T) {
 	}
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	fareEval := func(p []int) (int, error) {
-		r, _, e := evaluator.ExecuteWithMode(p, 0, "normal")
+		r, _, e := evaluator.ExecuteWithMode(p, "normal")
 		if e != nil {
 			return 0, e
 		}
@@ -303,7 +303,7 @@ func TestOsakaViaShinOsakaToHimeji(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			result, transformed, e := evaluator.ExecuteWithMode(corrected, 0, mode)
+			result, transformed, e := evaluator.ExecuteWithMode(corrected, mode)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -344,7 +344,7 @@ func TestConsecutiveKyushuOverlap(t *testing.T) {
 	zones, _ := graphio.LoadSpecialZones()
 	e := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	fare := func(p []int) (int, error) {
-		r, _, err := e.ExecuteWithMode(p, 0, "normal")
+		r, _, err := e.ExecuteWithMode(p, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -378,7 +378,7 @@ func TestConsecutiveKyushuOverlap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r, p, err := e.ExecuteWithMode(p, 0, mode)
+			r, p, err := e.ExecuteWithMode(p, mode)
 			if err != nil {
 				t.Fatal(err)
 			}

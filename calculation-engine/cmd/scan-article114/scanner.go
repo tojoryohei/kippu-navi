@@ -121,7 +121,7 @@ type article114Candidate struct {
 }
 
 type candidateEvaluator interface {
-	ExecuteWithMode([]int, int, string) (*ticketusecase.CalculationResult, []int, error)
+	ExecuteWithMode([]int, string) (*ticketusecase.CalculationResult, []int, error)
 }
 
 type scanStats struct {
@@ -731,7 +731,7 @@ func evaluateFare(evaluator candidateEvaluator, cache map[string]fareEvaluation,
 			return result.amount, result.err
 		}
 	}
-	result, _, err := evaluator.ExecuteWithMode(path, 0, "uncorrect")
+	result, _, err := evaluator.ExecuteWithMode(path, "uncorrect")
 	amount := 0
 	if err == nil {
 		amount = result.TotalAmount()

@@ -87,7 +87,7 @@ func TestAutomaticSplitWithAndWithoutTable(t *testing.T) {
 					a := path[i]
 					key := [2]int{a, b}
 					if _, ok := amounts[key]; !ok {
-						options, err := search.GetCheapestTicketSegments(a, b)
+						options, err := search.GetCheapestUnsplitSegments(a, b)
 						if err != nil || len(options) == 0 {
 							t.Fatalf("%v: %v", key, err)
 						}

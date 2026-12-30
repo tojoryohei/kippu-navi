@@ -19,7 +19,7 @@ func TestRouteSplitRealRoutesAndModes(t *testing.T) {
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	corrector := usecase.NewPipelineCorrector(
 		usecase.NewSuburbanAreaCorrector(func(p []int) (int, error) {
-			r, _, err := evaluator.ExecuteWithMode(p, 0, "normal")
+			r, _, err := evaluator.ExecuteWithMode(p, "normal")
 			if err != nil {
 				return 0, err
 			}
@@ -38,7 +38,7 @@ func TestRouteSplitRealRoutesAndModes(t *testing.T) {
 			t.Fatal(err)
 		}
 		search := usecase.NewSearchOptimalSplit(g, evaluator, zones)
-		if _, _, err := search.CalculateUnsplitTicket(path[1], path[0], calculator); !errors.Is(err, domain.ErrRequestedSection) {
+		if _, _, err := search.CalculateUnsplitFare(path[1], path[0], calculator); !errors.Is(err, domain.ErrRequestedSection) {
 			t.Fatalf("自動分割の通し運賃のエラー = %v", err)
 		}
 		through := []usecase.ViaStep{

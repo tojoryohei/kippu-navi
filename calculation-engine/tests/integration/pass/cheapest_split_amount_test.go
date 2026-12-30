@@ -1,15 +1,15 @@
 package pass_test
 
 import (
+	"testing"
+
 	"calculation-engine/internal/pass/data"
 	passdomain "calculation-engine/internal/pass/domain"
 	fare "calculation-engine/internal/pass/fare"
 	"calculation-engine/internal/pass/graph"
 	"calculation-engine/internal/pass/infra/fareio"
 	"calculation-engine/internal/pass/infra/graphio"
-	"calculation-engine/internal/pass/optimizer"
 	"calculation-engine/internal/pass/usecase"
-	"testing"
 )
 
 func TestSearchOptimalSplit_Integration(t *testing.T) {
@@ -19,7 +19,7 @@ func TestSearchOptimalSplit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	search := usecase.NewOnDemandSearch(g, usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc), rules, 0)
+	search := usecase.NewOnDemandSearch(g, calc, rules, 0)
 
 	type testCase struct {
 		name    string
@@ -91,9 +91,9 @@ func TestSearchOptimalSplit_Integration(t *testing.T) {
 
 				totalFare := 0
 				for i := 0; i < len(path)-1; i++ {
-					segs, err := search.GetCheapestNoSplitSegments(path[i], path[i+1], tt.months)
+					segs, err := search.GetCheapestUnsplitSegments(path[i], path[i+1], tt.months)
 					if err != nil {
-						t.Fatalf("GetCheapestNoSplitSegmentsに失敗しました: %v", err)
+						t.Fatalf("GetCheapestUnsplitSegmentsに失敗しました: %v", err)
 					}
 					totalFare += segs[0].Result.TotalAmount()
 				}
@@ -131,8 +131,7 @@ func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchO
 		g, calcs.Registry, fare.NewAddonRegistry(), fare.NewAddonRegistry(),
 		calcs.TrainSpecific, calcs.SpecificRoute, calcs.AdjustedRoute, nil,
 	)
-	opt := optimizer.NewDPOptimizer(amount)
-	split := usecase.NewFindOptimalSplit(opt, amount)
+
 	baseFares, _, baseDistGisei, _, numStations, err := data.LoadPrecomputedFares("../../../data/precomputed/pass.bin")
 	if err != nil {
 		t.Fatalf("事前計算された運賃データのロードに失敗しました: %v", err)
@@ -141,7 +140,7 @@ func setupPrecomputedSearch(t testing.TB) (*graph.RailwayGraph, *usecase.SearchO
 		t.Fatalf("データ不整合: edges.jsonの駅数(%d)が事前計算データの駅数(%d)と一致しません。事前計算ファイルを再生成してください", g.NumStations(), numStations)
 	}
 	g.DistGisei = baseDistGisei
-	search := usecase.NewSearchOptimalSplit(g, split, bypassRules, 0, baseFares, numStations)
+	search := usecase.NewSearchOptimalSplit(g, amount, bypassRules, 0, baseFares, numStations)
 
 	t.Cleanup(func() {
 		data.ClosePrecomputedFares()
@@ -243,9 +242,9 @@ func TestCandidateGiseiLimitSharedRates(t *testing.T) {
 	if !ok1 || !ok2 {
 		t.Fatal("京都または大阪が見つかりません")
 	}
-	split := usecase.NewFindOptimalSplit(optimizer.NewDPOptimizer(calc), calc)
+
 	for name, network := range map[string]*graph.RailwayGraph{"通常": g, "IC": ic} {
-		search := usecase.NewOnDemandSearch(network, split, nil, 0)
+		search := usecase.NewOnDemandSearch(network, calc, nil, 0)
 		// 1・3箇月は元町〜北新地、6箇月は名古屋〜四日市のキロ単価を使う。
 		for months, want := range map[int]int{
 			1: 17140 * 326 / 12830,

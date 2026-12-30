@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,7 +21,6 @@ import (
 	passhandler "calculation-engine/internal/pass/handler"
 	passfareio "calculation-engine/internal/pass/infra/fareio"
 	passgraphio "calculation-engine/internal/pass/infra/graphio"
-	passopt "calculation-engine/internal/pass/optimizer"
 	passusecase "calculation-engine/internal/pass/usecase"
 	ticketdata "calculation-engine/internal/ticket/data"
 	ticketdomain "calculation-engine/internal/ticket/domain"
@@ -29,7 +29,6 @@ import (
 	ticketfareio "calculation-engine/internal/ticket/infra/fareio"
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
 	ticketusecase "calculation-engine/internal/ticket/usecase"
-	"io"
 )
 
 const (
@@ -205,15 +204,12 @@ func run() error {
 		passPrivateFareReg,
 	)
 
-	passOptimizer := passopt.NewDPOptimizer(passAmountCalc)
-	passSplitUseCase := passusecase.NewFindOptimalSplit(passOptimizer, passAmountCalc)
-
 	icGraph, err := passgraph.NewIcPassGraph(g)
 	if err != nil {
 		return fmt.Errorf("ICグラフの生成に失敗しました: %w", err)
 	}
 	passSearchFactory, icPassSearchFactory := newPassSearchFactories(
-		filepath.Join(precomputedDataDir, "pass.bin"), g, icGraph, passSplitUseCase, passBypassRules,
+		filepath.Join(precomputedDataDir, "pass.bin"), g, icGraph, passAmountCalc, passBypassRules,
 	)
 	defer passdata.ClosePrecomputedFares()
 
@@ -252,6 +248,7 @@ func run() error {
 	if err := ticketSearchGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券探索グラフの検証に失敗しました: %w", err)
 	}
+
 	if err := ticketFullGraph.Validate(); err != nil {
 		return fmt.Errorf("乗車券運賃計算グラフの検証に失敗しました: %w", err)
 	}
@@ -338,7 +335,7 @@ func run() error {
 	// 経路補正候補を、運賃特例適用後の通常モードの運賃で比較する。
 	// Correctorには物理経路だけを返すため、評価器が返す変換後経路は破棄する。
 	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, 0, "normal")
+		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -431,7 +428,7 @@ func newAPIMux(splitPass, splitIcPass, splitTicket http.HandlerFunc) *http.Serve
 func newPassSearchFactories(
 	path string,
 	g, icGraph *passgraph.RailwayGraph,
-	split *passusecase.FindOptimalSplit,
+	calc *passusecase.CalculateAmount,
 	rules []passdomain.ResolvedBypassRule,
 ) (func() *passusecase.SearchOptimalSplit, func() *passusecase.SearchOptimalSplit) {
 	baseFares, icFares, baseDist, icDist, n, err := passdata.LoadPrecomputedFares(path)
@@ -443,14 +440,14 @@ func newPassSearchFactories(
 	} else {
 		g.DistGisei = baseDist
 		icGraph.DistGisei = icDist
-		baseSearch := passusecase.NewSearchOptimalSplit(g, split, rules, 0, baseFares, n)
-		icSearch := passusecase.NewSearchOptimalSplit(icGraph, split, rules, 2, icFares, n)
+		baseSearch := passusecase.NewSearchOptimalSplit(g, calc, rules, 0, baseFares, n)
+		icSearch := passusecase.NewSearchOptimalSplit(icGraph, calc, rules, 2, icFares, n)
 		return func() *passusecase.SearchOptimalSplit { return baseSearch },
 			func() *passusecase.SearchOptimalSplit { return icSearch }
 	}
 	return func() *passusecase.SearchOptimalSplit {
-			return passusecase.NewOnDemandSearch(g, split, rules, 0)
+			return passusecase.NewOnDemandSearch(g, calc, rules, 0)
 		}, func() *passusecase.SearchOptimalSplit {
-			return passusecase.NewOnDemandSearch(icGraph, split, rules, 2)
+			return passusecase.NewOnDemandSearch(icGraph, calc, rules, 2)
 		}
 }

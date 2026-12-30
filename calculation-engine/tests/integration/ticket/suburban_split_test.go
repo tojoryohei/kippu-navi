@@ -16,7 +16,7 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	}
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	fareEval := func(path []int) (int, error) {
-		r, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+		r, _, err := evaluator.ExecuteWithMode(path, "normal")
 		if err != nil {
 			return 0, err
 		}
@@ -39,7 +39,7 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	if slices.Equal(path, normal) {
 		t.Fatal("迂回経路が補正されません")
 	}
-	want, wantPath, err := evaluator.ExecuteWithMode(normal, 0, "normal")
+	want, wantPath, err := evaluator.ExecuteWithMode(normal, "normal")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	if !slices.Equal(cheapest, normal) {
 		t.Fatalf("最安=%v 通常=%v", cheapest, normal)
 	}
-	got, gotPath, err := evaluator.ExecuteForSplit(path, 0)
+	got, gotPath, err := evaluator.ExecuteForSplit(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cached, cachedPath, err := evaluator.ExecuteForSplit(shortest.StationIDs, 0)
+	cached, cachedPath, err := evaluator.ExecuteForSplit(shortest.StationIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestSplitSegmentOutsideSuburbanUsesNormalCorrection(t *testing.T) {
 	evaluator := usecase.NewTicketSegmentEvaluator(calc, usecase.NewSpecialZoneApplier(g, zones), usecase.NewPostZoneCleanupCorrector(), zones, g)
 	corrector := usecase.NewPipelineCorrector(
 		usecase.NewSuburbanAreaCorrector(func(path []int) (int, error) {
-			res, _, err := evaluator.ExecuteWithMode(path, 0, "normal")
+			res, _, err := evaluator.ExecuteWithMode(path, "normal")
 			if err != nil {
 				return 0, err
 			}
@@ -133,11 +133,11 @@ func TestSplitSegmentOutsideSuburbanUsesNormalCorrection(t *testing.T) {
 	if slices.Equal(corrected, path) {
 		t.Fatal("通常補正で埼京線経由が変わりません")
 	}
-	want, wantPath, err := evaluator.ExecuteWithMode(corrected, 0, "normal")
+	want, wantPath, err := evaluator.ExecuteWithMode(corrected, "normal")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, gotPath, err := evaluator.ExecuteForSplit(path, 0)
+	got, gotPath, err := evaluator.ExecuteForSplit(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestRule69PairFareAndLazySplit(t *testing.T) {
 		if err != nil || len(plans) != 1 || !slices.Equal(plans[0], pair[:]) {
 			t.Fatalf("遅延評価 %v = %v, err=%v", pair, plans, err)
 		}
-		segments, err := search.GetCheapestTicketSegments(start, end)
+		segments, err := search.GetCheapestUnsplitSegments(start, end)
 		if err != nil || len(segments) != 1 {
 			t.Fatalf("復元 %v = %v, err=%v", pair, segments, err)
 		}

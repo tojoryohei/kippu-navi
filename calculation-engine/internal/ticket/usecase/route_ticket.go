@@ -78,7 +78,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 			if err := c.validateInputPath(candidate); err != nil {
 				return 0, err
 			}
-			res, _, err := c.evaluator.ExecuteWithOptions(candidate, 0, "normal", singleStationOptions(options))
+			res, _, err := c.evaluator.ExecuteWithOptions(candidate, "normal", singleStationOptions(options))
 			if err != nil {
 				return 0, err
 			}
@@ -105,7 +105,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 		// 最安の券面で在来線へ置換する区間は、入力時の新幹線ではなく採用経路で判定する。
 		suburban = cheapestSuburbanPathForEdition(corrected, c.graph, c.edition2028)
 	}
-	res, transformed, err := c.evaluator.ExecuteWithOptions(corrected, 0, evaluationMode, singleStationOptions(options))
+	res, transformed, err := c.evaluator.ExecuteWithOptions(corrected, evaluationMode, singleStationOptions(options))
 	if err != nil {
 		return fare, nil, err
 	}

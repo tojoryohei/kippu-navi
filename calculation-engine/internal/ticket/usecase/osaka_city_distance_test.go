@@ -91,7 +91,7 @@ func TestOsakaCityThresholdAfterDeduction(t *testing.T) {
 			zones := &graphio.SpecialZoneRegistry{StationToZones: map[string][]ticketdomain.SpecialZone{"大阪": {zone}, "新大阪": {zone}}}
 			calc := newOsakaDistanceTestCalculator(g)
 			evaluator := NewTicketSegmentEvaluator(calc, NewSpecialZoneApplier(g, zones), nil, zones, g)
-			result, final, err := evaluator.ExecuteWithMode([]int{id("大阪"), id("新大阪"), id("新神戸"), id("終点")}, 0, "normal")
+			result, final, err := evaluator.ExecuteWithMode([]int{id("大阪"), id("新大阪"), id("新神戸"), id("終点")}, "normal")
 			if err != nil {
 				t.Fatal(err)
 			}

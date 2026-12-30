@@ -48,7 +48,7 @@ func TestOsakaCityDistanceWithoutVirtualEdge(t *testing.T) {
 			}
 			for _, mode := range []string{"normal", "cheapest", "uncorrect"} {
 				t.Run(tt.name+"/"+names[0]+"/"+mode, func(t *testing.T) {
-					result, final, err := evaluator.ExecuteWithMode(path, 0, mode)
+					result, final, err := evaluator.ExecuteWithMode(path, mode)
 					if err != nil {
 						t.Fatal(err)
 					}

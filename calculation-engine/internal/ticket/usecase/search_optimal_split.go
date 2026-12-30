@@ -12,8 +12,8 @@ import (
 // 穂積→高蔵寺では、美濃太田・多治見経由が最短の名古屋経由より擬制キロで7.5 km長く、通し運賃が安くなります。
 const ticketCandidateDetour domain.DeciKilo = 75
 
-// TicketSplitSegment は分割された個々の区間とその運賃計算結果を保持します。
-type TicketSplitSegment struct {
+// SplitSegment は分割された個々の区間とその運賃計算結果を保持します。
+type SplitSegment struct {
 	SourcePath     []int // 延長・補正前の乗車券経路（近郊区間判定用）
 	Path           []int
 	Result         *CalculationResult
@@ -75,8 +75,8 @@ func (u *SearchOptimalSplit) ExecuteWithOptions(startID, endID, maxSections int,
 	return u.ExecuteWithProgress(startID, endID, maxSections, lockedStations, nil, visitor)
 }
 
-// CalculateUnsplitTicket は分割前の候補経路を最安モードで評価し、最も安い券面と運賃を返します。
-func (u *SearchOptimalSplit) CalculateUnsplitTicket(start, end int, calculator *RouteTicketCalculator) (RouteTicketFare, *CalculationResult, error) {
+// CalculateUnsplitFare は分割前の候補経路を最安モードで評価し、最も安い券面と運賃を返します。
+func (u *SearchOptimalSplit) CalculateUnsplitFare(start, end int, calculator *RouteTicketCalculator) (RouteTicketFare, *CalculationResult, error) {
 	segments, err := u.candidates().evaluate(start, end, false).result()
 	if err != nil {
 		return RouteTicketFare{}, nil, err
@@ -85,7 +85,7 @@ func (u *SearchOptimalSplit) CalculateUnsplitTicket(start, end int, calculator *
 	return calculator.present(seg.SourcePath, nil, "cheapest", false, cheapestSuburbanPath(seg.Path, calculator.graph), seg.Result, seg.Path)
 }
 
-func (u *SearchOptimalSplit) GetCheapestTicketSegments(start, end int) ([]TicketSplitSegment, error) {
+func (u *SearchOptimalSplit) GetCheapestUnsplitSegments(start, end int) ([]SplitSegment, error) {
 	return u.candidates().evaluate(start, end, true).result()
 }
 
