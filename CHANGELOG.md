@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.8](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.7...kippu-navi-v6.8.8) (2026-12-30)
+
+
+### Bug Fixes
+
+* しなの鉄道の通算運賃と北千住〜綾瀬の事業者・発売判定を修正する ([#1552](https://github.com/tojoryohei/kippu-navi/issues/1552)) ([cd38956](https://github.com/tojoryohei/kippu-navi/commit/cd3895690da14589f9b953987c3c3ef9bd2fce6c))
+
 ## [6.8.7](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.6...kippu-navi-v6.8.7) (2026-12-30)
 
 
