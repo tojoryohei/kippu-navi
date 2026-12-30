@@ -112,3 +112,15 @@ test('博多で地下鉄に乗り継ぐ場合は姪浜止まりでも通し運�
     assert.ok(split.data.results.some(plan => plan.segments.length === 1 && plan.totalFare === 1520));
     assert.ok(split.data.results.some(plan => plan.segments.length === 2 && plan.totalFare === 1520));
 });
+
+test('しなの鉄道は長野支線の前後を通算する', () => {
+    const fullPath = [
+        ['小諸', 'しなの鉄道'], ['篠ノ井', 'シンエ３'], ['今井', 'シンエ３'], ['川中島', 'シンエ３'],
+        ['安茂里', 'シンエ３'], ['長野', '北しなの'], ['豊野', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    for (const fareEdition of ['2026', '2028']) {
+        const result = calculate([], { fullPath, fareEdition });
+        assert.equal(result.error, undefined);
+        assert.equal(result.data.fare, 1410);
+    }
+});

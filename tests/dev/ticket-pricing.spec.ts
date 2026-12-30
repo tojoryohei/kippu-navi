@@ -329,3 +329,12 @@ test("小倉で折り返し博多で地下鉄に乗り継ぐ経路の運賃を�
   });
   await expect(before.getByText("¥1,690", { exact: true })).toBeVisible();
 });
+
+test("しなの鉄道と北しなの線を通算した運賃を表示する", async ({ page }) => {
+  const params = new URLSearchParams({
+    route: "小諸[しなの鉄道]篠ノ井[長野支線]長野[北しなの]豊野",
+    mode: "normal",
+  });
+  await page.goto(`/fare/ticket?${params}`);
+  await expect(page.getByText("¥1,410", { exact: true })).toBeVisible();
+});

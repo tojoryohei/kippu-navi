@@ -128,6 +128,18 @@
   {
     "company": "しなの鉄道",
     "startStation": "小諸",
+    "endStation": "豊野",
+    "fare": 1200
+  },
+  {
+    "company": "しなの鉄道",
+    "startStation": "小諸",
+    "endStation": "妙高高原",
+    "fare": 1800
+  },
+  {
+    "company": "しなの鉄道",
+    "startStation": "小諸",
     "endStation": "篠ノ井",
     "fare": 980
   },

@@ -2,10 +2,20 @@ package usecase
 
 import (
 	"calculation-engine/internal/domain"
+	ticketdomain "calculation-engine/internal/ticket/domain"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"slices"
 )
+
+// WASMの在来線バイナリでは路線名を省略するので、経由印字と同じ駅間表を使う。
+func connectionLine(g graph.Graph, edge *ticketdomain.TicketEdge) string {
+	if edge.Line != "" {
+		return edge.Line
+	}
+	loadViaData()
+	return viaData.physicalLineByPair[stationPair(g.GetName(edge.FromID), g.GetName(edge.ToID))]
+}
 
 type transportKind uint8
 
@@ -62,21 +72,24 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 	if err != nil {
 		return nil, err
 	}
-	for _, tail := range [][]int{path[:section.start+1], path[section.end:]} {
-		if len(tail) < 2 {
-			continue
-		}
-		private, err := u.execute(tail, false)
+	// 旅客連絡運輸規則第43条第2項で前後の会社線を通算する場合が
+	// あるため、JR運賃の補正後も会社線は券全体の駅順から計算する。
+	summary, err := analyzePath(u.graph, path)
+	if err != nil {
+		return nil, err
+	}
+	distance := summary.distances()[domain.Other]
+	res.Distances[domain.Other] = distance
+	res.TotalEigyoKilo += distance.EigyoKilo
+	res.TotalGiseiKilo += distance.GiseiKilo
+	if u.privateFareReg != nil {
+		res.PrivateFareAmounts, err = u.calculatePrivateFareAmounts(summary.edges)
 		if err != nil {
 			return nil, err
 		}
-		distance := private.Distances[domain.Other]
-		res.Distances[domain.Other].EigyoKilo += distance.EigyoKilo
-		res.Distances[domain.Other].GiseiKilo += distance.GiseiKilo
-		res.TotalEigyoKilo += private.TotalEigyoKilo
-		res.TotalGiseiKilo += private.TotalGiseiKilo
-		res.PrivateFareAmounts = append(res.PrivateFareAmounts, private.PrivateFareAmounts...)
-		res.Fare += private.Fare
+		for _, amount := range res.PrivateFareAmounts {
+			res.Fare += amount.Adult
+		}
 	}
 	fare := ordinaryTransferFare(path, section, u.graph, res)
 	res.connection = &connectingTicket{jrSection: section, jrFarePath: res.FinalPath, ordinaryFare: fare}

@@ -30,7 +30,21 @@ type privateFareSection struct {
 	distance            domain.DeciKilo
 }
 
-// calculatePrivateFare は連続する会社線を会社ごとに通算する。
+// 旅客連絡運輸規則第43条第2項。しなの鉄道の前後をつなぐときだけ、
+// 会社線の集計で信越本線（篠ノ井〜長野）を飛ばす。JR側は別に計算する。
+func (u *CalculateAmount) nextShinanoSection(edges []*ticketdomain.TicketEdge, i int) int {
+	j := i
+	for j < len(edges) && connectionLine(u.graph, edges[j]) == "シンエ３" {
+		j++
+	}
+	if j > i && j < len(edges) && edges[j].Company == domain.Other &&
+		privateCompany(edges[j].Line) == "しなの鉄道" && edges[j].Line != edges[i-1].Line {
+		return j
+	}
+	return i
+}
+
+// calculatePrivateFare は会社線を会社ごとに通算する。
 // 呼び出しごとに1枚の乗車券を評価するため、特定運賃を分割券間に適用しない。
 func (u *CalculateAmount) calculatePrivateFare(edges []*ticketdomain.TicketEdge) (int, error) {
 	amounts, err := u.calculatePrivateFareAmounts(edges)
@@ -68,6 +82,9 @@ func (u *CalculateAmount) calculatePrivateFareAmounts(edges []*ticketdomain.Tick
 			}
 			sections[len(sections)-1].distance += edge.EigyoKilo
 			i++
+			if company == "しなの鉄道" {
+				i = u.nextShinanoSection(edges, i)
+			}
 		}
 		startAmount := len(amounts)
 		for _, section := range sections {
