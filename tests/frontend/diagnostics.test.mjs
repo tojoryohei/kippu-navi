@@ -339,11 +339,14 @@ test('入力条件による計算エラーはSentryに送らずPostHogの業務�
   t.after(() => { globalThis.window = originalWindow; globalThis.document = originalDocument; });
   const before = events.length;
   const sameStation = '乗車駅と降車駅が同じです';
+  const tooLong = '途中駅を含む駅数が上限の2999駅を超えています。経路を短くしてください。';
   for (const [capability, source, message, expectedCode] of [
     ['ticket', 'api', sameStation, 'path_invalid'],
     ['pass', 'api', sameStation, 'path_invalid'],
     ['ticket', 'worker', sameStation, 'path_invalid'],
     ['pass', 'worker', sameStation, 'path_invalid'],
+    ['ticket', 'worker', tooLong, 'path_invalid'],
+    ['pass', 'worker', tooLong, 'path_invalid'],
   ]) {
     const searchSurface = message === sameStation ? 'split' : 'fare';
     const path = searchSurface === 'split' ? '/split/auto/' : '/fare/';

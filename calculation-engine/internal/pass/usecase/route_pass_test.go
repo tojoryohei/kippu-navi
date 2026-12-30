@@ -101,8 +101,11 @@ func TestRoutePassResolvePathRejectsOversizedRoutes(t *testing.T) {
 		g.GetOrAddID(name)
 	}
 	calculator := NewRoutePassCalculator(g, nil, nil, nil)
-	if _, err := calculator.ResolvePath(names); err != domain.ErrInvalidPath {
-		t.Fatalf("ResolvePath エラー = %v, 期待値 %v", err, domain.ErrInvalidPath)
+	if _, err := calculator.ResolvePath(names[:2999]); err != nil {
+		t.Fatalf("上限の2999駅でエラーが発生しました: %v", err)
+	}
+	if _, err := calculator.ResolvePath(names); err != domain.ErrRouteTooLong {
+		t.Fatalf("ResolvePath エラー = %v, 期待値 %v", err, domain.ErrRouteTooLong)
 	}
 }
 

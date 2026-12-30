@@ -36,8 +36,8 @@ func (e *RouteCorrectionError) Unwrap() error { return e.Err }
 type RouteTicketFare = split.RouteFare
 
 func (c *RouteTicketCalculator) ResolvePath(steps []ViaStep) ([]int, error) {
-	if len(steps) < 2 || len(steps) >= 3000 {
-		return nil, domain.ErrInvalidPath
+	if err := domain.ValidateRouteStationCount(len(steps)); err != nil {
+		return nil, err
 	}
 	path := make([]int, len(steps))
 	for i, step := range steps {
