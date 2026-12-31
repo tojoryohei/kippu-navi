@@ -38,6 +38,8 @@ var (
 	// 最短経路補正後に要求された新幹線区間を利用できない場合のエラーです。
 	ErrRequestedSection = errors.New("再考：要求区間誤り")
 
+	ErrDisabilityDiscountPrivateLine = errors.New("会社線を含む経路の身体障害者割引には対応していません。")
+
 	// ErrUnknownCompany は、指定された会社IDが未知の場合のエラーです。
 	ErrUnknownCompany = errors.New("未知の会社ID")
 

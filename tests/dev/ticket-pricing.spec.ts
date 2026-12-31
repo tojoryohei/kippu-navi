@@ -301,6 +301,71 @@ test("経路分割の小児・割引をWASMへ渡し、変更時に結果を消�
   await expect(best.getByText("¥60", { exact: true })).toBeVisible();
 });
 
+for (const [path, buttonLabel] of [
+  ["/fare/ticket", "運賃計算をする"],
+  ["/split/route/ticket", "乗車券を計算"],
+]) {
+  test(`身障と会社線の組み合わせを選択順にかかわらず計算前に拒否する ${path}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+        apply(target, worker, args) {
+          if (
+            ["calculateRouteTicket", "calculateRouteSplitTicket"].includes(
+              args[0]?.type,
+            )
+          )
+            performance.mark("ticket-request");
+          return Reflect.apply(target, worker, args);
+        },
+      });
+    });
+    const requestCount = () =>
+      page.evaluate(
+        () => performance.getEntriesByName("ticket-request").length,
+      );
+    const params = new URLSearchParams({
+      route: "姫川[大糸線]糸魚川[トキめき]上越妙高",
+      discountId: "disability",
+    });
+    await page.goto(`${path}?${params}`);
+    const error = page.getByText(
+      "会社線を含む経路の身体障害者割引には対応していません。",
+    );
+    const submit = page.getByRole("button", { name: buttonLabel, exact: true });
+    const select = async (label: string, name: string) => {
+      await page.getByLabel(label, { exact: true }).last().press("Enter");
+      await page.getByRole("option", { name, exact: true }).click();
+    };
+    await expect(error).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await page.getByText("詳細オプション", { exact: true }).click();
+    await select("割引", "割引なし");
+    await expect(error).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await select("割引", "身障（単独）");
+    await expect(error).toBeVisible();
+    await expect(submit).toBeDisabled();
+
+    // 同じ発着駅のまま、JRと会社線を切り替える。
+    await select("経由路線", "北陸新幹線");
+    await expect(error).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await select("経由路線", "トキめき");
+    await expect(error).toBeVisible();
+    await expect(submit).toBeDisabled();
+    expect(await requestCount()).toBe(0);
+
+    await select("経由路線", "北陸新幹線");
+    await submit.click();
+    await expect(
+      page.getByRole("heading", { name: "計算結果", exact: true }),
+    ).toBeVisible();
+    expect(await requestCount()).toBe(1);
+  });
+}
+
 test("青い森鉄道の学割は適用先に応じた券面表示になる", async ({ page }) => {
   for (const [route, label] of [
     ["目時[青い森鉄道]青森", "[社学割]"],

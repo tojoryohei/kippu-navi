@@ -27,6 +27,8 @@ const SAME_STATION_ERROR = "乗車駅と降車駅が同じです";
 const ROUTE_TOO_LONG_ERROR =
   "途中駅を含む駅数が上限の2999駅を超えています。経路を短くしてください。";
 const INVALID_REQUEST_INTERVAL_ERROR = "再考：要求区間誤り";
+export const DISABILITY_DISCOUNT_PRIVATE_LINE_ERROR =
+  "会社線を含む経路の身体障害者割引には対応していません。";
 const UNREGISTERED_FARE_ERROR = "運賃が未登録です:";
 const UNREGISTERED_PASS_FARE_ERROR = "私鉄定期運賃が見つかりません:";
 const EXTENSION_SEARCH_LIMIT_ERROR =
@@ -56,6 +58,7 @@ export function classifyCalculationError(
     message === SAME_STATION_ERROR ||
     message === ROUTE_TOO_LONG_ERROR ||
     message === INVALID_REQUEST_INTERVAL_ERROR ||
+    message === DISABILITY_DISCOUNT_PRIVATE_LINE_ERROR ||
     message === INVALID_EDGE_ERROR
   )
     return "path_invalid";

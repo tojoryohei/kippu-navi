@@ -109,7 +109,7 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 			private += amount.Adult
 		}
 	}
-	if d := o.discount(); d != nil && d.allows(base.JRCompanies) && (d.MinEigyoKilo == 0 || o.discountEligibilityKilo(base) > d.MinEigyoKilo) {
+	if d := o.discount(); d != nil && d.allows(base.JRCompanies) && (d.MinEigyoKilo == 0 || base.JREigyoKilo > d.MinEigyoKilo) {
 		if d.ID == "student" && res.AppliedDiscount == "studentPrivate" {
 			res.AppliedDiscount = "studentBoth"
 		} else {
@@ -129,12 +129,4 @@ func (o TicketPricingOptions) price(base *CalculationResult) *CalculationResult 
 	res.BarrierFreeFee = 0
 	res.TrainSpecificAddon = 0
 	return &res
-}
-
-// discountEligibilityKilo は割引の距離条件に用いる営業キロを返す。
-func (o TicketPricingOptions) discountEligibilityKilo(base *CalculationResult) domain.DeciKilo {
-	if o.DiscountID == "disability" {
-		return base.TotalEigyoKilo
-	}
-	return base.JREigyoKilo
 }

@@ -53,6 +53,7 @@ func TestPricingComparesExistingExtensionsAfterDiscount(t *testing.T) {
 		{"child", "none", "C", 450, false},
 		{"adult", "east40", "B", 600, true},
 		{"adult", "student", "C", 720, true},
+		{"adult", "disability", "C", 450, true},
 	} {
 		got, err := calc.CalculateWithPricing(path, steps, "cheapest", TicketPricingOptions{tc.passenger, tc.discount})
 		if err != nil || got.ArrivalStation != tc.wantEnd || got.Fare != tc.wantFare || got.DiscountApplied != tc.applied {
@@ -140,7 +141,7 @@ func TestPricingFirstExtensionBeyondTenStations(t *testing.T) {
 		addFareExtensionEdge(g, fmt.Sprint(i), fmt.Sprint(i+1), 10, domain.JREast)
 	}
 	input := []int{g.GetOrAddID("0"), g.GetOrAddID("1")}
-	got, err := firstPricingExtension(input, g, extendDestination, 120, (TicketPricingOptions{}).discountEligibilityKilo, nil, func(p []int) (*pricedRouteCandidate, error) {
+	got, err := firstPricingExtension(input, g, extendDestination, 120, false, nil, func(p []int) (*pricedRouteCandidate, error) {
 		return &pricedRouteCandidate{result: &CalculationResult{JREigyoKilo: domain.DeciKilo((len(p) - 1) * 10)}}, nil
 	})
 	if err != nil || got == nil || got.result.JREigyoKilo != 130 {
@@ -155,6 +156,40 @@ func (thresholdTestCorrector) Correct(path []int, _ graph.Graph) ([]int, error) 
 		return slices.Clone(path[:2]), nil
 	}
 	return slices.Clone(path), nil
+}
+
+func TestDisabilityChecksInputBeforeCorrectionAndSplit(t *testing.T) {
+	g := graph.NewGraph(3)
+	addFareExtensionEdge(g, "A", "B", 950, domain.JREast)
+	addFareExtensionEdge(g, "B", "C", 60, domain.Other)
+	calc := pricingTestCalculator(t, g, map[string]int{"A B": 1000})
+	// 補正器が末尾の会社線を取り除く場合も、入力時点でエラーにする。
+	calc.corrector = thresholdTestCorrector{}
+	steps := []ViaStep{{StationName: "A"}, {StationName: "B"}, {StationName: "C"}}
+	path, err := calc.ResolvePath(steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := TicketPricingOptions{DiscountID: "disability"}
+	if _, err := calc.CalculateWithPricing(path, steps, "normal", options); err != domain.ErrDisabilityDiscountPrivateLine {
+		t.Fatalf("運賃計算: %v", err)
+	}
+	if _, err := calc.SplitWithPricing(steps, "normal", options); err != domain.ErrDisabilityDiscountPrivateLine {
+		t.Fatalf("分割検索: %v", err)
+	}
+}
+
+func TestDisabilityExtensionSkipsPrivateLines(t *testing.T) {
+	g := graph.NewGraph(4)
+	addFareExtensionEdge(g, "A", "B", 950, domain.JREast)
+	addFareExtensionEdge(g, "B", "C", 60, domain.Other)
+	addFareExtensionEdge(g, "C", "D", 60, domain.JRCentral)
+	calc := pricingTestCalculator(t, g, map[string]int{"A B": 1000, "A B C D": 1100})
+	path := []int{g.GetOrAddID("A"), g.GetOrAddID("B")}
+	got, err := calc.CalculateWithPricing(path, []ViaStep{{StationName: "A"}, {StationName: "B"}}, "cheapest", TicketPricingOptions{DiscountID: "disability"})
+	if err != nil || got.ArrivalStation != "B" || got.Fare != 1000 || got.DiscountApplied {
+		t.Fatalf("会社線を経由せず元のJR運賃を期待: %+v、%v", got, err)
+	}
 }
 
 func TestPricingContinuesAfterCorrectedDistanceFallsBelowThreshold(t *testing.T) {
@@ -316,6 +351,7 @@ func TestSplitPricingChoosesDiscountedPartition(t *testing.T) {
 	}{
 		{TicketPricingOptions{}, 900, 2, false},
 		{TicketPricingOptions{DiscountID: "student"}, 800, 1, true},
+		{TicketPricingOptions{DiscountID: "disability"}, 500, 1, true},
 		{TicketPricingOptions{PassengerType: "child"}, 440, 2, false},
 	} {
 		got, err := calc.SplitWithPricing(steps, "normal", tc.pricing)

@@ -15,7 +15,6 @@ func TestTicketDiscountRules(t *testing.T) {
 		{"student", domain.JREast, 1720},
 		{"zipangu20", domain.JRKyushu, 1720},
 		{"zipangu30", domain.JRShikoku, 1590},
-		{"disability", domain.JREast, 1350},
 		{"otona05", domain.JRHokkaido, 1900},
 		{"otona30", domain.JREast, 1590},
 		{"east40", domain.JREast, 1470},
@@ -43,8 +42,8 @@ func TestTicketDiscountCompanyAndRounding(t *testing.T) {
 	}{
 		{"小児はJR料金込み・私鉄会社別に端数処理", CalculationResult{JRFare: 1230, BarrierFreeFee: 10, PrivateFareAmounts: []PrivateFareAmount{{Adult: 230, Child: 120}, {Adult: 500, Child: 250}}, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"child", "none"}, 990, false},
 		{"小児端数処理後に身障", CalculationResult{JRFare: 1390, JREigyoKilo: 1001, TotalEigyoKilo: 1001, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"child", "disability"}, 340, true},
-		{"身障は社線込み100kmちょうどで適用しない", CalculationResult{JRFare: 1400, PrivateFareAmounts: []PrivateFareAmount{{Adult: 500, Child: 250}}, JREigyoKilo: 800, TotalEigyoKilo: 1000, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"adult", "disability"}, 1900, false},
-		{"身障は社線込み100km超でJRのみ割引", CalculationResult{JRFare: 1400, PrivateFareAmounts: []PrivateFareAmount{{Adult: 500, Child: 250}}, JREigyoKilo: 800, TotalEigyoKilo: 1001, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"adult", "disability"}, 1200, true},
+		{"身障はJR100kmちょうどで適用しない", CalculationResult{JRFare: 1400, JREigyoKilo: 1000, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"adult", "disability"}, 1400, false},
+		{"身障はJR各社通算100.1kmで適用", CalculationResult{JRFare: 1390, BarrierFreeFee: 10, JREigyoKilo: 1001, JRCompanies: []domain.CompanyID{domain.JREast, domain.JRCentral}}, TicketPricingOptions{"adult", "disability"}, 700, true},
 		{"私鉄は学割距離に含めない", CalculationResult{JRFare: 1400, PrivateFareAmounts: []PrivateFareAmount{{Adult: 500, Child: 250}}, JREigyoKilo: 1000, TotalEigyoKilo: 1500, JRCompanies: []domain.CompanyID{domain.JREast}}, TicketPricingOptions{"adult", "student"}, 1900, false},
 		{"西日本と私鉄", CalculationResult{JRFare: 1400, PrivateFareAmounts: []PrivateFareAmount{{Adult: 500, Child: 250}}, JRCompanies: []domain.CompanyID{domain.JRWest}}, TicketPricingOptions{"adult", "west50"}, 1200, true},
 		{"対象外JR混在", CalculationResult{JRFare: 1400, JRCompanies: []domain.CompanyID{domain.JRWest, domain.JRCentral}}, TicketPricingOptions{"adult", "west50"}, 1400, false},
