@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.8.9](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.8...kippu-navi-v6.8.9) (2026-12-31)
+
+
+### Bug Fixes
+
+* 身体障害者割引（単独）の運賃計算をJR線内に限定する ([#1557](https://github.com/tojoryohei/kippu-navi/issues/1557)) ([a497ed7](https://github.com/tojoryohei/kippu-navi/commit/a497ed7b2cce7fbe948896a160ed84a655ecc14a))
+
 ## [6.8.8](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.7...kippu-navi-v6.8.8) (2026-12-30)
 
 
