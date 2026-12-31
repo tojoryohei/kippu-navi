@@ -40,6 +40,7 @@ import {
 } from "@/lib/analytics";
 import { buildSearchUrl } from "@/lib/analytics-events";
 import {
+  DISABILITY_DISCOUNT_PRIVATE_LINE_ERROR,
   formatEngineError,
   isRetryableEngineError,
   SearchOperationError,
@@ -125,6 +126,11 @@ function validateLine(data: FormValues, index: number) {
     if (isShinkansen(line.name)) return "定期券の計算で新幹線は選択できません";
     if (isPrivateRailwayLine(line.name))
       return "定期券の計算で会社線は選択できません";
+  } else if (
+    data.discountId === "disability" &&
+    isPrivateRailwayLine(line.name)
+  ) {
+    return DISABILITY_DISCOUNT_PRIVATE_LINE_ERROR;
   }
   const previous = previousStation(data, index);
   if (

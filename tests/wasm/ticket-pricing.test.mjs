@@ -58,6 +58,22 @@ for (const mode of ['normal', 'cheapest', 'uncorrect']) {
     }
 }
 
+test('身障（単独）は会社線を含む経路を分割前に拒否し、JR線内では計算する', () => {
+    const fullPath = [
+        ['野辺地', '青い森鉄道'], ['青森', 'オウウ'], ['新青森', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    const message = '会社線を含む経路の身体障害者割引には対応していません。';
+    for (const passengerType of ['adult', 'child']) {
+        const options = { passengerType, discountId: 'disability', calculationMode: 'normal' };
+        const request = JSON.stringify({ ...options, fullPath });
+        assert.equal(JSON.parse(globalThis.calculateRouteSplitTicket(request)).error, message);
+        for (const fareEdition of ['2026', '2028']) {
+            assert.equal(calculate([], { ...options, fullPath, fareEdition }).error, message);
+            assert.equal(calculate(tokai, { ...options, fareEdition }).data.discountApplied, true);
+        }
+    }
+});
+
 test('青い森鉄道とJRの学割適用先を分割券ごとに返す', () => {
     const fullPath = [
         ['目時', '青い森鉄道'], ['八戸', '青い森鉄道'], ['野辺地', '青い森鉄道'],

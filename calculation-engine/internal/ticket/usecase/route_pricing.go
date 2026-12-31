@@ -31,6 +31,11 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 	if err != nil {
 		return PricedRouteTicketFare{}, err
 	}
+	// 分割検索でも、補正・分割前の入力経路全体で判定する。
+	requiresJR := options.DiscountID == "disability"
+	if requiresJR && inputSummary.statsByCompany[domain.Other].used {
+		return PricedRouteTicketFare{}, domain.ErrDisabilityDiscountPrivateLine
+	}
 	local := *c
 	local.corrector = pricingCorrector(c.corrector, func(p []int) (int, error) {
 		base, _, e := c.evaluator.ExecuteWithOptions(p, "normal", singleStationOptions(singleStation))
@@ -54,6 +59,10 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 			return value, nil
 		}
 		fare, base, err := local.calculatePresented(p, steps, evalMode, mode, false, singleStation...)
+		// 最安検索で会社線が加わった候補は比較から除く。
+		if err == nil && requiresJR && base.Distances[domain.Other].EigyoKilo > 0 {
+			err = domain.ErrDisabilityDiscountPrivateLine
+		}
 		if err != nil {
 			failures[key] = err
 			return nil, err
@@ -84,10 +93,10 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 		}
 	}
 	discount := options.discount()
-	if discount != nil && discount.MinEigyoKilo == 1000 && options.discountEligibilityKilo(best.result) <= 1000 {
+	if discount != nil && discount.MinEigyoKilo == 1000 && best.result.JREigyoKilo <= discount.MinEigyoKilo {
 		// 両側とも元の入力経路を基準にする。着側の採用経路をさらに発側へ延ばさない。
 		for _, direction := range []extensionDirection{extendDestination, extendOrigin} {
-			candidate, err := firstPricingExtension(path, c.graph, direction, discount.MinEigyoKilo, options.discountEligibilityKilo, local.canRepairExtensionDuplicate, evaluate)
+			candidate, err := firstPricingExtension(path, c.graph, direction, discount.MinEigyoKilo, requiresJR, local.canRepairExtensionDuplicate, evaluate)
 			if err != nil {
 				return PricedRouteTicketFare{}, err
 			}
@@ -143,7 +152,7 @@ const maxPricingExtensionStates = 100000
 
 // firstPricingExtension は片側だけを延長し、補正後に閾値を初めて超えた
 // 発売可能な1候補を返す。駅ID順の幅優先で同じ入力に対する結果を固定する。
-func firstPricingExtension(input []int, g graph.Graph, direction extensionDirection, threshold domain.DeciKilo, eligibilityKilo func(*CalculationResult) domain.DeciKilo, canRepair func([]int) bool, evaluate func([]int) (*pricedRouteCandidate, error)) (*pricedRouteCandidate, error) {
+func firstPricingExtension(input []int, g graph.Graph, direction extensionDirection, threshold domain.DeciKilo, requiresJR bool, canRepair func([]int) bool, evaluate func([]int) (*pricedRouteCandidate, error)) (*pricedRouteCandidate, error) {
 	physical := physicalGraphForExtensions(g)
 	queue := [][]int{slices.Clone(input)}
 	seen := map[string]struct{}{}
@@ -160,7 +169,7 @@ func firstPricingExtension(input []int, g graph.Graph, direction extensionDirect
 		seen[key] = struct{}{}
 		if len(path) > len(input) {
 			candidate, err := evaluate(path)
-			if err == nil && candidate != nil && eligibilityKilo(candidate.result) > threshold {
+			if err == nil && candidate != nil && candidate.result.JREigyoKilo > threshold {
 				return candidate, nil
 			}
 			if errors.Is(err, domain.ErrDuplicateRoute) && (canRepair == nil || !canRepair(path)) {
@@ -173,6 +182,9 @@ func firstPricingExtension(input []int, g graph.Graph, direction extensionDirect
 		}
 		var neighbors []int
 		for _, edge := range physical.GetEdges(endpoint) {
+			if requiresJR && edge.Company == domain.Other {
+				continue
+			}
 			neighbors = append(neighbors, edge.ToID)
 		}
 		slices.Sort(neighbors)

@@ -1,6 +1,7 @@
 package ticket_test
 
 import (
+	"calculation-engine/internal/domain"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"calculation-engine/internal/ticket/usecase"
@@ -31,8 +32,7 @@ func TestPricedRealRoutes(t *testing.T) {
 		applied             bool
 	}{
 		{"逆方向の小児連絡券", []string{"中津幡", "津幡", "金沢"}, "child", "none", 190, false},
-		{"JR連絡100km以下の単独乗車", []string{"野辺地", "青森", "新青森"}, "adult", "disability", 1430, false},
-		{"社線込み100km超でJR運賃だけ身障割引", []string{"目時", "八戸", "野辺地", "青森", "新青森"}, "adult", "disability", 3800, true},
+		{"常磐線で北千住から亀有はJR線内", []string{"北千住", "綾瀬", "亀有"}, "adult", "disability", 200, false},
 		{"青い森の100km以内は学割対象外", []string{"青森", "野辺地", "八戸"}, "adult", "student", 2700, false},
 		{"近鉄の学割は10円単位に切上げ", []string{"鶴橋", "伊勢中川", "松阪"}, "adult", "student", 1510, true},
 		{"愛知環状線の小児切上げ", []string{"岡崎", "高蔵寺"}, "child", "none", 500, false},
@@ -59,6 +59,36 @@ func TestPricedRealRoutes(t *testing.T) {
 				base, _, err := calculator.Calculate(path, steps, "normal")
 				if err != nil || base.Fare != got.Fare {
 					t.Fatalf("基準=%+v、結果=%+v、エラー=%v", base, got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestDisabilityDiscountPrivateLines(t *testing.T) {
+	calculator, _ := setupPricedRoute(t)
+	for _, stations := range [][]string{
+		{"野辺地", "青森", "新青森"},
+		{"目時", "八戸", "野辺地", "青森", "新青森"},
+		{"岡崎", "高蔵寺"},
+		{"田端", "西日暮里", "北千住", "綾瀬", "亀有"},
+	} {
+		t.Run(strings.Join(stations, "〜"), func(t *testing.T) {
+			steps := make([]usecase.ViaStep, len(stations))
+			for i, name := range stations {
+				steps[i].StationName = name
+			}
+			path, err := calculator.ResolvePath(steps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"normal", "uncorrect", "cheapest"} {
+				options := usecase.TicketPricingOptions{DiscountID: "disability"}
+				if _, err := calculator.CalculateWithPricing(path, steps, mode, options); err != domain.ErrDisabilityDiscountPrivateLine {
+					t.Fatalf("運賃計算 %s: %v", mode, err)
+				}
+				if _, err := calculator.SplitWithPricing(steps, mode, options); err != domain.ErrDisabilityDiscountPrivateLine {
+					t.Fatalf("分割検索 %s: %v", mode, err)
 				}
 			}
 		})

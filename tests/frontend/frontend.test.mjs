@@ -50,6 +50,7 @@ const apiOrigin = 'https://calculation-engine.example.com';
 test('計算エラーは業務上のエラーとシステム障害を区別する', () => {
   assert.equal(classifyCalculationError('経路が重複しています。'), 'duplicate_route');
   assert.equal(classifyCalculationError('再考：要求区間誤り'), 'path_invalid');
+  assert.equal(classifyCalculationError('会社線を含む経路の身体障害者割引には対応していません。'), 'path_invalid');
   assert.equal(classifyCalculationError('指定された駅間はJR在来線のみで繋がっていません。', 422), 'path_invalid');
   assert.equal(classifyCalculationError('経路が見つかりませんでした'), 'path_invalid');
   assert.equal(normalizeCalculationError('経路が見つかりませんでした'), '指定された駅間はJR在来線のみで繋がっていません。経路入力検索を利用してください。');
