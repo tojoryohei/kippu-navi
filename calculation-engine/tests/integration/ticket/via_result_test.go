@@ -208,10 +208,6 @@ func TestArticle88ShinkansenCorrectionRespectsMode(t *testing.T) {
 			if mode == "uncorrect" {
 				wantKilo = 955
 			}
-			// 通常・補正禁止は折り返しのない西明石―姫路の新幹線を保持する。
-			if mode == "cheapest" {
-				want = append(want[:len(want)-1], "（陽）大久保", "魚住", "土山", "東加古川", "加古川", "宝殿", "曽根", "ひめじ別所", "御着", "東姫路", "姫路")
-			}
 			if reverse {
 				slices.Reverse(names)
 				slices.Reverse(want)
@@ -229,9 +225,6 @@ func TestArticle88ShinkansenCorrectionRespectsMode(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantVia := []string{"新大阪", "新幹線", "姫路"}
-			if mode == "cheapest" {
-				wantVia = []string{"東海道", "山陽"}
-			}
 			steps := make([]usecase.ViaStep, len(names))
 			for i, name := range names {
 				steps[i].StationName = name

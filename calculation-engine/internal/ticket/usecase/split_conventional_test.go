@@ -1,69 +1,10 @@
 package usecase
 
 import (
-	"calculation-engine/internal/domain"
 	"calculation-engine/internal/ticket/graph"
-	"reflect"
 	"slices"
 	"testing"
 )
-
-func TestSplitOriginsFollowCorrectedStations(t *testing.T) {
-	before := []int{1, 2, 3, 4, 5, 6, 7}
-	origins := [][]int{nil, {0}, {0}, nil, {1}, {1}, nil}
-	after := []int{1, 9, 4, 8, 7}
-	got := propagateSplitOrigins(before, after, origins)
-	if !reflect.DeepEqual(got[1], []int{0, 0}) || !reflect.DeepEqual(got[3], []int{1, 1}) {
-		t.Fatalf("独立した区間の由来が失われました: %v", got)
-	}
-	// 既存の駅が置換で再び現れた場合、その出現には置換元の区間情報を保持します。
-	got = propagateSplitOrigins([]int{9, 1, 2, 3, 4}, []int{9, 1, 9, 4}, [][]int{nil, nil, {2}, {2}, nil})
-	if len(got[0]) != 0 || !reflect.DeepEqual(got[2], []int{2, 2}) {
-		t.Fatalf("同じ駅の複数回の出現を区別できていません: %v", got)
-	}
-}
-
-type splitTestCorrection func([]int, graph.Graph) ([]int, error)
-
-func (f splitTestCorrection) Correct(p []int, g graph.Graph) ([]int, error) { return f(p, g) }
-
-func TestSplitRollbackTracksNormalCorrection(t *testing.T) {
-	g := graph.NewGraph(100)
-	var rule splitConventionalRule
-	for _, candidate := range splitConventionalRules {
-		if candidate.Name == "東海道・山陽" {
-			rule = candidate
-		}
-	}
-	from, to := slices.Index(rule.Conventional, "名古屋"), slices.Index(rule.Conventional, "米原")
-	for i := from; i < to; i++ {
-		addFareExtensionEdge(g, rule.Conventional[i], rule.Conventional[i+1], 10, domain.JRCentral)
-	}
-	x := g.GetOrAddID("既存駅")
-	g.GetOrAddID("岐阜羽島")
-	gif, _ := g.GetID("岐阜")
-	corrector := splitTestCorrection(func(path []int, _ graph.Graph) ([]int, error) {
-		out := append([]int(nil), path...)
-		for i, id := range out {
-			if id == gif {
-				out[i] = x
-			}
-		}
-		return out, nil
-	})
-	calculator := NewRouteTicketCalculator(g, corrector, nil, nil, nil)
-	steps := []ViaStep{{StationName: "既存駅"}, {StationName: "名古屋", LineName: "シンカ"}, {StationName: "岐阜羽島", LineName: "シンカ"}, {StationName: "米原"}}
-	result, err := calculator.SplitCandidateDetails(steps, "cheapest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Replacements) != 1 || result.Replacements[0].Status != "retained_duplicate" {
-		t.Fatalf("通常補正前の経路情報が失われました: %+v", result)
-	}
-	if !slices.Contains(result.Names, "岐阜羽島") {
-		t.Fatal("元の新幹線区間が復元されていません")
-	}
-}
 
 func Test2028SplitConventionalCorridorsSplitTokaidoSanyo(t *testing.T) {
 	names := map[string]splitConventionalRule{}
@@ -116,7 +57,7 @@ func TestConventionalReplacementCollisionAndLoops(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			original := slices.Clone(tc.original)
-			got, err := resolveConventionalReplacements(tc.original, tc.blocks, nil, nil)
+			got, err := resolveConventionalReplacements(tc.original, tc.blocks, nil)
 			if err != nil || !slices.Equal(got, tc.want) {
 				t.Fatalf("実際 %v, %v; 期待値 %v", got, err, tc.want)
 			}

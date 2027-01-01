@@ -26,7 +26,7 @@ export const articles = [
   {
     slug: "calculation-scope",
     published: "2026-10-19",
-    updated: "2026-12-30",
+    updated: "2027-01-01",
     related: [
       "popular-routes",
       "how-to-buy-split-pass",
@@ -90,7 +90,7 @@ export const articles = [
   {
     slug: "ticket-route-correction",
     published: "2026-12-03",
-    updated: "2026-12-30",
+    updated: "2027-01-01",
     related: [
       "ordinary-ticket-fare",
       "calculation-scope",
@@ -105,7 +105,7 @@ export const articles = [
   {
     slug: "ticket-pass-via",
     published: "2026-12-10",
-    updated: "2026-12-28",
+    updated: "2027-01-01",
     related: ["ticket-route-correction", "ordinary-ticket-fare"],
     title: "乗車券と定期券の経由印字",
     category: "仕組み",
@@ -115,7 +115,7 @@ export const articles = [
   {
     slug: "how-split-search-works",
     published: "2026-12-10",
-    updated: "2026-12-28",
+    updated: "2027-01-01",
     related: [
       "how-auto-search-works",
       "ticket-route-correction",

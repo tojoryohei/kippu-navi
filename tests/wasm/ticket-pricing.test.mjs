@@ -168,3 +168,25 @@ test('北千住〜綾瀬の単独発着を拒否し、券ごとにJRと千代田
         }
     }
 });
+
+test('100km超の割引は近郊区間内でも入力区間の外側へ延長できる', () => {
+    const stations = '東京 有楽町 新橋 浜松町 田町 高輪ゲートウェイ 品川 大井町 大森 蒲田 川崎 鶴見 新子安 東神奈川 横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原'.split(' ');
+    const fullPath = stations.map((stationName, i) => ({ stationName, lineName: i < stations.length - 1 ? 'トウカ' : '' }));
+    for (const fareEdition of ['2026', '2028']) {
+        const options = { fullPath, fareEdition, calculationMode: 'cheapest', discountId: 'disability' };
+        const result = JSON.parse(globalThis.calculateRouteTicket(JSON.stringify(options)));
+        assert.equal(result.error, undefined);
+        const ticket = result.data;
+        assert.deepEqual([ticket.departureStation, ticket.arrivalStation, ticket.fare], ['東京山手線内', '熱海', 1040]);
+        assert.equal(ticket.inputDistances[2].eigyoKilo, 839);
+        assert.equal(ticket.correctedDistances[2].eigyoKilo, 1046);
+        assert.equal(ticket.validDays, 1);
+        assert.equal(ticket.stopoverRestriction, '下車前途無効');
+        const split = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(options)));
+        assert.equal(split.error, undefined);
+        assert.equal(split.data.normal.fare, ticket.fare);
+        const [segment] = split.data.results[0].segments;
+        assert.deepEqual([segment.departureStation, segment.arrivalStation], ['東京', '小田原']);
+        assert.equal(segment.fare.arrivalStation, '熱海');
+    }
+});

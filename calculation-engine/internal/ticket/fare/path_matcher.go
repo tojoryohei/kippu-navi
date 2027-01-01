@@ -151,3 +151,12 @@ func (m *PathMatcher) Search(path []int) (int, bool) {
 
 	return 0, false
 }
+
+// Range は登録済みの特定・調整運賃を両方向とも列挙する。経路は読み取り専用。
+func (m *PathMatcher) Range(visit func(PathEntry)) {
+	if m != nil {
+		for _, entry := range m.table {
+			visit(entry)
+		}
+	}
+}

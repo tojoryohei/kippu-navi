@@ -951,8 +951,25 @@ func fareViaBoundary(path []ViaStep, zone *ticketdomain.SpecialZone, resultBound
 	return i
 }
 
+func routeViaInput(mode string, steps []ViaStep, path []int, g graph.Graph) (string, []ViaStep) {
+	if mode == "cheapest" && len(path) > 1 {
+		for i, from := range path[:len(path)-1] {
+			for _, e := range g.GetEdges(from) {
+				if e.ToID == path[i+1] && shinkansenLines[e.Line] {
+					if len(steps) != len(path) || !shinkansenLines[steps[i].LineName] {
+						steps = cheapestViaSteps(g, path)
+					}
+					return "normal", steps
+				}
+			}
+		}
+	}
+	return mode, steps
+}
+
 // GetCalculatedFareVia は近郊区間内完結時の通常・最安を同じ駅列印字へ振り分けます。
 func GetCalculatedFareVia(mode string, input []ViaStep, sourcePath, printPath, finalPath []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
+	mode, input = routeViaInput(mode, input, sourcePath, g)
 	return getCalculatedFareVia(mode, input, sourcePath, printPath, finalPath, g, zones, false)
 }
 

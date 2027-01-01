@@ -7,6 +7,7 @@ import (
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/fareio"
 	"fmt"
+	"sync"
 )
 
 var specialZoneCompanies = map[string]domain.CompanyID{
@@ -48,6 +49,7 @@ func (c *CalculationResult) TotalAmount() int {
 }
 
 type CalculateAmount struct {
+	extensionIndex          func() *extensionIndex
 	graph                   graph.Graph
 	reg                     *fare.Registry
 	addonFareReg            *fare.AddonRegistry
@@ -70,6 +72,9 @@ func NewCalculateAmount(
 	zoneRoutes ticketdomain.ZoneRoutes,
 ) *CalculateAmount {
 	return &CalculateAmount{
+		extensionIndex: sync.OnceValue(func() *extensionIndex {
+			return buildExtensionIndex(g, specificFarePathMatcher, adjustedFarePathMatcher)
+		}),
 		graph:                   g,
 		reg:                     reg,
 		addonFareReg:            addonFareReg,

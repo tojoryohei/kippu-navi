@@ -686,7 +686,7 @@ test("長距離の在来線展開を端末内WASMで全件計算する @performa
 for (const [route, via] of [
   ["三島[新幹線]静岡[東海道]東静岡", "三島・新幹線・静岡・東海道"],
 ]) {
-  test(`運賃計算の最安で単独駅を通過する経由を在来線表示する：${route}`, async ({
+  test(`運賃計算の最安では新幹線単独駅を通過しても新幹線経由を表示する：${route}`, async ({
     page,
   }) => {
     const calls = await localCalculationOnly(page);

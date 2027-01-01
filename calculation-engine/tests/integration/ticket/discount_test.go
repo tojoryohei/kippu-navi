@@ -158,7 +158,7 @@ func TestShinkansenDiscountCompanies(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mode != "cheapest" && !slices.Equal(result.FinalPath, path) {
+			if !slices.Equal(result.FinalPath, path) {
 				t.Fatalf("新幹線が不要に展開された: %v", result.FinalPath)
 			}
 			for _, discount := range []struct {
@@ -169,12 +169,8 @@ func TestShinkansenDiscountCompanies(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := base.Fare
-				applied := mode != "cheapest"
-				if applied {
-					want = base.Fare * discount.percent / 1000 * 10
-				}
-				if got.DiscountApplied != applied || got.Fare != want {
+				want := base.Fare * discount.percent / 1000 * 10
+				if !got.DiscountApplied || got.Fare != want {
 					t.Fatalf("逆方向=%v、モード=%s、割引=%s: 結果=%+v、基準=%+v、会社=%v", reverse, mode, discount.id, got, base, result.JRCompanies)
 				}
 				unchanged := got.RouteTicketFare
@@ -213,5 +209,40 @@ func TestPricedSameZoneDoesNotCountFareOnlyOverlap(t *testing.T) {
 	}
 	if fare.DepartureStation != "東京都区内" || fare.ArrivalStation != "東京都区内" || fare.Fare <= 0 {
 		t.Fatalf("東京都区内相互発着の運賃を期待しました: %+v", fare)
+	}
+}
+
+func TestCheapestDiscountExtendedTickets(t *testing.T) {
+	_, calculator, g := setupAutomaticTicket(t)
+	options := usecase.TicketPricingOptions{DiscountID: "disability"}
+	for _, tc := range []struct {
+		stations, departure, arrival string
+		kilo, amount                 int
+		via                          []string
+	}{
+		{"横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原 早川 根府川 真鶴 湯河原 熱海", "横浜", "片浜", 1015, 1020, nil},
+		{"一日市場 中萱 南豊科 豊科 柏矢町 穂高 有明 安曇追分 細野 北細野 信濃松川 安曇沓掛 信濃常盤 南大町 信濃大町 北大町 信濃木崎 稲尾 海ノ口 簗場 南神城 神城 飯森 白馬 信濃森上 白馬大池 千国 南小谷 中土 北小谷 平岩 小滝 根知", "梓橋", "糸魚川", 1002, 1020, nil},
+		{"上盛岡 山岸 上米内 区界 松草 （山）川内 箱石 陸中川井", "花巻空港", "陸中川井", 1031, 1040, nil},
+		{"大宮 熊谷 本庄早稲田 高崎", "大宮", "金島", 1013, 1040, []string{"大宮", "新幹線", "高崎", "上越", "吾妻"}},
+		// 熱海までの延長では八王子経由が消える。函南まで延ばすと入力経路が残る。
+		{"東京 神田 御茶ノ水 水道橋 飯田橋 市ケ谷 四ツ谷 信濃町 千駄ケ谷 代々木 新宿 （中）大久保 東中野 中野 高円寺 阿佐ケ谷 荻窪 西荻窪 吉祥寺 三鷹 武蔵境 東小金井 武蔵小金井 国分寺 西国分寺 国立 立川 日野 豊田 八王子 片倉 八王子みなみ野 相原 （横）橋本 相模原 矢部 淵野辺 古淵 町田 成瀬 長津田 十日市場 中山 鴨居 小机 新横浜 菊名 大口 東神奈川 横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原", "東京山手線内", "函南", 1775, 1590, []string{"中央東", "横浜線", "東海道"}},
+	} {
+		t.Run(tc.departure+tc.arrival, func(t *testing.T) {
+			var path []int
+			for _, name := range strings.Fields(tc.stations) {
+				id, ok := g.GetID(name)
+				if !ok {
+					t.Fatal(name)
+				}
+				path = append(path, id)
+			}
+			got, err := calculator.CalculateWithPricing(path, nil, "cheapest", options)
+			if err != nil || got.Fare != tc.amount || got.TotalEigyoKilo != tc.kilo || got.DepartureStation != tc.departure || got.ArrivalStation != tc.arrival || !got.DiscountApplied {
+				t.Fatalf("結果=%+v、エラー=%v", got, err)
+			}
+			if tc.via != nil && !slices.Equal(got.PrintedViaLines, tc.via) {
+				t.Fatalf("経由=%v、期待値=%v", got.PrintedViaLines, tc.via)
+			}
+		})
 	}
 }

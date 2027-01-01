@@ -57,23 +57,6 @@ type splitReplacementSection struct {
 	ruleName string
 }
 
-// 重複を避けるために新幹線のまま残した区間は、運賃計算用の展開で再び在来線に置換しません。
-// 折り返し区間の重複控除と、その他の補正は維持します。
-func splitPreparationCorrector(c PathCorrector) PathCorrector {
-	switch v := c.(type) {
-	case *PipelineCorrector:
-		children := make([]PathCorrector, len(v.correctors))
-		for i, child := range v.correctors {
-			children[i] = splitPreparationCorrector(child)
-		}
-		return NewPipelineCorrector(children...)
-	case *ShinkansenOverlapCorrector:
-		return &ShinkansenOverlapCorrector{overlapDeductions: v.overlapDeductions}
-	default:
-		return c
-	}
-}
-
 func replacementAt(steps []ViaStep, start int, g graph.Graph) (*splitReplacement, error) {
 	return replacementAtForEdition(steps, start, g, false)
 }
@@ -162,7 +145,7 @@ func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, origin
 		blocks = append(blocks, block)
 		i = block.end
 	}
-	target, err := resolveConventionalReplacements(original, blocks, splitPreparationCorrector(c.corrector), c.graph)
+	target, err := resolveConventionalReplacements(original, blocks, c.graph)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -186,94 +169,19 @@ func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, origin
 	return target, changes, nil
 }
 
-// 通常補正で追加された駅も含め、置換区間が各補正を経てどこに移ったかを追跡します。
-// 最長共通部分列（LCS）を使い、同じ駅の複数回の出現を区別します。
-func correctSplitWithOrigins(corrector PathCorrector, path []int, origins [][]int, g graph.Graph) ([]int, [][]int, error) {
-	if pipeline, ok := corrector.(*PipelineCorrector); ok {
-		var err error
-		for _, child := range pipeline.correctors {
-			path, origins, err = correctSplitWithOrigins(child, path, origins, g)
-			if err != nil {
-				return nil, nil, err
-			}
-		}
-		return path, origins, nil
-	}
-	result, err := corrector.Correct(path, g)
-	if err != nil {
-		return nil, nil, err
-	}
-	return result, propagateSplitOrigins(path, result, origins), nil
-}
-
-func propagateSplitOrigins(before, after []int, origins [][]int) [][]int {
-	if slices.Equal(before, after) {
-		return origins
-	}
-	width := len(after) + 1
-	lcs := make([]int, (len(before)+1)*width)
-	for i := len(before) - 1; i >= 0; i-- {
-		for j := len(after) - 1; j >= 0; j-- {
-			if before[i] == after[j] {
-				lcs[i*width+j] = 1 + lcs[(i+1)*width+j+1]
-			} else {
-				lcs[i*width+j] = max(lcs[(i+1)*width+j], lcs[i*width+j+1])
-			}
-		}
-	}
-	type pair struct{ i, j int }
-	matches := []pair{{-1, -1}}
-	i, j := 0, 0
-	for i < len(before) && j < len(after) {
-		if before[i] == after[j] {
-			matches = append(matches, pair{i, j})
-			i++
-			j++
-		} else if lcs[(i+1)*width+j] >= lcs[i*width+j+1] {
-			i++
-		} else {
-			j++
-		}
-	}
-	matches = append(matches, pair{len(before), len(after)})
-	out := make([][]int, len(after))
-	for k := 1; k < len(matches); k++ {
-		prev, next := matches[k-1], matches[k]
-		if next.j < len(after) {
-			out[next.j] = origins[next.i]
-		}
-		owners := []int{}
-		for source := prev.i + 1; source < next.i; source++ {
-			owners = append(owners, origins[source]...)
-		}
-		if next.i == prev.i+1 {
-			if prev.i >= 0 {
-				owners = append(owners, origins[prev.i]...)
-			}
-			if next.i < len(before) {
-				owners = append(owners, origins[next.i]...)
-			}
-		}
-		for dest := prev.j + 1; dest < next.j; dest++ {
-			out[dest] = owners
-		}
-	}
-	return out
-}
-
-// 置換区間ごとに駅の出現位置を追跡し、重複を生む置換だけを取り消します。
-// 印字では補正を行わず、分割候補では従来どおり通常補正後の駅列で判定します。
-func resolveConventionalReplacements(original []int, blocks []*splitReplacement, corrector PathCorrector, g graph.Graph) ([]int, error) {
+// 分割候補を作る段階では、重複を生む置換だけを取り消す。
+// 近郊区間や特定区間の補正は分割後の各乗車券で行う。
+func resolveConventionalReplacements(original []int, blocks []*splitReplacement, g graph.Graph) ([]int, error) {
 	if len(original) == 0 {
 		return nil, nil
 	}
 	for {
 		assembled := []int{original[0]}
-		origins := [][]int{nil}
+		owners := []int{-1}
 		appendOriginal := func(path []int) {
 			assembled = append(assembled, path...)
 			for range path {
-				origins = append(origins, nil)
+				owners = append(owners, -1)
 			}
 		}
 		at := 0
@@ -286,43 +194,33 @@ func resolveConventionalReplacements(original []int, blocks []*splitReplacement,
 				for j := 1; j < len(b.path); j++ {
 					// 接続駅は元から存在するため、置換で増えた途中駅だけに印を付けます。
 					if j == len(b.path)-1 {
-						origins = append(origins, nil)
+						owners = append(owners, -1)
 					} else {
-						origins = append(origins, []int{index})
+						owners = append(owners, index)
 					}
 				}
 			}
 			at = b.end
 		}
 		appendOriginal(original[at+1:])
-		target, targetOrigins := assembled, origins
-		if corrector != nil {
-			var err error
-			target, targetOrigins, err = correctSplitWithOrigins(corrector, assembled, origins, g)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if !hasDuplicateTicketStation(target, g) {
-			return target, nil
+		if !hasDuplicateTicketStation(assembled, g) {
+			return assembled, nil
 		}
 		seen := map[int]int{}
 		disabled := false
-		for position, id := range target {
-			if isPrivateTicketInterior(target, position, g) {
+		for position, id := range assembled {
+			if isPrivateTicketInterior(assembled, position, g) {
 				continue
 			}
 			if previous, exists := seen[id]; exists {
 				// 終点で閉じる環状・6の字は既存の重複判定と同様に許容します。
-				if position == len(target)-1 && (len(target) < 3 || id != target[len(target)-3] || isPrivateTicketInterior(target, len(target)-3, g)) {
+				if position == len(assembled)-1 && (len(assembled) < 3 || id != assembled[len(assembled)-3] || isPrivateTicketInterior(assembled, len(assembled)-3, g)) {
 					continue
 				}
 				for _, occurrence := range []int{previous, position} {
-					for _, index := range targetOrigins[occurrence] {
-						if !blocks[index].disabled {
-							blocks[index].disabled = true
-							disabled = true
-						}
+					if index := owners[occurrence]; index >= 0 && !blocks[index].disabled {
+						blocks[index].disabled = true
+						disabled = true
 					}
 				}
 			}
