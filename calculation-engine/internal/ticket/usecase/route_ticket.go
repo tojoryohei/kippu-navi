@@ -12,12 +12,13 @@ import (
 // RouteTicketCalculator は、運賃計算ページと経路指定分割で乗車券の計算を共用します。
 // 分割候補の準備時には、最安モードの経路延長を行いません。
 type RouteTicketCalculator struct {
-	graph       graph.Graph
-	corrector   PathCorrector
-	evaluator   *TicketSegmentEvaluator
-	extensions  *RouteExtensionMatcher
-	zones       *graphio.SpecialZoneRegistry
-	edition2028 bool
+	graph         graph.Graph
+	corrector     PathCorrector
+	evaluator     *TicketSegmentEvaluator
+	extensions    *RouteExtensionMatcher
+	zones         *graphio.SpecialZoneRegistry
+	edition2028   bool
+	pricingSearch *pricingSearchCache
 }
 
 func NewRouteTicketCalculator(g graph.Graph, c PathCorrector, e *TicketSegmentEvaluator, extensions *RouteExtensionMatcher, zones *graphio.SpecialZoneRegistry) *RouteTicketCalculator {
@@ -157,6 +158,9 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 	if err != nil {
 		return nil, err
 	}
+	local := *c
+	c = &local
+	c.pricingSearch = newPricingSearchCache()
 	cache := map[string]RouteTicketFare{}
 	evaluate := func(path []int, via []ViaStep) (RouteTicketFare, error) {
 		key := fmt.Sprint(path, via)
@@ -211,6 +215,10 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 		fare, err := evaluate(target[i:j+1], via)
 		return RouteSplitSegment{DepartureStation: c.graph.GetName(target[i]), ArrivalStation: c.graph.GetName(target[j]), Fare: fare}, err
 	}, opts.Progress, opts.MaxSplits)
+	// 分割器は発売できない区間を読み飛ばすため、探索中断を別途伝える。
+	if c.pricingSearch.limitExceeded {
+		return nil, errPricingExtensionLimit
+	}
 	if err != nil {
 		return nil, err
 	}

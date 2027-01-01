@@ -7,6 +7,7 @@ import (
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -120,7 +121,7 @@ func TestPricingSuburbanComparesUndiscountedAdultFares(t *testing.T) {
 	}
 }
 
-func TestPricingDoesNotCombineBothEnds(t *testing.T) {
+func TestPricingCombinesBothEnds(t *testing.T) {
 	g := graph.NewGraph(4)
 	addFareExtensionEdge(g, "X", "A", 60, domain.JREast)
 	addFareExtensionEdge(g, "A", "B", 900, domain.JREast)
@@ -130,21 +131,20 @@ func TestPricingDoesNotCombineBothEnds(t *testing.T) {
 	steps := []ViaStep{{StationName: "A"}, {StationName: "B"}}
 	got, err := calc.CalculateWithPricing(input, steps, "cheapest", TicketPricingOptions{DiscountID: "student"})
 	// 両端を延ばせば割引対象になるが、片側だけでは閾値を超えない。
-	if err != nil || got.DepartureStation != "A" || got.ArrivalStation != "B" || got.Fare != 1000 || got.DiscountApplied {
-		t.Fatalf("両端延長を採用した: %+v、%v", got, err)
+	if err != nil || got.DepartureStation != "X" || got.ArrivalStation != "Y" || got.Fare != 800 || !got.DiscountApplied {
+		t.Fatalf("両端延長を期待: %+v、%v", got, err)
 	}
 }
 
-func TestPricingFirstExtensionBeyondTenStations(t *testing.T) {
+func TestPricingExtensionBeyondTenStations(t *testing.T) {
 	g := graph.NewGraph(20)
 	for i := 0; i < 15; i++ {
-		addFareExtensionEdge(g, fmt.Sprint(i), fmt.Sprint(i+1), 10, domain.JREast)
+		addFareExtensionEdge(g, fmt.Sprint(i), fmt.Sprint(i+1), 80, domain.JREast)
 	}
 	input := []int{g.GetOrAddID("0"), g.GetOrAddID("1")}
-	got, err := firstPricingExtension(input, g, extendDestination, 120, false, nil, func(p []int) (*pricedRouteCandidate, error) {
-		return &pricedRouteCandidate{result: &CalculationResult{JREigyoKilo: domain.DeciKilo((len(p) - 1) * 10)}}, nil
-	})
-	if err != nil || got == nil || got.result.JREigyoKilo != 130 {
+	calc := pricingTestCalculator(t, g, map[string]int{"0 1": 2600})
+	got, err := calc.CalculateWithPricing(input, nil, "cheapest", TicketPricingOptions{DiscountID: "disability"})
+	if err != nil || got.TotalEigyoKilo != 1040 {
 		t.Fatalf("結果=%+v、エラー=%v", got, err)
 	}
 }
@@ -253,7 +253,7 @@ func TestPricingKeepsCheaperBaselineAndCompanyConditions(t *testing.T) {
 	}
 }
 
-func TestPricingExtensionOrderAndSingleCandidate(t *testing.T) {
+func TestPricingExtensionOrder(t *testing.T) {
 	for _, tc := range []struct {
 		name               string
 		originFare         int
@@ -270,7 +270,7 @@ func TestPricingExtensionOrderAndSingleCandidate(t *testing.T) {
 			addFareExtensionEdge(g, "B", "Y", 60, domain.JREast)
 			addFareExtensionEdge(g, "B", "Z", 60, domain.JREast)
 			addFareExtensionEdge(g, "X", "A", 60, domain.JREast)
-			calc := pricingTestCalculator(t, g, map[string]int{"A B": 1000, "A B Y": 1100, "A B Z": 600, "X A B": tc.originFare, "X A B Y": 100})
+			calc := pricingTestCalculator(t, g, map[string]int{"A B": 1000, "A B Y": 1100, "A B Z": 1200, "X A B": tc.originFare, "X A B Y": 1200})
 			got, err := calc.CalculateWithPricing([]int{g.GetOrAddID("A"), g.GetOrAddID("B")}, []ViaStep{{StationName: "A"}, {StationName: "B"}}, "cheapest", TicketPricingOptions{DiscountID: "student"})
 			if err != nil || got.DepartureStation != tc.wantStart || got.ArrivalStation != tc.wantEnd || got.Fare != tc.wantFare {
 				t.Fatalf("%+v %v", got, err)
@@ -285,7 +285,7 @@ func TestPricingExtensionOrderAndSingleCandidate(t *testing.T) {
 	}
 }
 
-func TestPricingNoExtensionWithinSuburbanArea(t *testing.T) {
+func TestPricingExtensionFromSuburbanArea(t *testing.T) {
 	g := graph.NewGraph(3)
 	addFareExtensionEdge(g, "A", "B", 950, domain.JREast)
 	addFareExtensionEdge(g, "B", "C", 60, domain.JREast)
@@ -305,13 +305,17 @@ func TestPricingNoExtensionWithinSuburbanArea(t *testing.T) {
 	}
 	for _, discount := range []string{"none", "student"} {
 		got, err := calc.CalculateWithPricing([]int{g.GetOrAddID("A"), g.GetOrAddID("B")}, []ViaStep{{StationName: "A"}, {StationName: "B"}}, "cheapest", TicketPricingOptions{DiscountID: discount})
-		if err != nil || got.Fare != 1000 || got.ArrivalStation != "B" {
+		want, end := 1000, "B"
+		if discount == "student" {
+			want, end = 400, "C"
+		}
+		if err != nil || got.Fare != want || got.ArrivalStation != end {
 			t.Fatalf("%s: %+v %v", discount, got, err)
 		}
 	}
 }
 
-func TestPricingThresholdIncludes100(t *testing.T) {
+func TestPricingExtendsEvenWhenAlreadyDiscounted(t *testing.T) {
 	for _, distance := range []domain.DeciKilo{999, 1000, 1001} {
 		g := graph.NewGraph(3)
 		addFareExtensionEdge(g, "A", "B", distance, domain.JREast)
@@ -320,11 +324,7 @@ func TestPricingThresholdIncludes100(t *testing.T) {
 		input := []int{g.GetOrAddID("A"), g.GetOrAddID("B")}
 		steps := []ViaStep{{StationName: "A"}, {StationName: "B"}}
 		got, err := calc.CalculateWithPricing(input, steps, "cheapest", TicketPricingOptions{DiscountID: "student"})
-		wantEnd := "B"
-		if distance <= 1000 {
-			wantEnd = "C"
-		}
-		if err != nil || got.ArrivalStation != wantEnd {
+		if err != nil || got.ArrivalStation != "C" || got.Fare != 400 {
 			t.Fatalf("distance=%d: %+v %v", distance, got, err)
 		}
 		calc.extensions, err = NewRouteExtensionMatcher([]ticketdomain.RouteExtension{{InputPath: []string{"A", "B"}, OutputPath: []string{"A", "B", "C"}}}, g)
@@ -362,5 +362,95 @@ func TestSplitPricingChoosesDiscountedPartition(t *testing.T) {
 		if plan.TotalFare != tc.total || len(plan.Segments) != tc.tickets || plan.Segments[0].Fare.DiscountApplied != tc.applied {
 			t.Fatalf("%+v: %+v", tc.pricing, got)
 		}
+	}
+}
+
+func TestPricingComparesBranchesAndStationsBeyondThreshold(t *testing.T) {
+	g := graph.NewGraph(6)
+	addFareExtensionEdge(g, "A", "B", 950, domain.JREast)
+	addFareExtensionEdge(g, "B", "C", 60, domain.JREast)
+	addFareExtensionEdge(g, "B", "X", 60, domain.JREast)
+	addFareExtensionEdge(g, "X", "Y", 70, domain.JREast)
+	addFareExtensionEdge(g, "Y", "Z", 600, domain.JREast)
+	calc := pricingTestCalculator(t, g, map[string]int{"A B": 1900, "A B C": 2200, "A B X": 2100, "A B X Y": 2000, "A B X Y Z": 1810})
+	input := []int{g.GetOrAddID("A"), g.GetOrAddID("B")}
+	got, err := calc.CalculateWithPricing(input, nil, "cheapest", TicketPricingOptions{DiscountID: "student"})
+	if err != nil || got.ArrivalStation != "Z" || got.Fare != 1440 {
+		t.Fatalf("結果=%+v、エラー=%v", got, err)
+	}
+}
+
+func TestPricingRejectsInternalRewriteInRegisteredFares(t *testing.T) {
+	g := graph.NewGraph(5)
+	for _, pair := range [][2]string{{"A", "B"}, {"B", "C"}, {"A", "X"}, {"X", "C"}, {"C", "D"}} {
+		addFareExtensionEdge(g, pair[0], pair[1], 450, domain.JREast)
+	}
+	calc := pricingTestCalculator(t, g, map[string]int{"A B C": 1000, "A X C D": 600})
+	p := []int{g.GetOrAddID("A"), g.GetOrAddID("B"), g.GetOrAddID("C")}
+	got, err := calc.CalculateWithPricing(p, nil, "cheapest", TicketPricingOptions{DiscountID: "disability"})
+	if err != nil || got.Fare != 1000 || got.ArrivalStation != "C" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+// 小さなグラフで延長可能な組を全列挙し、運賃による枝刈りで結果が変わらないことを確認する。
+func TestPricingExtensionsAgainstAllEndpointPairs(t *testing.T) {
+	g := graph.NewGraph(12)
+	front := []string{"A", "P", "Q", "R"}
+	back := []string{"B", "X", "Y", "Z"}
+	for _, leg := range [][]string{front, back} {
+		addFareExtensionEdge(g, leg[0], leg[1], 43, domain.JREast)
+		addFareExtensionEdge(g, leg[1], leg[2], 102, domain.JRCentral)
+		addFareExtensionEdge(g, leg[2], leg[3], 91, domain.JRCentral)
+	}
+	addFareExtensionEdge(g, "A", "B", 915, domain.JREast)
+	calc := pricingTestCalculator(t, g, nil)
+	var route []int
+	for _, name := range strings.Fields("R Q P A B X Y Z") {
+		route = append(route, g.GetOrAddID(name))
+	}
+	input := route[3:5] // A〜B
+	for _, discount := range TicketDiscounts {
+		if discount.MinEigyoKilo != 1000 {
+			continue
+		}
+		o := TicketPricingOptions{DiscountID: discount.ID}
+		want := math.MaxInt
+		for i := range front {
+			for j := range back {
+				f, err := calc.CalculateWithPricing(route[3-i:5+j], nil, "normal", o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if i+j == 0 || f.DiscountApplied {
+					want = min(want, f.Fare)
+				}
+			}
+		}
+		got, err := calc.CalculateWithPricing(input, nil, "cheapest", o)
+		if err != nil || got.Fare != want {
+			t.Errorf("%s: 最安=%+v、全列挙=%d、エラー=%v", discount.ID, got, want, err)
+		}
+	}
+}
+
+func TestPricingExtensionLimitIsNotAPartialResult(t *testing.T) {
+	g := graph.NewGraph(12)
+	addFareExtensionEdge(g, "A", "B", 600, domain.JREast)
+	// 近距離の分岐を多数接続し、上限までに全候補を調べ切れないケースを作る。
+	for i := 0; i < 10; i++ {
+		n := fmt.Sprint(i)
+		addFareExtensionEdge(g, "B", n, 1, domain.JREast)
+		for j := 0; j < i; j++ {
+			addFareExtensionEdge(g, fmt.Sprint(j), n, 1, domain.JREast)
+		}
+	}
+	addFareExtensionEdge(g, "B", "境界", 10, domain.JRCentral)
+	calc := pricingTestCalculator(t, g, map[string]int{"A B": 1030})
+	o := TicketPricingOptions{DiscountID: "disability"}
+	input := []int{g.GetOrAddID("A"), g.GetOrAddID("B")}
+	result, err := calc.CalculateWithPricing(input, nil, "cheapest", o)
+	if err != errPricingExtensionLimit || result.Fare != 0 {
+		t.Fatalf("結果=%+v、エラー=%v", result, err)
 	}
 }
