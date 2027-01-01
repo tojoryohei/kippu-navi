@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.9.0](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.9...kippu-navi-v6.9.0) (2027-01-01)
+
+
+### Features
+
+* 乗車券の最安モードにおける割引延長探索と経路補正を改善する ([#1560](https://github.com/tojoryohei/kippu-navi/issues/1560)) ([ef1940c](https://github.com/tojoryohei/kippu-navi/commit/ef1940cd7937d8f25c7c6978519921866bb01c5e))
+
 ## [6.8.9](https://github.com/tojoryohei/kippu-navi/compare/kippu-navi-v6.8.8...kippu-navi-v6.8.9) (2026-12-31)
 
 
