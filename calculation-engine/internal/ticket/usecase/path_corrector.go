@@ -730,13 +730,13 @@ func (c *conventionalPathCorrector) correctWithPreShinkansenPath(path, source []
 	return corrected, append([]int(nil), path...), true, err
 }
 
-// 最安の既存の在来線券候補を維持する。通常計算には使用しない。
-func cheapestPathCorrector(c PathCorrector) PathCorrector {
+// 経路自動検索で使う在来線券候補の補正。経路入力には使用しない。
+func automaticSplitCorrector(c PathCorrector) PathCorrector {
 	switch v := c.(type) {
 	case *PipelineCorrector:
 		children := make([]PathCorrector, len(v.correctors))
 		for i, child := range v.correctors {
-			children[i] = cheapestPathCorrector(child)
+			children[i] = automaticSplitCorrector(child)
 		}
 		return NewPipelineCorrector(children...)
 	case *ShinkansenOverlapCorrector:
@@ -779,9 +779,6 @@ func overlapFromCorrector(c PathCorrector) *ShinkansenOverlapCorrector {
 // 通常・最安では指定された全補正を適用し、補正禁止では上記二つの特例だけを適用します。
 // 特定都区市内・東京山手線内・大阪新大阪特例などの運賃特例は、その後SpecialFareRuleResolverがモードごとの順序で適用します。
 func CorrectPathForMode(path []int, g graph.Graph, corrector PathCorrector, mode string) ([]int, error) {
-	if mode == "cheapest" {
-		corrector = cheapestPathCorrector(corrector)
-	}
 	if mode == "uncorrect" {
 		return newUncorrectPathCorrectorFrom(corrector).Correct(path, g)
 	}
@@ -791,9 +788,6 @@ func CorrectPathForMode(path []int, g graph.Graph, corrector PathCorrector, mode
 // correctPathForModeWithPreShinkansenPath は、一般的な経路補正結果と
 // 大都市近郊区間判定に使う新幹線展開直前の経路を返します。
 func correctPathForModeWithPreShinkansenPath(path []int, g graph.Graph, corrector PathCorrector, mode string) (corrected []int, before []int, err error) {
-	if mode == "cheapest" {
-		corrector = cheapestPathCorrector(corrector)
-	}
 	if mode == "uncorrect" {
 		corrected, err = newUncorrectPathCorrectorFrom(corrector).Correct(path, g)
 		return corrected, append([]int(nil), path...), err

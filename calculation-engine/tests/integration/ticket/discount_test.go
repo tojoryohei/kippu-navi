@@ -158,7 +158,7 @@ func TestShinkansenDiscountCompanies(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mode != "cheapest" && !slices.Equal(result.FinalPath, path) {
+			if !slices.Equal(result.FinalPath, path) {
 				t.Fatalf("新幹線が不要に展開された: %v", result.FinalPath)
 			}
 			for _, discount := range []struct {
@@ -169,12 +169,8 @@ func TestShinkansenDiscountCompanies(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := base.Fare
-				applied := mode != "cheapest"
-				if applied {
-					want = base.Fare * discount.percent / 1000 * 10
-				}
-				if got.DiscountApplied != applied || got.Fare != want {
+				want := base.Fare * discount.percent / 1000 * 10
+				if !got.DiscountApplied || got.Fare != want {
 					t.Fatalf("逆方向=%v、モード=%s、割引=%s: 結果=%+v、基準=%+v、会社=%v", reverse, mode, discount.id, got, base, result.JRCompanies)
 				}
 				unchanged := got.RouteTicketFare

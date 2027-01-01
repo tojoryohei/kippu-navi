@@ -75,7 +75,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	evaluationMode := NormalizeFareEvaluationMode(mode)
 	var err error
 	if mode == "cheapest" {
-		corrected, suburban, err = SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(farePath, c.graph, cheapestPathCorrector(c.corrector), c.extensions, c.zones, func(candidate []int) (int, error) {
+		corrected, suburban, err = SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(farePath, c.graph, c.corrector, c.extensions, c.zones, func(candidate []int) (int, error) {
 			if err := c.validateInputPath(candidate); err != nil {
 				return 0, err
 			}
@@ -89,11 +89,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 			return res.TotalAmount(), nil
 		})
 	} else {
-		corrector := c.corrector
-		if presentationMode == "cheapest" {
-			corrector = cheapestPathCorrector(corrector)
-		}
-		corrected, evaluationMode, suburban, err = CorrectPathForModeWithRouteExtensionsAndPreShinkansenPath(farePath, c.graph, corrector, c.extensions, mode)
+		corrected, evaluationMode, suburban, err = CorrectPathForModeWithRouteExtensionsAndPreShinkansenPath(farePath, c.graph, c.corrector, c.extensions, mode)
 	}
 	if err != nil {
 		return fare, nil, &RouteCorrectionError{Err: err}
@@ -102,10 +98,6 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	if err := c.validateInputPath(corrected); err != nil {
 		return fare, nil, err
 	}
-	if presentationMode == "cheapest" {
-		// 最安の券面で在来線へ置換する区間は、入力時の新幹線ではなく採用経路で判定する。
-		suburban = cheapestSuburbanPathForEdition(corrected, c.graph, c.edition2028)
-	}
 	res, transformed, err := c.evaluator.ExecuteWithOptions(corrected, evaluationMode, singleStationOptions(options))
 	if err != nil {
 		return fare, nil, err
@@ -113,7 +105,18 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	if res == nil || len(res.FinalPath) < 2 {
 		return fare, nil, fmt.Errorf("乗車券運賃計算結果の経路が不正です")
 	}
-	return c.present(path, steps, presentationMode, logKanaCodes, suburban, res, transformed)
+	// 延長を採用した場合は、延長した区間も経由欄に含める。
+	if mode == "cheapest" && len(suburban) >= 2 && (suburban[0] != path[0] || suburban[len(suburban)-1] != path[len(path)-1]) {
+		path, steps = suburban, nil
+	}
+	return c.presentRoute(path, steps, presentationMode, logKanaCodes, suburban, res, transformed)
+}
+
+// 経路入力の最安では、運賃計算上の特例で新幹線区間が短縮されても乗車経路を印字する。
+// 分割券・延長券などで入力の経由情報がないときは、採用した駅列から復元する。
+func (c *RouteTicketCalculator) presentRoute(path []int, steps []ViaStep, mode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
+	mode, steps = routeViaInput(mode, steps, path, c.graph)
+	return c.present(path, steps, mode, logKanaCodes, suburban, res, transformed)
 }
 
 func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {

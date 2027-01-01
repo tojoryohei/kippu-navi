@@ -434,3 +434,19 @@ test("綾瀬から北千住への迂回は補正禁止のときだけ経路ど�
   await page.goto(`/fare/ticket?${params}`);
   await expect(page.getByText("¥1,040", { exact: true })).toBeVisible();
 });
+
+test("最安の高崎→東京→大月で上越新幹線の経由と有効日数を保つ", async ({
+  page,
+}) => {
+  const query = new URLSearchParams({
+    route: "高崎[上越新幹線]東京[中央線]大月",
+    mode: "cheapest",
+    discountId: "disability",
+  });
+  await page.goto(`/fare/ticket?${query}`);
+  await expect(page.getByText("¥1,590", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("経由：高崎・新幹線・東京・中央東", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("2 日間有効", { exact: true })).toBeVisible();
+});

@@ -28,9 +28,9 @@ func TestCheapestThroughDedicatedStations(t *testing.T) {
 		want  []string
 		codes []string
 	}{
-		{[]string{"熱海", "三島", "（東）新富士", "静岡", "掛川", "浜松", "豊橋", "三河安城", "名古屋", "岐阜羽島", "米原", "京都", "新大阪", "新神戸", "西明石", "姫路", "相生", "岡山", "新倉敷", "福山", "新尾道", "三原", "東広島", "広島", "新岩国", "徳山", "新山口", "厚狭", "新下関"}, "シンカ", []string{"東海道", "山陽", "岩徳", "山陽"}, []string{"トウカ", "サンヨ", "カント", "サンヨ"}},
-		{[]string{"博多", "新鳥栖", "久留米", "筑後船小屋", "新大牟田", "新玉名", "熊本", "新八代"}, "キユシ", []string{"鹿児島線"}, []string{"カコシ"}},
-		{[]string{"東京", "上野", "大宮", "小山", "宇都宮", "那須塩原", "新白河", "（北）郡山", "（北）福島", "白石蔵王", "仙台", "古川", "くりこま高原", "一ノ関", "水沢江刺", "北上", "新花巻", "盛岡", "いわて沼宮内", "二戸", "八戸", "七戸十和田", "新青森"}, "トホシ", []string{"東北", "一ノ関", "新幹線", "北上", "東北", "盛岡", "新幹線", "新青森"}, []string{"トウホ", "モリイチＢ", "トホシ", "モリカミＢ", "トウホ", "モリモリＢ", "トホシ", "アキシアＢ"}},
+		{[]string{"熱海", "三島", "（東）新富士", "静岡", "掛川", "浜松", "豊橋", "三河安城", "名古屋", "岐阜羽島", "米原", "京都", "新大阪", "新神戸", "西明石", "姫路", "相生", "岡山", "新倉敷", "福山", "新尾道", "三原", "東広島", "広島", "新岩国", "徳山", "新山口", "厚狭", "新下関"}, "シンカ", []string{"熱海", "新幹線", "新下関"}, []string{"トミアタＢ", "シンカ", "ヒロシセＢ"}},
+		{[]string{"博多", "新鳥栖", "久留米", "筑後船小屋", "新大牟田", "新玉名", "熊本", "新八代"}, "キユシ", []string{"博多", "新幹線", "新八代"}, []string{"モシハカＢ", "キユシ", "クマヤロＢ"}},
+		{[]string{"東京", "上野", "大宮", "小山", "宇都宮", "那須塩原", "新白河", "（北）郡山", "（北）福島", "白石蔵王", "仙台", "古川", "くりこま高原", "一ノ関", "水沢江刺", "北上", "新花巻", "盛岡", "いわて沼宮内", "二戸", "八戸", "七戸十和田", "新青森"}, "トホシ", []string{"新幹線", "新青森"}, []string{"トミトウＢ", "トホシ", "アキシアＢ"}},
 	} {
 		for _, reverse := range []bool{false, true} {
 			names := slices.Clone(tc.names)
@@ -111,13 +111,14 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 	for _, tc := range []struct {
 		names                        []string
 		code, conventional           string
-		want                         []string
+		singleWant, want             []string
 		retained, excluded, replaced string
 	}{
-		{[]string{"三島", "（東）新富士", "静岡", "東静岡"}, "シンカ", "トウカ", []string{"三島", "新幹線", "静岡", "東海道"}, "（東）新富士", "富士", ""},
-		{[]string{"一ノ関", "くりこま高原", "古川", "仙台", "白石蔵王", "（北）福島", "東福島"}, "トホシ", "トウホ", []string{"東北", "仙台", "新幹線", "（北）福島", "東北"}, "白石蔵王", "白石", "鹿島台"},
+		{[]string{"三島", "（東）新富士", "静岡", "東静岡"}, "シンカ", "トウカ", []string{"三島", "新幹線", "静岡", "東海道"}, []string{"三島", "新幹線", "静岡", "東海道"}, "（東）新富士", "富士", ""},
+		{[]string{"一ノ関", "くりこま高原", "古川", "仙台", "白石蔵王", "（北）福島", "東福島"}, "トホシ", "トウホ", []string{"一ノ関", "新幹線", "（北）福島", "東北"}, []string{"東北", "仙台", "新幹線", "（北）福島", "東北"}, "白石蔵王", "白石", "鹿島台"},
 	} {
 		for _, reverse := range []bool{false, true} {
+			singleWant := slices.Clone(tc.singleWant)
 			names, want := slices.Clone(tc.names), slices.Clone(tc.want)
 			lines := make([]string, len(names)-1)
 			for i := range lines {
@@ -128,6 +129,7 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 				slices.Reverse(names)
 				slices.Reverse(lines)
 				slices.Reverse(want)
+				slices.Reverse(singleWant)
 			}
 			t.Run(strings.Join(names, "→"), func(t *testing.T) {
 				steps := make([]usecase.ViaStep, len(names))
@@ -146,8 +148,8 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(fare.PrintedViaLines, want) {
-					t.Fatalf("経由 = %v, 期待値 %v", fare.PrintedViaLines, want)
+				if !reflect.DeepEqual(fare.PrintedViaLines, singleWant) {
+					t.Fatalf("経由 = %v, 期待値 %v", fare.PrintedViaLines, singleWant)
 				}
 				if strings.Count(logged, `"`+tc.code+`"`) != 1 {
 					t.Fatalf("新幹線コードが保持されていません: %s", logged)
@@ -204,11 +206,7 @@ func TestCheapestKyotoAioiTicketConditions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			days, restriction := 2, ""
-			if mode == "cheapest" {
-				days, restriction = 1, "下車前途無効"
-			}
-			if got.ValidDays != days || got.StopoverRestriction != restriction {
+			if got.ValidDays != 2 || got.StopoverRestriction != "" {
 				t.Fatalf("有効日数・途中下車制限が不正です: %+v", got)
 			}
 		})

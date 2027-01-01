@@ -111,7 +111,7 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 	} else {
 		// その他は既存の114条候補生成を利用する。割引後の運賃で比較し、
 		// 各候補はevaluateで全経路を再補正・検証する。
-		selected, _, err := SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(path, c.graph, cheapestPathCorrector(local.corrector), c.extensions, c.zones, func(p []int) (int, error) {
+		selected, _, err := SelectCheapestPathWithRouteExtensionsAndPreShinkansenPath(path, c.graph, local.corrector, c.extensions, c.zones, func(p []int) (int, error) {
 			candidate, err := evaluate(p)
 			if err != nil {
 				return 0, err

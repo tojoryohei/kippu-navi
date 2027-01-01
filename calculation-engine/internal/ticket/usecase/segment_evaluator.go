@@ -100,7 +100,7 @@ func (e *TicketSegmentEvaluator) Execute(path []int) (*CalculationResult, []int,
 
 // SetSplitCorrector は自動検索の各券に使う最安モードの補正器を設定する。
 func (e *TicketSegmentEvaluator) SetSplitCorrector(corrector PathCorrector, extensions *RouteExtensionMatcher) {
-	e.splitCorrector = cheapestPathCorrector(corrector)
+	e.splitCorrector = automaticSplitCorrector(corrector)
 	e.splitExtensions = extensions
 }
 
