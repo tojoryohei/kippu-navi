@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// 最安の経由印字は、有効日数・途中下車制限と同じ在来線置換を使います。
+// 経路自動検索の経由印字は、有効日数・途中下車制限と同じ在来線置換を使います。
 func conventionalThroughVia(steps []ViaStep) []ViaStep {
 	return conventionalThroughViaForEdition(steps, false)
 }
@@ -15,7 +15,7 @@ func conventionalThroughViaForEdition(steps []ViaStep, edition2028 bool) []ViaSt
 	return printed
 }
 
-// 最安で採用した物理経路を、経由印字と同じ在来線置換で近郊区間判定へ渡します。
+// 経路自動検索で採用した物理経路を、経由印字と同じ在来線置換で近郊区間判定へ渡します。
 // 運賃計算用の仮想ゾーンを含めず、単独駅発着や重複によって残る新幹線は維持します。
 func cheapestSuburbanPath(path []int, g graph.Graph) []int {
 	return cheapestSuburbanPathForEdition(path, g, false)
@@ -149,7 +149,7 @@ func conventionalThroughViaAndPathForEdition(steps []ViaStep, edition2028 bool) 
 			i++
 		}
 	}
-	resolved, err := resolveConventionalReplacements(original, blocks, nil, nil)
+	resolved, err := resolveConventionalReplacements(original, blocks, nil)
 	if err != nil {
 		// 任意の印字用置換で成立しない場合は、元の経由を保持します。
 		return slices.Clone(steps), viaStepNames(steps)

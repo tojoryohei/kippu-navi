@@ -178,3 +178,32 @@ func TestRouteSplitRealRoutesAndModes(t *testing.T) {
 		}
 	}
 }
+
+func TestCheapestSplitKeepsOriginalThroughTicket(t *testing.T) {
+	_, calculator, _ := setupAutomaticTicket(t)
+	var steps []usecase.ViaStep
+	for _, name := range strings.Fields("高崎 本庄早稲田 熊谷 大宮 上野") {
+		steps = append(steps, usecase.ViaStep{StationName: name, LineName: "シヨシ"})
+	}
+	for _, name := range strings.Fields("東京 神田 御茶ノ水 水道橋 飯田橋 市ケ谷 四ツ谷 信濃町 千駄ケ谷 代々木 新宿 （中）大久保 東中野 中野 高円寺 阿佐ケ谷 荻窪 西荻窪 吉祥寺 三鷹 武蔵境 東小金井 武蔵小金井 国分寺 西国分寺 国立 立川 日野 豊田 八王子 西八王子 高尾 相模湖 藤野 上野原 四方津 梁川 鳥沢 猿橋") {
+		steps = append(steps, usecase.ViaStep{StationName: name, LineName: "チユト"})
+	}
+	steps = append(steps, usecase.ViaStep{StationName: "大月"})
+	// 上野〜東京を在来線にすると神田が重複する。中央線の途中駅は分割候補に残す。
+	candidates, err := calculator.SplitCandidateDetails(steps, "cheapest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []split.RouteReplacement{{From: "高崎", To: "上野", Status: "replaced"}, {From: "上野", To: "東京", Status: "retained_duplicate"}}
+	if !slices.Equal(candidates.Replacements, want) || !slices.Contains(candidates.Names, "御茶ノ水") {
+		t.Fatalf("分割候補=%+v", candidates)
+	}
+	got, err := calculator.SplitWithPricing(steps, "cheapest", usecase.TicketPricingOptions{DiscountID: "disability"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := got.Results[0]
+	if plan.TotalFare != 1590 || len(plan.Segments) != 1 || !slices.Equal(plan.Segments[0].Fare.PrintedViaLines, []string{"高崎", "新幹線", "東京", "中央東"}) {
+		t.Fatalf("入力経路の通し券を期待しました: %+v", plan)
+	}
+}

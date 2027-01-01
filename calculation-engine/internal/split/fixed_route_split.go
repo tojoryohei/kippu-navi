@@ -61,7 +61,8 @@ func OptimizeFixedRouteWithProgress(n int, evaluate func(int, int) (RouteSplitSe
 	return optimizeFixedRouteWithClock(n, evaluate, callback, time.Now, limits...)
 }
 
-func isUnavailableSegment(err error) bool {
+// IsUnavailableSegment は特定の区間を候補から除外して計算を続けられるエラーを判定します。
+func IsUnavailableSegment(err error) bool {
 	return errors.Is(err, domain.ErrInvalidPath) ||
 		errors.Is(err, domain.ErrNoPathExists) ||
 		errors.Is(err, domain.ErrDuplicateRoute) ||
@@ -98,7 +99,7 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 			}
 			segment, err := evaluate(i, j)
 			if err != nil {
-				if isUnavailableSegment(err) {
+				if IsUnavailableSegment(err) {
 					continue
 				}
 				return nil, err
@@ -198,7 +199,7 @@ func optimizeLimitedRoute(n, maxSplits int, evaluate func(int, int) (RouteSplitS
 					var err error
 					segment, err = evaluate(i, j)
 					if err != nil {
-						if isUnavailableSegment(err) {
+						if IsUnavailableSegment(err) {
 							invalid[key] = true
 							continue
 						}

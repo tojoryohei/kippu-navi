@@ -213,6 +213,11 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 			via[len(via)-1].LineName = ""
 		}
 		fare, err := evaluate(target[i:j+1], via)
+		// 在来線への置換で通しの券が高くなる、または発売できなくなる場合も、元の1枚を比較に残す。
+		if i == 0 && j == len(target)-1 && len(replacements) > 0 &&
+			(split.IsUnavailableSegment(err) || err == nil && normal.Fare < fare.Fare) {
+			fare, err = normal, nil
+		}
 		return RouteSplitSegment{DepartureStation: c.graph.GetName(target[i]), ArrivalStation: c.graph.GetName(target[j]), Fare: fare}, err
 	}, opts.Progress, opts.MaxSplits)
 	// 分割器は発売できない区間を読み飛ばすため、探索中断を別途伝える。
