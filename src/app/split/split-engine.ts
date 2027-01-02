@@ -559,11 +559,11 @@ onmessage = async (e: MessageEvent) => {
         fullPath,
         passengerType: payload.passengerType,
         discountId: payload.discountId,
+        fareEdition: payload.fareEdition,
         ...(type === "calculateRouteTicket"
           ? {
               departureSingleStation: payload.departureSingleStation,
               arrivalSingleStation: payload.arrivalSingleStation,
-              fareEdition: payload.fareEdition,
             }
           : {}),
         maxSplits: payload.maxSplits,

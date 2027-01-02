@@ -222,7 +222,7 @@ test('採用した分割券の全項目が同じ利用区間の単独計算と�
     for (const route of routes) {
         const fullPath = route.map(([stationName, lineName]) => ({ stationName, lineName }));
         fullPath.at(-1).lineName = '';
-        for (const fareEdition of ['2026']) {
+        for (const fareEdition of ['2026', '2028']) {
             for (const calculationMode of ['normal', 'uncorrect']) {
                 const options = { fareEdition, calculationMode };
                 const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({ fullPath, ...options, maxSplits: 1 })));
@@ -262,9 +262,12 @@ test('第157条第1項第26号の大阪〜西明石は現行版の最安分割�
         [['大阪', '元町', 420], ['元町', '西明石', 410]]);
     const blocked = run({ noSplitStations: candidates.names }).data;
     assert.deepEqual(blocked.results[0].segments.map(s => s.fare), [normal]);
-    for (const options of [{ calculationMode: 'normal' }]) {
+    for (const options of [{ calculationMode: 'normal' }, { fareEdition: '2028' }]) {
         assert.deepEqual(run({ ...options, candidatesOnly: true }).names, ['新大阪', '新神戸']);
     }
+    const next = run({ fareEdition: '2028' }).data;
+    assert.equal(next.normal.fare, calculate([], { fullPath, fareEdition: '2028', calculationMode: 'cheapest' }).data.fare);
+    assert.ok(next.results.every(p => p.segments.some(s => s.fare.printedViaLines.includes('新幹線'))));
 });
 
 test('大阪〜姫路を灘で分けても西明石〜姫路は新幹線経由を維持する', () => {
