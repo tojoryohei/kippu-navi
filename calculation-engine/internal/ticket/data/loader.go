@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	mmapData    []byte
-	mmapFileObj *os.File
+	mmapData     []byte
+	suburbanData []byte
+	mmapFileObj  *os.File
 )
 
 // LoadPrecomputedFares は事前計算した乗車券運賃と物理グラフの距離を、
@@ -47,11 +48,16 @@ func LoadPrecomputedFares(filepath string) ([]int32, []uint16, int32, error) {
 
 	fares := unsafe.Slice((*int32)(unsafe.Pointer(&mmapData[offsetFares])), flatSize)
 	distGisei := unsafe.Slice((*uint16)(unsafe.Pointer(&mmapData[offsetDistGisei])), flatSize)
+	suburbanData = mmapData[requiredSize:]
 	return fares, distGisei, numStations, nil
 }
 
+// SuburbanData はマッピング中の近郊区間表を返す。旧形式では空になる。
+func SuburbanData() []byte { return suburbanData }
+
 // ClosePrecomputedFares はマッピングしたデータとファイルを解放します。
 func ClosePrecomputedFares() {
+	suburbanData = nil
 	if mmapData != nil {
 		_ = munmapFile(mmapData)
 		mmapData = nil

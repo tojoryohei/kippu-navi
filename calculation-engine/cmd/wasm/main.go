@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -433,6 +435,28 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 	if err != nil {
 		return js.ValueOf("error: " + err.Error())
 	}
+	// 近郊区間表を含まない旧形式のグラフでも従来どおり都度計算できる。
+	data := ticketTempBuffer[offsetNamesBlob+len(namesBlob):]
+	var nextTable *ticketusecase.SuburbanTable
+	if len(data) > 0 {
+		in, err := gzip.NewReader(bytes.NewReader(data))
+		if err != nil {
+			return js.ValueOf("error: " + err.Error())
+		}
+		defer in.Close()
+		table, err := ticketusecase.ReadSuburbanTable(in, ticketFullGraph, 2026, nil)
+		if err != nil {
+			return js.ValueOf("error: " + err.Error())
+		}
+		nextTable, err = ticketusecase.ReadSuburbanTable(in, ticketFullGraph2028, 2028, table)
+		if err != nil {
+			return js.ValueOf("error: " + err.Error())
+		}
+		if n, err := in.Read(make([]byte, 1)); n != 0 || err != io.EOF {
+			return js.ValueOf("error: 近郊区間表の末尾が不正です")
+		}
+		ticketSegmentEvaluator.SetSuburbanTable(suburban, table)
+	}
 	ticketCorrector = ticketusecase.NewPipelineCorrector(
 		suburban,
 		ticketusecase.NewShinkansenOverlapCorrector(),
@@ -452,7 +476,7 @@ func initTicketGraphFromBuffer(this js.Value, args []js.Value) interface{} {
 		extensions:  ticketRouteExtensions,
 		osakaCenter: "大阪",
 	}
-	if err := initFareEdition2028(ticketFullGraph2028, ticketSearchGraph2028, ticketArticle70Routes); err != nil {
+	if err := initFareEdition2028(ticketFullGraph2028, ticketSearchGraph2028, ticketArticle70Routes, nextTable); err != nil {
 		return js.ValueOf(fmt.Sprintf("error: 2028年版運賃の初期化に失敗しました: %v", err))
 	}
 
@@ -541,11 +565,13 @@ func initFareEdition2028(
 	graph *ticketgraph.RailwayGraph,
 	searchGraph *ticketgraph.RailwayGraph,
 	article70 *ticketdomain.Article70Routes,
+	table *ticketusecase.SuburbanTable,
 ) error {
 	evaluator, suburban, err := engine.NewEvaluator(graph, ticketZoneRegistry, 2028)
 	if err != nil {
 		return err
 	}
+	evaluator.SetSuburbanTable(suburban, table)
 	extensions, err := ticketusecase.NewRouteExtensionMatcherIDs(ticketfareio.GetGeneratedRouteExtensions(), graph)
 	if err != nil {
 		return err

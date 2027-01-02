@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -269,6 +270,14 @@ func run() error {
 		slog.Error("乗車券の事前計算データの駅数が一致しません", "graph_stations", ticketFullGraph.NumStations(), "precomputed_stations", numTicketStations)
 	} else {
 		ticketSearchUseCase.SetPrecomputedFares(ticketFares)
+		if data := ticketdata.SuburbanData(); len(data) != 0 {
+			table, err := ticketusecase.ReadSuburbanTable(bytes.NewReader(data), ticketFullGraph, 2026, nil)
+			if err != nil {
+				slog.Warn("近郊区間表を読み込めないため都度計算します", "error", err)
+			} else {
+				ticketSegmentEvaluator.SetSuburbanTable(suburban, table)
+			}
+		}
 	}
 
 	ticketSplitHandler := tickethandler.NewSplit(ticketSearchGraph, ticketSearchUseCase)

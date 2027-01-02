@@ -11,11 +11,29 @@ go.run(instance);
 const bytes = readFileSync(new URL('ticket_graph_data.bin', assets));
 const ptr = globalThis.prepareTicketGraphBuffer(bytes.length);
 new Uint8Array(instance.exports.mem.buffer).set(bytes, ptr);
-assert.ok(globalThis.initTicketGraphFromBuffer(bytes.length));
+assert.equal(globalThis.initTicketGraphFromBuffer(bytes.length), 'ok');
 const tokai = ['東京','品川','新横浜','小田原','熱海'];
 function calculate(stations, options = {}) {
     return JSON.parse(globalThis.calculateRouteTicket(JSON.stringify({ fullPath: stations.map(stationName => ({ stationName, lineName: 'シンカ' })), calculationMode: 'normal', ...options })));
 }
+
+test('宇治〜今宮は往復とも同距離の京都経由に補正し、補正禁止なら奈良経由を維持する', () => {
+    // 最短擬制キロの候補は宇治発が奈良経由、今宮発が京都経由。
+    const stations = [
+        '宇治', 'ＪＲ小倉', '（奈）新田', '城陽', '長池', '山城青谷', '山城多賀', '玉水', '棚倉', '上狛',
+        '木津', '平城山', '奈良', '（関）郡山', '大和小泉', '法隆寺', '王寺', '（関）三郷', '河内堅上',
+        '高井田', '（関）柏原', '志紀', '八尾', '久宝寺', '加美', '平野', '東部市場前', '天王寺', '新今宮', '今宮',
+    ];
+    for (const path of [stations, [...stations].reverse()]) {
+        const fullPath = path.map(stationName => ({ stationName }));
+        const run = calculationMode => JSON.parse(globalThis.calculateRouteTicket(JSON.stringify({ fullPath, calculationMode, fareEdition: '2026' })));
+        const normal = run('normal');
+        assert.equal(normal.data.fare, 1120);
+        assert.equal(normal.data.totalEigyoKilo, 665);
+        assert.ok(normal.data.printedViaLines.includes('東海道'));
+        assert.equal(run('uncorrect').data.fare, 1170);
+    }
+});
 
 test('WASMの互換性、適用フラグ、未知値と小児不可割引', () => {
     const stations = tokai;

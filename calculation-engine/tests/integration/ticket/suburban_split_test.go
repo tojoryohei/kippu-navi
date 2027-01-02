@@ -1,9 +1,13 @@
 package ticket_test
 
 import (
+	"bytes"
+	"calculation-engine/internal/ticket/data"
 	"calculation-engine/internal/ticket/graph"
 	"calculation-engine/internal/ticket/infra/graphio"
 	"calculation-engine/internal/ticket/usecase"
+	"errors"
+	"os"
 	"slices"
 	"testing"
 )
@@ -83,6 +87,29 @@ func TestSuburbanSplitAndCheapestUseNormalPath(t *testing.T) {
 	if cached.TotalAmount() != got.TotalAmount() || !slices.Equal(cachedPath, gotPath) {
 		t.Fatalf("事前計算候補と不一致: %d %v / %d %v", cached.TotalAmount(), cachedPath, got.TotalAmount(), gotPath)
 	}
+	t.Run("サーバーの近郊区間表と都度計算の一致", func(t *testing.T) {
+		const file = "../../../data/precomputed/ticket.bin"
+		if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
+			t.Skip("サーバー用の表が未生成です")
+		}
+		if _, _, _, err := data.LoadPrecomputedFares(file); err != nil {
+			t.Fatal(err)
+		}
+		defer data.ClosePrecomputedFares()
+		if len(data.SuburbanData()) == 0 {
+			t.Skip("近郊区間表を含まない旧形式です")
+		}
+		r := bytes.NewReader(data.SuburbanData())
+		table, err := usecase.ReadSuburbanTable(r, g.(*graph.RailwayGraph), 2026, nil)
+		if err != nil || r.Len() != 0 {
+			t.Fatalf("近郊区間表の読み込み: %v 残り%dバイト", err, r.Len())
+		}
+		evaluator.SetSuburbanTable(corrector, table)
+		corrected, err := corrector.Correct(path, g)
+		if err != nil || !slices.Equal(corrected, normal) {
+			t.Fatalf("表あり=%v 表なし=%v エラー=%v", corrected, normal, err)
+		}
+	})
 }
 
 func TestSplitSegmentOutsideSuburbanUsesNormalCorrection(t *testing.T) {

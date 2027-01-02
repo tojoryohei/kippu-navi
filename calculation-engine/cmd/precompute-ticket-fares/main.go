@@ -93,6 +93,11 @@ func run(args []string) (runErr error) {
 	}
 	ticketSegmentEvaluator.SetSplitCorrector(ticketCorrector, extensions)
 	ticketFullGraph.EnablePathCache()
+	table, err := suburban.BuildSuburbanTable(ticketFullGraph)
+	if err != nil {
+		return err
+	}
+	ticketSegmentEvaluator.SetSuburbanTable(suburban, table)
 	search := ticketusecase.NewSearchOptimalSplit(ticketSearchGraph, ticketSegmentEvaluator, ticketZoneReg)
 	batch := search.NewFareBatch()
 	if compare {
@@ -244,5 +249,6 @@ func run(args []string) (runErr error) {
 		return fmt.Errorf("DistGiseiの書き込みに失敗しました: %w", err)
 	}
 
-	return nil
+	// 全国表とは用途が異なるので、既存の2行列の後に独立した表を付ける。
+	return table.Write(outServerFile, 2026)
 }

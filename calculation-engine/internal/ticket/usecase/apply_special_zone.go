@@ -16,6 +16,7 @@ type AppliedZoneInfo struct {
 
 // SpecialZoneApplier は経路に対して特定都区市内などの特例を適用する役割を担います。
 type SpecialZoneApplier struct {
+	suburban            *SuburbanTable
 	graph               graph.Graph
 	zoneRegistry        *graphio.SpecialZoneRegistry
 	unifyOsakaCityRules bool
@@ -111,6 +112,12 @@ func (s *SpecialZoneApplier) applySuburban(path []int, areaID domain.SuburbanAre
 	}
 
 	opts := singleStationOptions(options)
+	// 片側だけの単駅指定でも反対側の中心駅判定を含めて都度計算する。
+	if opts != (SingleStationOptions{}) && s.suburban != nil {
+		local := *s
+		local.suburban = nil
+		s = &local
+	}
 	startName := s.graph.GetName(path[0])
 	endName := s.graph.GetName(path[len(path)-1])
 
@@ -197,11 +204,20 @@ func (s *SpecialZoneApplier) findShortestGiseiSuburban(startID, endID int, areaI
 	eligible := func(k domain.DeciKilo) bool {
 		return k > zone.MinDistanceDeciKilo && (zone.Name != "東京山手線内" || k <= zone.MaxDistanceDeciKilo)
 	}
+	// 最安候補が最短擬制キロ経路なら、距離条件を満たさない駅対では駅列の復元も省ける。
+	var known bool
+	if zone != nil && s.suburban != nil {
+		v := s.suburban.lookup(areaID, startID, endID)
+		known = v.fare != 0 && s.suburban.onlyGiseiCandidate(startID, endID)
+		if known && !eligible(domain.DeciKilo(v.eigyo)) {
+			return nil, false
+		}
+	}
 	result, err := f.FindShortestPathGiseiSuburban(startID, endID, areaID)
 	if err != nil || result == nil || len(result.StationIDs) < 2 {
 		return nil, false
 	}
-	if zone != nil {
+	if zone != nil && !known {
 		eigyo, ok := s.pathEigyoKilo(result.StationIDs, areaID)
 		if !ok || eigyo <= 0 {
 			eigyo = result.EigyoKilo

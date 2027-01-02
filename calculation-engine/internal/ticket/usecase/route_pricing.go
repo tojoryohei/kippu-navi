@@ -34,7 +34,7 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 	if distanceSearch && local.pricingSearch == nil {
 		local.pricingSearch = newPricingSearchCache()
 	}
-	local.corrector = pricingCorrector(c.corrector, func(p []int) (int, error) {
+	local.corrector = pricingCorrector(c.corrector, mode != "uncorrect" && singleStationOptions(singleStation) == (SingleStationOptions{}), func(p []int) (int, error) {
 		var key string
 		if distanceSearch {
 			key = extensionPathKey(p)
@@ -122,17 +122,21 @@ func (c *RouteTicketCalculator) CalculateWithPricing(path []int, steps []ViaStep
 }
 
 // pricingCorrector は共有パイプラインを変更せず、近郊区間の候補を無割引の大人運賃で比較する。その他の補正器は読み取り専用で共有できる。
-func pricingCorrector(corrector PathCorrector, evaluate func([]int) (int, error)) PathCorrector {
+func pricingCorrector(corrector PathCorrector, useTable bool, evaluate func([]int) (int, error)) PathCorrector {
 	switch value := corrector.(type) {
 	case *PipelineCorrector:
 		children := make([]PathCorrector, len(value.correctors))
 		for i, child := range value.correctors {
-			children[i] = pricingCorrector(child, evaluate)
+			children[i] = pricingCorrector(child, useTable, evaluate)
 		}
 		return NewPipelineCorrector(children...)
 	case *SuburbanAreaCorrector:
 		next := NewSuburbanAreaCorrector(evaluate)
 		next.edition2028 = value.edition2028
+		// 単駅指定では特例適用後の候補運賃が異なる。
+		if useTable {
+			next.table = value.table
+		}
 		return next
 	default:
 		return corrector

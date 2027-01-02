@@ -116,6 +116,7 @@ type suburbanResolverGraph struct {
 	lookupCount int
 }
 
+func (g *suburbanResolverGraph) NumStations() int      { return len(g.names) + 1 }
 func (g *suburbanResolverGraph) GetName(id int) string { return g.names[id] }
 func (g *suburbanResolverGraph) GetID(name string) (int, bool) {
 	id, ok := g.ids[name]
@@ -138,6 +139,7 @@ func TestSpecialFareRuleResolverUsesOneSideZoneForPureJRSuburbanPath(t *testing.
 		ids:   map[string]int{"立川": 1, "新宿": 2, "東京": 3, "東京山手線内": 4},
 		edges: map[int][]ticketdomain.TicketEdge{
 			1: {{Edge: domain.Edge{FromID: 1, ToID: 2, Company: domain.JREast, SuburbanArea: domain.SuburbanAreaTokyo}}, {Edge: domain.Edge{FromID: 1, ToID: 3, Company: domain.JREast, SuburbanArea: domain.SuburbanAreaTokyo}}},
+			3: {{Edge: domain.Edge{FromID: 3, ToID: 1, Company: domain.JREast, SuburbanArea: domain.SuburbanAreaTokyo}}},
 		},
 		shortest: map[[2]int]*graph.PathResult{
 			{1, 3}: {StationIDs: []int{1, 3}, EigyoKilo: 1500},
@@ -169,6 +171,12 @@ func TestSpecialFareRuleResolverUsesOneSideZoneForPureJRSuburbanPath(t *testing.
 	if candidates[0].CheckThreshold {
 		t.Fatal("中心駅までの距離を事前判定した候補で閾値再判定が有効です")
 	}
+	// 表の値では閾値を下回る。発駅だけの単駅指定でも、着駅側は実測の150kmを使う。
+	table := newSuburbanTable(g)
+	for i := range table.values {
+		table.values[i] = suburbanFare{fare: 100, eigyo: 900, gisei: 900}
+	}
+	resolver.applier.suburban = table
 	for _, opts := range []SingleStationOptions{{DepartureSingleStation: true}, {ArrivalSingleStation: true}, {DepartureSingleStation: true, ArrivalSingleStation: true}} {
 		got, err := resolver.Resolve([]int{1, 2}, "normal", opts)
 		if err != nil || len(got) == 0 {
