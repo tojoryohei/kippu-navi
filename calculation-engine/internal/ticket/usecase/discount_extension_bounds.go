@@ -50,20 +50,24 @@ func standardExtensionFloor(k domain.DeciKilo) int {
 	p := ticketdomain.TicketFareParams{LineType: domain.LineTypeTrunkOnly, EigyoKilo: k, GiseiKilo: k}
 	trunk, _ := fare.CalculateStandardFare(p)
 	p.LineType = domain.LineTypeLocalOnly
-	local, _ := fare.CalculateStandardFare(p)
+	// 地方交通線の表は1200kmまで。範囲外の戻り値0を下限に使うと、
+	// 会社差額の計算範囲を決めるループが終了しない。
+	local, err := fare.CalculateStandardFare(p)
+	if err != nil {
+		return trunk
+	}
 	return min(trunk, local)
 }
 
 // 第85条の会社差額は単調とは限らない。基準運賃だけで現在の最安額を超える
 // 距離まで、各キロ以上で取り得る差額の最小値を求めておく。
-func (s *discountExtensionSearch) prepareEastDifference() {
-	cache := s.pricingSearch
-	end := max(120, len(cache.eastDifference)-1)
+func (s *discountExtensionSearch) prepareDifference(previous []int, calculate func(ticketdomain.TicketFareParams) (int, error)) []int {
+	end := max(120, len(previous)-1)
 	for s.discounted(standardExtensionFloor(domain.DeciKilo(end*10))) <= s.best.Fare {
 		end += 40
 	}
-	if end < len(cache.eastDifference) {
-		return
+	if end < len(previous) {
+		return previous
 	}
 	table := make([]int, end+1)
 	extra := math.MaxInt
@@ -71,7 +75,7 @@ func (s *discountExtensionSearch) prepareEastDifference() {
 		k := domain.DeciKilo(i * 10)
 		for _, line := range []domain.LineType{domain.LineTypeTrunkOnly, domain.LineTypeLocalOnly, domain.LineTypeMixed} {
 			p := ticketdomain.TicketFareParams{LineType: line, EigyoKilo: k, GiseiKilo: k}
-			a, e := fare.CalculateEastFare(p)
+			a, e := calculate(p)
 			b, r := fare.CalculateStandardFare(p)
 			if e == nil && r == nil {
 				extra = min(extra, a-b)
@@ -79,7 +83,7 @@ func (s *discountExtensionSearch) prepareEastDifference() {
 		}
 		table[i] = max(0, extra)
 	}
-	cache.eastDifference = table
+	return table
 }
 
 func (s *discountExtensionSearch) initShortening() {
@@ -115,10 +119,10 @@ func (s *discountExtensionSearch) initShortening() {
 
 // これから完成する特定区間で短縮され得る距離を除いた、運賃比較用の距離。
 type extensionDistance struct {
-	minJR, minEast domain.DeciKilo
-	minStandard    domain.DeciKilo // 追加の控除を見込んだ基準運賃用。0なら割引の最低距離のみ。
-	onlyEast       bool
-	tokyoGisei     domain.DeciKilo
+	minJR, minEast, minWest domain.DeciKilo
+	minStandard             domain.DeciKilo // 追加の控除を見込んだ基準運賃用。0なら割引の最低距離のみ。
+	onlyEast                bool
+	tokyoGisei              domain.DeciKilo
 }
 
 func (s *discountExtensionSearch) addEdge(d extensionDistance, e ticketdomain.TicketEdge) extensionDistance {
@@ -256,14 +260,27 @@ func (s *discountExtensionSearch) extensionFloor(dist extensionDistance) int {
 		standard := standardExtensionFloor(max(dist.minStandard, s.discount.MinEigyoKilo+1))
 		floor = max(floor, min(s.trainFloor, s.discounted(standard)))
 	}
-	if dist.minEast > 0 && len(s.pricingSearch.eastDifference) > 0 {
-		// 東日本区間が残るため電車特定区間の運賃は適用されない。
-		diff := s.pricingSearch.eastDifference
-		extra := diff[min(len(diff)-1, int((dist.minEast+9)/10))]
-		standard := standardExtensionFloor(max(dist.minJR, s.discount.MinEigyoKilo+1))
-		floor = max(floor, s.discounted(standard+extra))
+	// 東日本の区間または2028年版の西日本の新幹線が残る場合は、
+	// 基準運賃に各社の差額を足してから割引・端数処理を行う。
+	cache := s.pricingSearch
+	if dist.minWest > 0 || dist.minEast > 0 && len(cache.eastDifference) > 0 {
+		k := dist.minJR
+		if dist.minWest > 0 {
+			k = dist.minStandard
+		}
+		standard := standardExtensionFloor(max(k, s.discount.MinEigyoKilo+1))
+		east := companyDifference(cache.eastDifference, dist.minEast)
+		west := companyDifference(cache.westDifference, dist.minWest)
+		floor = max(floor, s.discounted(standard+east+west))
 	}
 	return floor
+}
+
+func companyDifference(diff []int, k domain.DeciKilo) int {
+	if len(diff) == 0 || k <= 0 {
+		return 0
+	}
+	return diff[min(len(diff)-1, int((k+9)/10))]
 }
 
 // 東日本内の候補が同額でも負けるとき、他社線に届く余地があるか調べる。

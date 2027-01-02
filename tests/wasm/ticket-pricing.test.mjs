@@ -90,6 +90,24 @@ test('東京〜新大阪の最安計算は100km超の割引の会社条件を両
     }
 });
 
+test('2028年版の山陽新幹線を含む長距離の割引は通し・分割とも探索上限内で確定する', () => {
+    const himeji = [...tokai, ...'三島 （東）新富士 静岡 掛川 浜松 豊橋 三河安城 名古屋 岐阜羽島 米原 京都 新大阪 新神戸 西明石 姫路'.split(' ')];
+    const hakata = [...himeji, ...'相生 岡山 新倉敷 福山 新尾道 三原 東広島 広島 新岩国 徳山 新山口 厚狭 新下関 小倉 博多'.split(' ')];
+    for (const [stations, discountId, fare] of [
+        [himeji, 'student', 8150], [himeji, 'disability', 5090],
+        [hakata, 'disability', 7590], [[...hakata].reverse(), 'zipangu30', 10620],
+    ]) {
+        const fullPath = stations.map(stationName => ({ stationName, lineName: 'シンカ' }));
+        const options = { fullPath, fareEdition: '2028', calculationMode: 'cheapest', discountId };
+        const through = calculate([], options);
+        assert.equal(through.error, undefined);
+        assert.equal(through.data.fare, fare);
+        const split = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(options)));
+        assert.equal(split.error, undefined);
+        assert.equal(split.data.results[0].totalFare, fare);
+    }
+});
+
 test('身障（単独）は会社線を含む経路を分割前に拒否し、JR線内では計算する', () => {
     const fullPath = [
         ['野辺地', '青い森鉄道'], ['青森', 'オウウ'], ['新青森', ''],

@@ -3,6 +3,7 @@ package usecase
 import (
 	"calculation-engine/internal/domain"
 	"calculation-engine/internal/split"
+	"calculation-engine/internal/ticket/fare"
 	"calculation-engine/internal/ticket/graph"
 	"errors"
 	"math"
@@ -20,6 +21,7 @@ type pricingSearchCache struct {
 	*extensionIndex
 	eastFloor       int
 	eastDifference  []int
+	westDifference  []int
 	toBoundary      []domain.DeciKilo
 	toTrain         []domain.DeciKilo
 	turnback        map[[2]int]domain.DeciKilo
@@ -238,12 +240,18 @@ func (c *RouteTicketCalculator) searchDiscountExtensions(input []int, options Ti
 		return s.best, nil
 	}
 	if summary.statsByCompany[domain.JREast].used {
-		s.prepareEastDifference()
+		cache.eastDifference = s.prepareDifference(cache.eastDifference, fare.CalculateEastFare)
 	}
 	var distance extensionDistance
 	distance.onlyEast = true
 	for _, e := range summary.edges {
+		before := distance.minJR
 		distance = s.addEdge(distance, *e)
+		// 2028年版は新幹線が残る限り電車特定区間運賃にならない。
+		// 近郊区間の置換や市内発着で消え得る辺と、延長分は差額に含めない。
+		if c.edition2028 && !suburban && e.Company == domain.JRWest && shinkansenLines[e.Line] && !s.sameZone(e.FromID, e.ToID) {
+			distance.minWest += distance.minJR - before
+		}
 	}
 	// 市内駅や折り返し控除などですでに短くなる区間を下限に含めない。
 	if !suburban {
@@ -260,6 +268,10 @@ func (c *RouteTicketCalculator) searchDiscountExtensions(input []int, options Ti
 		allowance := s.turnbackAllowance()
 		distance.minJR = max(0, distance.minJR-allowance)
 		distance.minEast = max(0, distance.minEast-allowance)
+		distance.minWest = max(0, min(distance.minWest, base.CorrectedDistances[domain.JRWest].EigyoKilo)-allowance)
+		if distance.minWest > 0 {
+			cache.westDifference = s.prepareDifference(cache.westDifference, fare.CalculateWest2028Fare)
+		}
 		distance.minStandard = distance.minJR
 	}
 	// 2028年版は100km超の電車特定区間運賃が幹線の基準運賃を下回らない。
