@@ -474,3 +474,33 @@ func TestSectionMatchKeepsPriorityAndDirection(t *testing.T) {
 		t.Fatalf("一致区間=%v 期待=%v", got, want)
 	}
 }
+
+func TestRuleStartIndexAcrossGraphs(t *testing.T) {
+	// 同じ補正器を使っても、駅IDはグラフによって異なる。
+	section := &SpecificSectionCorrector{rules: []specificSectionRule{
+		{from: []string{"A", "B", "C"}, to: []string{"A", "C"}},
+	}}
+	overlap := &ShinkansenOverlapCorrector{mappings: overlapMappings{}}
+	overlap.mappings.addAdjacent([]string{"A", "B", "C"})
+	for _, order := range []string{"ABC", "BAC"} {
+		t.Run(order, func(t *testing.T) {
+			t.Parallel()
+			g := graph.NewGraph(3)
+			for _, name := range order {
+				g.GetOrAddID(string(name))
+			}
+			a, b, c := g.GetOrAddID("A"), g.GetOrAddID("B"), g.GetOrAddID("C")
+			full, short := []int{a, b, c}, []int{a, c}
+			for range 20 {
+				got, err := section.Correct(full, g)
+				if err != nil || !slices.Equal(got, short) {
+					t.Fatalf("特定区間の補正: %v %v", got, err)
+				}
+				expanded, _ := overlap.expand(short, g)
+				if !slices.Equal(expanded, full) {
+					t.Fatalf("新幹線の展開: %v", expanded)
+				}
+			}
+		})
+	}
+}

@@ -70,3 +70,18 @@ func TestSpecialZoneRegistry(t *testing.T) {
 		}
 	})
 }
+
+func TestFindZoneByNameReturnsIndependentCopy(t *testing.T) {
+	reg, err := graphio.LoadSpecialZones()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "東京都区内"
+	zone := reg.FindZoneByName(name)
+	station := zone.Stations[0]
+	zone.Name = ""
+	zone.Stations[0] = ""
+	if got := reg.FindZoneByName(name); got == nil || got.Stations[0] != station {
+		t.Fatal("取得した区域の変更が定義に反映されました")
+	}
+}

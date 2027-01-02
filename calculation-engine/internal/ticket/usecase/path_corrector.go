@@ -3,6 +3,7 @@ package usecase
 import (
 	"calculation-engine/internal/ticket/graph"
 	"sync"
+	"sync/atomic"
 )
 
 // PathCorrector は経路（駅IDの配列）を受け取り、ルールに従って補正した新しい経路を返します。
@@ -100,9 +101,38 @@ type specificSectionRule struct {
 	validBefore, validAfter []string
 	// 第157条の在来線で、下車時に区間変更を要しないもの。第53号は基準規程第148条第1項で前途無効。
 	allowDestinationExtension bool
+	// 分割候補も選択乗車の経路に置き換える規則に限り、from の各辺の路線を指定する。
+	splitLines []string
+}
+
+// 補正器は年版やリクエストをまたいで使われる。駅IDの対応が同じ場合に限り、
+// 構築済みの読み取り専用の索引を使う。駅名だけの照合では絞り込まない。
+type ruleStartIndex struct {
+	mapper *graph.StationNameIDMapper
+	starts []bool
+}
+
+func ruleStarts[V any](cache *atomic.Pointer[ruleStartIndex], g graph.Graph, rules map[string]V) []bool {
+	railway, ok := g.(*graph.RailwayGraph)
+	if !ok {
+		return nil
+	}
+	mapper := railway.StationNameIDMapper
+	if idx := cache.Load(); idx != nil && idx.mapper == mapper && len(idx.starts) == railway.NumStations() {
+		return idx.starts
+	}
+	starts := make([]bool, railway.NumStations())
+	for name := range rules {
+		if id, ok := railway.GetID(name); ok {
+			starts[id] = true
+		}
+	}
+	cache.Store(&ruleStartIndex{mapper: mapper, starts: starts})
+	return starts
 }
 
 type SpecificSectionCorrector struct {
+	startIndex atomic.Pointer[ruleStartIndex]
 	// 特定区間の一致判定に限り新幹線の対応する駅列を参照する。
 	projectShinkansen bool
 	overlap           *ShinkansenOverlapCorrector
@@ -206,6 +236,7 @@ func NewRule157Corrector() *SpecificSectionCorrector {
 				to:          []string{"大阪", "塚本", "尼崎", "立花", "甲子園口", "西宮", "さくら夙川", "芦屋", "甲南山手", "摂津本山", "（東）住吉", "六甲道", "摩耶", "灘", "三ノ宮", "元町", "神戸", "兵庫", "新長田", "鷹取", "須磨海浜公園", "須磨", "塩屋", "垂水", "舞子", "朝霧", "明石", "西明石"},
 				validBefore: []string{"天満", "（環）福島"},
 				validAfter:  []string{"（陽）大久保", "姫路"},
+				splitLines:  []string{"トウカ", "シンカ", "シンカ"},
 			},
 			{
 				// （30）相生以遠（竜野方面）の各駅と東岡山以遠（高島方面）の各駅との相互間（山陽本線経由、赤穂線経由）
@@ -369,10 +400,14 @@ func (c *SpecificSectionCorrector) matchingPath(path []int, g graph.Graph) ([]in
 }
 
 func (c *SpecificSectionCorrector) matches(names []string) []sectionMatch {
-	return c.matchStations(len(names), func(i int) string { return names[i] })
+	return c.matchStations(names, nil, nil)
 }
 
-func (c *SpecificSectionCorrector) matchStations(n int, nameAt func(int) string) []sectionMatch {
+func (c *SpecificSectionCorrector) matchStations(names []string, path []int, g graph.Graph) []sectionMatch {
+	return c.findStationMatches(names, path, g, false)
+}
+
+func (c *SpecificSectionCorrector) findStationMatches(names []string, path []int, g graph.Graph, shareEndpoint bool) []sectionMatch {
 	// 両方向の先頭駅を登録し、同じ駅から始まる規則は定義順に試す。
 	c.indexOnce.Do(func() {
 		c.byStart = make(map[string][]int)
@@ -387,8 +422,22 @@ func (c *SpecificSectionCorrector) matchStations(n int, nameAt func(int) string)
 			}
 		}
 	})
+	starts := ruleStarts(&c.startIndex, g, c.byStart)
+	n := len(names)
+	if g != nil {
+		n = len(path)
+	}
+	nameAt := func(i int) string {
+		if g != nil {
+			return g.GetName(path[i])
+		}
+		return names[i]
+	}
 	var matches []sectionMatch
 	for i := 0; i < n; i++ {
+		if starts != nil && uint(path[i]) < uint(len(starts)) && !starts[path[i]] {
+			continue
+		}
 		for _, index := range c.byStart[nameAt(i)] {
 			rule := &c.rules[index]
 			if i+len(rule.from) > n {
@@ -414,6 +463,11 @@ func (c *SpecificSectionCorrector) matchStations(n int, nameAt func(int) string)
 			}
 			matches = append(matches, sectionMatch{index, i, i + len(rule.from) - 1, reverse && !forward})
 			i += len(rule.from) - 1
+			// 分割候補では第69条第1項第2号・第3号が赤羽を共有できる。
+			// 運賃補正では同じ駅を二重に置換しないよう、従来どおり次の駅に進む。
+			if shareEndpoint && len(rule.from) > 1 {
+				i--
+			}
 			break
 		}
 	}
@@ -423,7 +477,7 @@ func (c *SpecificSectionCorrector) matchStations(n int, nameAt func(int) string)
 // matchingSections は経路表現の展開と規則の判定を共通化する。
 func (c *SpecificSectionCorrector) matchingSections(path []int, g graph.Graph) ([]int, []int, []sectionMatch) {
 	projected, origins := c.matchingPath(path, g)
-	return projected, origins, c.matchStations(len(projected), func(i int) string { return g.GetName(projected[i]) })
+	return projected, origins, c.matchStations(nil, projected, g)
 }
 
 func (c *SpecificSectionCorrector) Correct(path []int, g graph.Graph) ([]int, error) {
@@ -452,12 +506,14 @@ func (c *SpecificSectionCorrector) Correct(path []int, g graph.Graph) ([]int, er
 
 type ShinkansenOverlapCorrector struct {
 	// 新幹線の特例区間を在来線の駅配列に展開するマッピング
-	mappings overlapMappings
+	mappings     overlapMappings
+	mappingIndex atomic.Pointer[ruleStartIndex]
 
 	// 控除する重複区間のルール
 	overlapDeductions [][]string
 	deductionOnce     sync.Once
 	deductionStarts   map[string][][]string
+	deductionIndex    atomic.Pointer[ruleStartIndex]
 
 	edition2028 bool
 }
@@ -593,8 +649,12 @@ func (c *ShinkansenOverlapCorrector) expand(path []int, g graph.Graph) ([]int, [
 	}
 	// 実際に展開する区間が現れたときだけ投影用の配列を作る。
 	var expanded, origins []int
+	starts := ruleStarts(&c.mappingIndex, g, c.mappings)
 	for i := 0; i+1 < len(path); {
-		mapping := c.mappings.match(path, i, g)
+		var mapping *overlapMapping
+		if uint(path[i]) >= uint(len(starts)) || starts[path[i]] {
+			mapping = c.mappings.match(path, i, g)
+		}
 		if mapping == nil {
 			if expanded != nil {
 				expanded = append(expanded, path[i+1])
@@ -671,8 +731,13 @@ func (c *ShinkansenOverlapCorrector) deductionSpans(path []int, g graph.Graph) [
 			}
 		}
 	})
+	starts := ruleStarts(&c.deductionIndex, g, c.deductionStarts)
 	var spans []overlapSpan
 	for i := 1; i+3 < len(path); {
+		if uint(path[i]) < uint(len(starts)) && !starts[path[i]] {
+			i++
+			continue
+		}
 		matched := false
 		for _, deduction := range c.deductionStarts[g.GetName(path[i])] {
 			end := i + len(deduction) - 1

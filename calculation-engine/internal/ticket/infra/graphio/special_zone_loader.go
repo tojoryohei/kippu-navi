@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 )
 
 type rawSpecialZone struct {
@@ -81,10 +82,12 @@ func (r *SpecialZoneRegistry) FindZonesByStation(station string) []ticketdomain.
 	return r.StationToZones[station]
 }
 
-// FindZoneByName はゾーン名から特例ゾーンを取得します。
+// FindZoneByName はゾーン名から特例ゾーンの独立したコピーを返します。
 func (r *SpecialZoneRegistry) FindZoneByName(name string) *ticketdomain.SpecialZone {
-	for _, z := range r.Zones {
-		if z.Name == name {
+	for i := range r.Zones {
+		if r.Zones[i].Name == name {
+			z := r.Zones[i]
+			z.Stations = slices.Clone(z.Stations)
 			return &z
 		}
 	}
