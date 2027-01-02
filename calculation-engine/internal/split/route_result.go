@@ -1,6 +1,7 @@
 package split
 
 type RouteFare struct {
+	present             func() RouteFare
 	AppliedDiscount     string   `json:"appliedDiscount,omitempty"`
 	DiscountApplied     bool     `json:"discountApplied"`
 	TotalEigyoKilo      int      `json:"totalEigyoKilo"`
@@ -10,6 +11,12 @@ type RouteFare struct {
 	Fare                int      `json:"fare"`
 	ValidDays           int      `json:"validDays"`
 	StopoverRestriction string   `json:"stopoverRestriction"`
+}
+
+// PendingRouteFare は分割比較に必要な金額と距離だけを確定する。
+// 券面の作成は復元時に行い、比較後に割引額や適用した割引を上書きしない。
+func PendingRouteFare(amount, eigyo int, present func() RouteFare) RouteFare {
+	return RouteFare{Fare: amount, TotalEigyoKilo: eigyo, present: present}
 }
 
 type RouteSplitSegment struct {

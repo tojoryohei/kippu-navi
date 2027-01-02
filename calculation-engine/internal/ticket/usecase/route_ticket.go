@@ -12,13 +12,14 @@ import (
 // RouteTicketCalculator は、運賃計算ページと経路指定分割で乗車券の計算を共用します。
 // 分割候補の準備時には、最安モードの経路延長を行いません。
 type RouteTicketCalculator struct {
-	graph         graph.Graph
-	corrector     PathCorrector
-	evaluator     *TicketSegmentEvaluator
-	extensions    *RouteExtensionMatcher
-	zones         *graphio.SpecialZoneRegistry
-	edition2028   bool
-	pricingSearch *pricingSearchCache
+	graph             graph.Graph
+	corrector         PathCorrector
+	evaluator         *TicketSegmentEvaluator
+	extensions        *RouteExtensionMatcher
+	zones             *graphio.SpecialZoneRegistry
+	edition2028       bool
+	pricingSearch     *pricingSearchCache
+	deferPresentation bool
 }
 
 func NewRouteTicketCalculator(g graph.Graph, c PathCorrector, e *TicketSegmentEvaluator, extensions *RouteExtensionMatcher, zones *graphio.SpecialZoneRegistry) *RouteTicketCalculator {
@@ -113,14 +114,53 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	return c.presentRoute(path, steps, presentationMode, logKanaCodes, suburban, res, transformed)
 }
 
+// 券面が参照する項目を通常計算と分割の復元で共通にする。
+// 運賃内訳などの追加情報を使う場合も、両方の経路で同じ値を渡す。
+type ticketFaceData struct {
+	FinalPath      []int
+	TotalEigyoKilo domain.DeciKilo
+	connection     *connectingTicket
+	edition2028    bool
+}
+
+func (r *CalculationResult) faceData() ticketFaceData {
+	return ticketFaceData{r.FinalPath, r.TotalEigyoKilo, r.connection, r.edition2028}
+}
+
 // 経路入力の最安では、運賃計算上の特例で新幹線区間が短縮されても乗車経路を印字する。
 // 分割券・延長券などで入力の経由情報がないときは、採用した駅列から復元する。
 func (c *RouteTicketCalculator) presentRoute(path []int, steps []ViaStep, mode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
+	if c.deferPresentation {
+		// 補正前後で変化しない駅列は入力と共有する。候補ごとの補正器・探索用領域は保持しない。
+		if slices.Equal(suburban, path) {
+			suburban = path
+		}
+		if slices.Equal(transformed, path) {
+			transformed = path
+		} else if slices.Equal(transformed, suburban) {
+			transformed = suburban
+		}
+		printer := RouteTicketCalculator{graph: c.graph, zones: c.zones, edition2028: c.edition2028}
+		view := res.faceData()
+		if slices.Equal(view.FinalPath, transformed) {
+			view.FinalPath = transformed
+		}
+		return split.PendingRouteFare(res.TotalAmount(), int(view.TotalEigyoKilo), func() RouteTicketFare {
+			presentationMode, via := routeViaInput(mode, splitViaSteps(steps), path, printer.graph)
+			return printer.ticketFace(path, via, presentationMode, false, suburban, view, transformed)
+		}), res, nil
+	}
 	mode, steps = routeViaInput(mode, steps, path, c.graph)
 	return c.present(path, steps, mode, logKanaCodes, suburban, res, transformed)
 }
 
 func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res *CalculationResult, transformed []int) (RouteTicketFare, *CalculationResult, error) {
+	fare := c.ticketFace(path, steps, presentationMode, logKanaCodes, suburban, res.faceData(), transformed)
+	fare.Fare = res.TotalAmount()
+	return fare, res, nil
+}
+
+func (c *RouteTicketCalculator) ticketFace(path []int, steps []ViaStep, presentationMode string, logKanaCodes bool, suburban []int, res ticketFaceData, transformed []int) RouteTicketFare {
 	if i := ayaseMetroEdge(path, c.graph); i >= 0 && len(steps) == len(path) {
 		steps = slices.Clone(steps)
 		steps[i].LineName = chiyodaLine
@@ -138,11 +178,21 @@ func (c *RouteTicketCalculator) present(path []int, steps []ViaStep, presentatio
 		DepartureStation: c.graph.GetName(departure),
 		ArrivalStation:   c.graph.GetName(arrival),
 		PrintedViaLines:  via,
-		Fare:             res.TotalAmount(),
 		ValidDays:        CalculateTicketValidDays(res.TotalEigyoKilo, suburban, c.graph),
 	}
 	fare.StopoverRestriction = CalculateStopoverRestriction(res.TotalEigyoKilo, suburban, c.graph, c.zones, fare.DepartureStation, fare.ArrivalStation)
-	return fare, res, nil
+	return fare
+}
+
+// 各区間は元の経由情報を共有し、券面や重複区間のキーを作るときだけ
+// 終着駅から先の路線名を除く。利用者が入力した経路は書き換えない。
+func splitViaSteps(steps []ViaStep) []ViaStep {
+	if len(steps) == 0 || steps[len(steps)-1].LineName == "" {
+		return steps
+	}
+	via := slices.Clone(steps)
+	via[len(via)-1].LineName = ""
+	return via
 }
 
 type RouteSplitSegment = split.RouteSplitSegment
@@ -203,6 +253,7 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 	for _, name := range opts.NoSplitStations {
 		forbidden[name] = true
 	}
+	c.deferPresentation = true
 	plans, err := split.OptimizeFixedRouteWithProgress(len(target), func(i, j int) (RouteSplitSegment, error) {
 		if (i > 0 && forbidden[c.graph.GetName(target[i])]) || (j < len(target)-1 && forbidden[c.graph.GetName(target[j])]) {
 			return RouteSplitSegment{}, domain.ErrInvalidPath

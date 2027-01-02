@@ -191,3 +191,40 @@ func TestLimitedFixedRouteSplitMatchesExhaustiveEnumeration(t *testing.T) {
 	}
 
 }
+
+func TestFixedRouteSplitPresentsOnlySelectedSegments(t *testing.T) {
+	// 0-1-3 と 0-1-2-3 が同額。共通の 0-1 は一度だけ復元する。
+	for _, limit := range []int{0, 2} {
+		calls := map[[2]int]int{}
+		plans, err := OptimizeFixedRoute(4, func(i, j int) (RouteSplitSegment, error) {
+			amount := 100 * (j - i)
+			if i == 0 && j > 1 {
+				amount += 50
+			}
+			fare := PendingRouteFare(amount, 10*(j-i), func() RouteFare {
+				calls[[2]int{i, j}]++
+				return RouteFare{Fare: amount * 2, DepartureStation: fmt.Sprint(i), ArrivalStation: fmt.Sprint(j), TotalEigyoKilo: 10 * (j - i)}
+			})
+			fare.DiscountApplied = true
+			fare.AppliedDiscount = "disability"
+			return RouteSplitSegment{Fare: fare}, nil
+		}, limit)
+		want := map[[2]int]int{{0, 1}: 1, {1, 2}: 1, {2, 3}: 1, {1, 3}: 1}
+		if err != nil || len(plans) != 2 || !reflect.DeepEqual(calls, want) {
+			t.Fatalf("分割数上限=%d: 復元回数=%v 案=%v エラー=%v", limit, calls, plans, err)
+		}
+		for _, plan := range plans {
+			total := 0
+			for _, s := range plan.Segments {
+				f := s.Fare
+				if f.present != nil || f.DepartureStation == "" || !f.DiscountApplied || f.AppliedDiscount != "disability" {
+					t.Fatalf("券面=%+v", f)
+				}
+				total += f.Fare
+			}
+			if total != plan.TotalFare {
+				t.Fatalf("券面合計=%d 計算額=%d", total, plan.TotalFare)
+			}
+		}
+	}
+}

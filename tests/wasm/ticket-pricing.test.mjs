@@ -208,3 +208,40 @@ test('100km超の割引は近郊区間内でも入力区間の外側へ延長で
         assert.equal(segment.fare.arrivalStation, '熱海');
     }
 });
+
+test('採用した分割券の全項目が同じ利用区間の単独計算と一致する', () => {
+    // 連絡券を含む分割と、市内発着で利用駅と券面の駅が異なる分割を比較する。
+    const routes = [
+        [
+            ['目時', '青い森鉄道'], ['八戸', '青い森鉄道'], ['野辺地', '青い森鉄道'],
+            ['青森', 'オウウ'], ['新青森', 'キタシ'], ['奥津軽いまべつ', 'キタシ'], ['木古内', ''],
+        ],
+        [...tokai, '三島', '（東）新富士', '静岡', '掛川', '浜松', '豊橋', '三河安城', '名古屋']
+            .map(name => [name, 'シンカ']),
+    ];
+    for (const route of routes) {
+        const fullPath = route.map(([stationName, lineName]) => ({ stationName, lineName }));
+        fullPath.at(-1).lineName = '';
+        for (const fareEdition of ['2026']) {
+            for (const calculationMode of ['normal', 'uncorrect']) {
+                const options = { fareEdition, calculationMode };
+                const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({ fullPath, ...options, maxSplits: 1 })));
+                assert.equal(result.error, undefined);
+                const plan = result.data.results.find(p => p.segments.length === 2);
+                assert.ok(plan, '通し券だけでは遅延作成を検証できない');
+                for (const segment of plan.segments) {
+                    const start = fullPath.findIndex(s => s.stationName === segment.departureStation);
+                    const end = fullPath.findIndex(s => s.stationName === segment.arrivalStation);
+                    const path = [...fullPath.slice(start, end), { stationName: segment.arrivalStation, lineName: '' }];
+                    const ticket = calculate([], { ...options, fullPath: path });
+                    assert.equal(ticket.error, undefined);
+                    const face = { ...ticket.data };
+                    delete face.inputDistances;
+                    delete face.correctedDistances;
+                    delete face.totalAmount;
+                    assert.deepEqual(segment.fare, face);
+                }
+            }
+        }
+    }
+});

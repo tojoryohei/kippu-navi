@@ -69,6 +69,19 @@ func IsUnavailableSegment(err error) bool {
 		errors.Is(err, domain.ErrRequestedSection)
 }
 
+// 同額案が同じ区間を含むときも券面は一度だけ作成する。
+func restoreSegment(cache map[[2]int]RouteSplitSegment, from, to int) RouteSplitSegment {
+	key := [2]int{from, to}
+	segment := cache[key]
+	if f := segment.Fare; f.present != nil {
+		fare := f.present()
+		fare.Fare, fare.DiscountApplied, fare.AppliedDiscount = f.Fare, f.DiscountApplied, f.AppliedDiscount
+		segment.Fare = fare
+		cache[key] = segment
+	}
+	return segment
+}
+
 func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegment, error), callback ProgressCallback, now func() time.Time, limits ...int) ([]RouteSplitPlan, error) {
 	if n < 2 {
 		return nil, domain.ErrInvalidPath
@@ -104,14 +117,20 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 				}
 				return nil, err
 			}
-			cache[[2]int{i, j}] = segment
 			cost := best[i] + segment.Fare.Fare
-			if cost < best[j] {
-				best[j] = cost
-				previous[j] = []int{i}
-			} else if cost == best[j] {
-				previous[j] = append(previous[j], i)
+			if cost > best[j] {
+				continue
 			}
+			// 枚数制限なしでは j の最安案から外れた区間は復元に使わない。
+			if cost < best[j] {
+				for _, prev := range previous[j] {
+					delete(cache, [2]int{prev, j})
+				}
+				previous[j] = previous[j][:0]
+				best[j] = cost
+			}
+			cache[[2]int{i, j}] = segment
+			previous[j] = append(previous[j], i)
 		}
 	}
 	if best[n-1] == math.MaxInt {
@@ -131,7 +150,7 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 			segments := make([]RouteSplitSegment, len(reversed))
 			for k := range reversed {
 				cuts[k+1] = reversed[len(reversed)-1-k]
-				segments[k] = cache[[2]int{cuts[k], cuts[k+1]}]
+				segments[k] = restoreSegment(cache, cuts[k], cuts[k+1])
 			}
 			found = append(found, indexedPlan{RouteSplitPlan{segments, best[n-1]}, cuts})
 			return
@@ -240,7 +259,7 @@ func optimizeLimitedRoute(n, maxSplits int, evaluate func(int, int) (RouteSplitS
 			segments := make([]RouteSplitSegment, len(reversed))
 			for x := range reversed {
 				cuts[x+1] = reversed[len(reversed)-1-x]
-				segments[x] = cache[[2]int{cuts[x], cuts[x+1]}]
+				segments[x] = restoreSegment(cache, cuts[x], cuts[x+1])
 			}
 			found = append(found, foundPlan{RouteSplitPlan{segments, best}, cuts})
 			return
