@@ -12,7 +12,7 @@ import (
 // 近郊区間の補正で入力経路が消えた駅対について、元経路が候補に勝てなくなる
 // 擬制キロを記録する。入力経路への包含判定は各券で異なるので共有しない。
 type suburbanExtensionBounds struct {
-	fareEval   func([]int) (int, error)
+	corrector  *SuburbanAreaCorrector
 	table      *SuburbanTable
 	graph      graph.Graph
 	inputGisei domain.DeciKilo
@@ -43,8 +43,8 @@ func (s *discountExtensionSearch) newSuburbanExtensionBounds(summary *routeSumma
 	}
 	s.pricingSearch.suburbanLimits.reset(corrector.table)
 	return &suburbanExtensionBounds{
-		fareEval: corrector.fareEval,
-		table:    corrector.table, graph: s.graph, inputGisei: summary.jrGisei, input: s.input,
+		corrector: corrector,
+		table:     corrector.table, graph: s.graph, inputGisei: summary.jrGisei, input: s.input,
 		cache: s.pricingSearch, zones: s.evaluator.zones,
 	}
 }
@@ -52,16 +52,22 @@ func (s *discountExtensionSearch) newSuburbanExtensionBounds(summary *routeSumma
 func (b *suburbanExtensionBounds) record(path, chosen []int) {
 	g := b.graph
 	key := [2]int{path[0], path[len(path)-1]}
-	if b.fareEval == nil || b.cache.suburbanLimits.get(key[0], key[1]) != 0 {
+	if b.corrector.fareEval == nil || b.cache.suburbanLimits.get(key[0], key[1]) != 0 {
 		return
 	}
 	b.cache.suburbanLimits.set(key, keepSuburbanPair)
-	if b.sameZone(key) {
-		return
-	}
 	if area, ok := pureJRSuburbanArea(path, g); !ok || area != domain.SuburbanAreaTokyo {
 		return
 	}
+	actual, _, ok := suburbanPathDistances(path, g)
+	if !ok {
+		return
+	}
+	b.recordChoice(key, chosen, actual)
+}
+
+func (b *suburbanExtensionBounds) recordChoice(key [2]int, chosen []int, actual domain.DeciKilo) {
+	g := b.graph
 	if area, ok := pureJRSuburbanArea(chosen, g); !ok || area != domain.SuburbanAreaTokyo {
 		return
 	}
@@ -69,7 +75,7 @@ func (b *suburbanExtensionBounds) record(path, chosen []int) {
 	amount, chosenKilo := int(entry.fare), domain.DeciKilo(entry.gisei)
 	if amount == 0 {
 		var err error
-		amount, err = b.fareEval(chosen)
+		amount, err = b.corrector.fareEval(chosen)
 		if err != nil {
 			return
 		}
@@ -79,19 +85,23 @@ func (b *suburbanExtensionBounds) record(path, chosen []int) {
 			return
 		}
 	}
-	actual, _, ok := suburbanPathDistances(path, g)
-	if !ok {
-		return
-	}
-	if limit := suburbanLimit(chosenKilo, actual, amount); limit > 0 {
+	if limit := b.limit(key, chosenKilo, actual, amount); limit > 0 {
 		b.cache.suburbanChoices.store(key, suburbanChoice{chosen, limit})
 		b.setLimit(key, limit)
 	}
 }
 
-func (b *suburbanExtensionBounds) sameZone(key [2]int) bool {
+func (b *suburbanExtensionBounds) limit(key [2]int, chosen, actual domain.DeciKilo, amount int) domain.DeciKilo {
 	// 近郊区間の片側の市内・山手線内適用は駅対で決まるため、適用されるなら
-	// 元経路にも同じ運賃が使われる。同じ市内への再入場は経路に依存するので除く。
+	// 元経路にも同じ運賃が使われる。同じ市内への再入場だけは経路に依存する。
+	// 適用後の運賃が比較対象より安くなり得る場合は、元経路を残す。
+	if amount > b.cache.reentryFloor && b.sameZone(key) {
+		return 0
+	}
+	return suburbanLimit(chosen, actual, amount)
+}
+
+func (b *suburbanExtensionBounds) sameZone(key [2]int) bool {
 	if bits := b.cache.zoneBits; uint(key[0]) < uint(len(bits)) && uint(key[1]) < uint(len(bits)) {
 		return bits[key[0]]&bits[key[1]] != 0
 	}
@@ -262,6 +272,10 @@ func (b *suburbanExtensionBounds) reject(from, to int, k domain.DeciKilo) bool {
 	if k <= 0 {
 		return false
 	}
+	// 近郊区間内の同一駅発着は補正時に必ず不成立となる。
+	if from == to {
+		return true
+	}
 	key := [2]int{from, to}
 	if limit := b.cache.suburbanLimits.get(from, to); limit != 0 {
 		return limit > 0 && k >= limit
@@ -272,14 +286,37 @@ func (b *suburbanExtensionBounds) reject(from, to int, k domain.DeciKilo) bool {
 	}
 	v := b.table.lookup(domain.SuburbanAreaTokyo, from, to)
 	chosen := domain.DeciKilo(v.gisei)
-	if v.fare == 0 || k <= chosen || !b.cannotContain(from, to, chosen) || b.sameZone(key) {
+	if v.fare == 0 || k <= chosen || !b.cannotContain(from, to, chosen) {
 		return false
 	}
-	limit := suburbanLimit(chosen, k, int(v.fare))
+	limit := b.limit(key, chosen, k, int(v.fare))
 	if limit == 0 {
 		return false
 	}
 	b.setLimit(key, limit)
+	return b.excluded(from, to, k)
+}
+
+// 表がないときは、発駅が確定した着側の走査に限り、未訪問の駅対でも
+// 元経路を加える前の補正候補を調べる。発着の全組合せの先読みは避ける。
+func (b *suburbanExtensionBounds) rejectDestination(from, to int, k domain.DeciKilo) bool {
+	if b.reject(from, to, k) {
+		return true
+	}
+	if b.table != nil || b.cache.suburbanLimits.get(from, to) != 0 || b.corrector.fareEval == nil {
+		return false
+	}
+	key := [2]int{from, to}
+	b.cache.suburbanLimits.set(key, keepSuburbanPair)
+	fixed := b.corrector.fixedSuburbanCandidates(b.graph, domain.SuburbanAreaTokyo, from, to)
+	if len(fixed) == 0 {
+		return false
+	}
+	chosen := b.corrector.selectCheapestCandidate(fixed, b.graph)
+	if containsPricingInput(chosen, b.input) {
+		return false
+	}
+	b.recordChoice(key, chosen, k)
 	return b.excluded(from, to, k)
 }
 
@@ -478,7 +515,7 @@ func (t *tokyoExtensionGraph) scan(s *discountExtensionSearch, branch extensionB
 					if limit < 0 || k < limit {
 						return false
 					}
-				} else if !s.suburban.reject(p[0], v, k) {
+				} else if !s.suburban.rejectDestination(p[0], v, k) {
 					return false
 				}
 			}

@@ -795,3 +795,16 @@ func TestSplitFareLimitKeepsEqualExtension(t *testing.T) {
 		t.Fatalf("同額なら延長を残す: %+v、%v", got, err)
 	}
 }
+
+func TestSuburbanReentryFareBound(t *testing.T) {
+	b := suburbanExtensionBounds{cache: newPricingSearchCache()}
+	b.cache.zoneBits = []uint64{1, 1, 2}
+	b.cache.reentryFloor = 1000
+	// 同じ市内に戻る経路が安くなる余地があれば、通常運賃では負けても残す。
+	if b.limit([2]int{0, 1}, 600, 1200, 1010) != 0 {
+		t.Fatal("再入場で安くなる可能性のある経路を除外した")
+	}
+	if b.limit([2]int{0, 1}, 600, 1200, 1000) == 0 || b.limit([2]int{0, 2}, 600, 1200, 1010) == 0 {
+		t.Fatal("運賃と擬制キロの比較で負ける経路を除外できない")
+	}
+}

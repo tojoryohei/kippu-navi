@@ -237,6 +237,23 @@ test('名古屋から鶴舞への延長で折り返し控除が成立し、120km
     }
 });
 
+test('東京近郊区間の身障割引で発側の延長と分割による値下がりを取りこぼさない', () => {
+    for (const [stations, passengerType, departure, fare, total] of [
+        ['武蔵浦和 西浦和 北朝霞 新座 東所沢 新秋津 新小平 西国分寺 国立 立川 日野 豊田 八王子 片倉 八王子みなみ野 相原 （横）橋本 相模原 矢部 淵野辺 古淵 町田', 'adult', '熊谷', 1040, 1040],
+        ['十日市場 長津田 成瀬 町田 古淵 淵野辺 矢部 相模原 （横）橋本 相原 八王子みなみ野 片倉 八王子 豊田 日野 立川 国立 西国分寺 新小平 新秋津 東所沢 新座 北朝霞', 'child', '下曽我', 600, 560],
+        ['的場 笠幡 武蔵高萩 高麗川 東飯能 金子 箱根ケ崎 東福生 拝島 小宮 北八王子 八王子 片倉 八王子みなみ野 相原 （横）橋本 南橋本 上溝 番田 原当麻 下溝 相武台下 入谷 海老名 厚木 社家 門沢橋 倉見 宮山 寒川 香川 北茅ケ崎 茅ケ崎 辻堂 藤沢', 'adult', '的場', 1790, 1200],
+    ]) {
+        const fullPath = stations.split(' ').map(stationName => ({ stationName }));
+        const options = { fullPath, fareEdition: '2026', calculationMode: 'cheapest', passengerType, discountId: 'disability' };
+        const through = calculate([], options);
+        assert.equal(through.error, undefined);
+        assert.deepEqual([through.data.departureStation, through.data.fare], [departure, fare]);
+        const split = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify(options)));
+        assert.equal(split.error, undefined);
+        assert.equal(split.data.results[0].totalFare, total);
+    }
+});
+
 test('100km超の割引は近郊区間内でも入力区間の外側へ延長できる', () => {
     const stations = '東京 有楽町 新橋 浜松町 田町 高輪ゲートウェイ 品川 大井町 大森 蒲田 川崎 鶴見 新子安 東神奈川 横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原'.split(' ');
     const fullPath = stations.map((stationName, i) => ({ stationName, lineName: i < stations.length - 1 ? 'トウカ' : '' }));

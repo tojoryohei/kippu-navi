@@ -20,6 +20,7 @@ type pricingSearchCache struct {
 	limitExceeded bool
 	*extensionIndex
 	eastFloor       int
+	reentryFloor    int
 	eastDifference  []int
 	westDifference  []int
 	toBoundary      []domain.DeciKilo

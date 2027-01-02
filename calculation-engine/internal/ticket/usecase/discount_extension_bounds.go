@@ -151,6 +151,7 @@ func (s *discountExtensionSearch) addEdge(d extensionDistance, e ticketdomain.Ti
 
 // 年版ごとの不変なグラフと運賃表から一度だけ構築する。
 type extensionIndex struct {
+	longSpecialFloor    int
 	registered          map[int][][]int
 	specialPairs        map[[2]int][][]int
 	specialDestinations []uint64
@@ -160,6 +161,7 @@ type extensionIndex struct {
 
 func buildExtensionIndex(g graph.Graph, matchers ...*fare.PathMatcher) *extensionIndex {
 	index := &extensionIndex{
+		longSpecialFloor:    math.MaxInt,
 		registered:          map[int][][]int{},
 		specialPairs:        map[[2]int][][]int{},
 		specialDestinations: make([]uint64, g.NumStations()),
@@ -178,6 +180,7 @@ func buildExtensionIndex(g graph.Graph, matchers ...*fare.PathMatcher) *extensio
 			if ok && k <= 1000 {
 				return
 			}
+			index.longSpecialFloor = min(index.longSpecialFloor, entry.Fare)
 			for _, id := range entry.Path[:len(entry.Path)-1] {
 				index.registered[id] = append(index.registered[id], entry.Path)
 			}
@@ -206,6 +209,30 @@ func (index *extensionIndex) specialPaths(key [2]int) [][]int {
 	return index.specialPairs[key]
 }
 
+// 近郊区間で同じ市内を出て戻る特例は、中心駅への置換後も距離条件を
+// 満たす必要がある。山手線内には再入場の特例がない。
+func (s *discountExtensionSearch) zoneReentryFloor() int {
+	if s.evaluator.zones == nil {
+		return 0
+	}
+	k := domain.DeciKilo(math.MaxInt)
+	for _, zone := range s.evaluator.zones.Zones {
+		if zone.Name != "東京山手線内" {
+			k = min(k, zone.MinDistanceDeciKilo)
+		}
+	}
+	if k < 1000 || k == math.MaxInt {
+		return 0
+	}
+	k++
+	p := ticketdomain.TicketFareParams{LineType: domain.LineTypeTrunkOnly, EigyoKilo: k, GiseiKilo: k}
+	train, err := s.evaluator.calculation.calc.trainSpecificCalc.Calculate(p)
+	if err != nil {
+		return 0
+	}
+	return min(standardExtensionFloor(k), train, s.pricingSearch.longSpecialFloor)
+}
+
 func (s *discountExtensionSearch) prepareBounds() {
 	cache := s.pricingSearch
 	if cache.extensionIndex != nil {
@@ -219,6 +246,7 @@ func (s *discountExtensionSearch) prepareBounds() {
 	l, _ := fare.CalculateEastFare(p)
 	cache.eastFloor = s.discounted(min(f, l))
 	s.initShortening()
+	cache.reentryFloor = s.zoneReentryFloor()
 	applier := s.evaluator.calculation.resolver.applier
 	if g, ok := s.graph.(*graph.RailwayGraph); ok && applier != nil && applier.graph == g && applier.zoneRegistry == s.evaluator.zones {
 		cache.zoneBits = applier.zoneBits
