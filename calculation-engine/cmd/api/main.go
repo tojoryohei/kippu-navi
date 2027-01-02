@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -24,7 +25,7 @@ import (
 	passusecase "calculation-engine/internal/pass/usecase"
 	ticketdata "calculation-engine/internal/ticket/data"
 	ticketdomain "calculation-engine/internal/ticket/domain"
-	ticketfare "calculation-engine/internal/ticket/fare"
+	"calculation-engine/internal/ticket/engine"
 	tickethandler "calculation-engine/internal/ticket/handler"
 	ticketfareio "calculation-engine/internal/ticket/infra/fareio"
 	ticketgraphio "calculation-engine/internal/ticket/infra/graphio"
@@ -214,15 +215,6 @@ func run() error {
 	defer passdata.ClosePrecomputedFares()
 
 	// 乗車券用コンポーネント初期化
-	zoneRoutesBytes, err := io.ReadAll(graphdata.GetZoneRoutesReader())
-	if err != nil {
-		return fmt.Errorf("乗車券の特例ゾーンルート読み込みに失敗しました: %w", err)
-	}
-	ticketZoneRoutes, err := ticketdomain.LoadZoneRoutesFromBytes(zoneRoutesBytes)
-	if err != nil {
-		return fmt.Errorf("乗車券の特例ゾーンルートロードに失敗しました: %w", err)
-	}
-
 	arBytes, err := io.ReadAll(graphdata.GetArticle70RoutesReader())
 	if err != nil {
 		return fmt.Errorf("article70Routesの読み込みに失敗しました: %w", err)
@@ -237,11 +229,9 @@ func run() error {
 		return fmt.Errorf("乗車券の特例ゾーンロードに失敗しました: %w", err)
 	}
 
-	for _, z := range ticketZoneReg.Zones {
-		ticketFullGraph.GetOrAddID(z.Name)
-	}
-	for _, zoneName := range ticketZoneRoutes.ZoneNames() {
-		ticketFullGraph.GetOrAddID(zoneName)
+	ticketSegmentEvaluator, suburban, err := engine.NewEvaluator(ticketFullGraph, ticketZoneReg, 2026)
+	if err != nil {
+		return err
 	}
 	// 特例駅の追加後に連結成分を確定する。探索用グラフと運賃計算用グラフは
 	// 駅名マッピングを共有する一方、連結成分IDはそれぞれ保持するため両方を検証する。
@@ -254,97 +244,8 @@ func run() error {
 	}
 	ticketFullGraph.AssignGroupIDs()
 
-	ticketFareReg := ticketfare.NewRegistry()
-	ticketFareioReg, err := ticketfareio.NewRegistry()
-	if err != nil {
-		return fmt.Errorf("乗車券の運賃データのロードに失敗しました: %w", err)
-	}
-
-	ticketSpecificMatcher := ticketfare.NewPathMatcher()
-	for _, f := range ticketFareioReg.GetSpecificFares() {
-		ids := make([]int, 0, len(f.Path))
-		for _, name := range f.Path {
-			id, ok := ticketFullGraph.GetID(name)
-			if ok {
-				ids = append(ids, id)
-			}
-		}
-		if len(ids) == len(f.Path) {
-			if err := ticketSpecificMatcher.Insert(ids, f.Fare); err != nil {
-				panic(fmt.Sprintf("特定運賃の登録に失敗しました (経路: %v): %v", f.Path, err))
-			}
-		}
-	}
-
-	ticketAdjustedMatcher := ticketfare.NewPathMatcher()
-	for _, f := range ticketFareioReg.GetAdjustedFares() {
-		ids := make([]int, 0, len(f.Path))
-		for _, name := range f.Path {
-			id, ok := ticketFullGraph.GetID(name)
-			if ok {
-				ids = append(ids, id)
-			}
-		}
-		if len(ids) == len(f.Path) {
-			if err := ticketAdjustedMatcher.Insert(ids, f.Fare); err != nil {
-				panic(fmt.Sprintf("調整運賃の登録に失敗しました (経路: %v): %v", f.Path, err))
-			}
-		}
-	}
-
-	ticketAddonFareReg := ticketfare.NewAddonRegistry()
-	ticketAddonFareReg.Register("南千歳", "新千歳空港", 20)
-	ticketAddonFareReg.Register("日根野", "りんくうタウン", 160)
-	ticketAddonFareReg.Register("りんくうタウン", "関西空港", 170)
-	ticketAddonFareReg.Register("日根野", "関西空港", 220)
-	ticketAddonFareReg.Register("児島", "宇多津", 110)
-	ticketAddonFareReg.Register("田吉", "宮崎空港", 130)
-
-	if err := ticketAddonFareReg.ResolveIDs(func(name string) (int, bool) {
-		return ticketFullGraph.GetID(name)
-	}); err != nil {
-		return fmt.Errorf("乗車券の加算運賃ID解決に失敗しました: %w", err)
-	}
-
-	ticketPrivateFareReg, err := ticketfareio.NewPrivateFareRegistry()
-	if err != nil {
-		return fmt.Errorf("私鉄運賃データの読み込みに失敗しました: %w", err)
-	}
-
-	ticketTrainSpecificCalc := ticketfare.NewTrainSpecificSectionCalculator()
-
-	ticketAmountCalc := ticketusecase.NewCalculateAmount(
-		ticketFullGraph,
-		ticketFareReg,
-		ticketAddonFareReg,
-		ticketTrainSpecificCalc,
-		ticketSpecificMatcher,
-		ticketAdjustedMatcher,
-		ticketPrivateFareReg,
-		ticketZoneRoutes,
-	)
-
-	ticketApplier := ticketusecase.NewSpecialZoneApplier(ticketFullGraph, ticketZoneReg)
-	ticketSegmentEvaluator := ticketusecase.NewTicketSegmentEvaluator(
-		ticketAmountCalc,
-		ticketApplier,
-		ticketusecase.NewPostZoneCleanupCorrector(),
-		ticketZoneReg,
-		ticketFullGraph,
-	)
-
-	// 経路補正候補を、運賃特例適用後の通常モードの運賃で比較する。
-	// Correctorには物理経路だけを返すため、評価器が返す変換後経路は破棄する。
-	fareEval := func(path []int) (int, error) {
-		res, _, err := ticketSegmentEvaluator.ExecuteWithMode(path, "normal")
-		if err != nil {
-			return 0, err
-		}
-		return res.TotalAmount(), nil
-	}
-
 	ticketCorrector := ticketusecase.NewPipelineCorrector(
-		ticketusecase.NewSuburbanAreaCorrector(fareEval),
+		suburban,
 		ticketusecase.NewShinkansenOverlapCorrector(),
 		ticketusecase.NewRule43_2Corrector(),
 		ticketusecase.NewRule69Corrector(),
@@ -369,6 +270,14 @@ func run() error {
 		slog.Error("乗車券の事前計算データの駅数が一致しません", "graph_stations", ticketFullGraph.NumStations(), "precomputed_stations", numTicketStations)
 	} else {
 		ticketSearchUseCase.SetPrecomputedFares(ticketFares)
+		if data := ticketdata.SuburbanData(); len(data) != 0 {
+			table, err := ticketusecase.ReadSuburbanTable(bytes.NewReader(data), ticketFullGraph, 2026, nil)
+			if err != nil {
+				slog.Warn("近郊区間表を読み込めないため都度計算します", "error", err)
+			} else {
+				ticketSegmentEvaluator.SetSuburbanTable(suburban, table)
+			}
+		}
 	}
 
 	ticketSplitHandler := tickethandler.NewSplit(ticketSearchGraph, ticketSearchUseCase)

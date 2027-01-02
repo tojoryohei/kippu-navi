@@ -57,6 +57,32 @@ type splitReplacementSection struct {
 	ruleName string
 }
 
+// 第157条第1項で端点から選択乗車できる区間。通過時だけの特例
+// （古川・新花巻・燕三条など）を発着駅の読み替えには使わない。
+// 年版別の置換対象区間を実際にたどれる場合に限って使用する。
+var splitSelectionStations = map[string]string{
+	"水沢江刺": "水沢", "くりこま高原": "（北）新田", "白石蔵王": "（北）白石",
+	"上毛高原": "後閑", "本庄早稲田": "本庄", "（東）新富士": "富士",
+	"岐阜羽島": "岐阜", "新神戸": "神戸", "新尾道": "尾道", "東広島": "（陽）西条",
+	"新岩国": "岩国", "新鳥栖": "鳥栖", "新大牟田": "大牟田", "新玉名": "玉名",
+}
+
+func splitConventionalStation(steps []ViaStep, i int) string {
+	name := steps[i].StationName
+	if i != 0 && i != len(steps)-1 {
+		return name
+	}
+	other := steps[len(steps)-1-i].StationName
+	// 第23号ただし書。金山〜名古屋間の各駅と岐阜羽島との相互発着を除く。
+	if name == "岐阜羽島" && (other == "名古屋" || other == "尾頭橋" || other == "（中）金山") {
+		return name
+	}
+	if alt, ok := splitSelectionStations[name]; ok {
+		return alt
+	}
+	return name
+}
+
 func replacementAt(steps []ViaStep, start int, g graph.Graph) (*splitReplacement, error) {
 	return replacementAtForEdition(steps, start, g, false)
 }
@@ -64,7 +90,7 @@ func replacementAt(steps []ViaStep, start int, g graph.Graph) (*splitReplacement
 func replacementAtForEdition(steps []ViaStep, start int, g graph.Graph, edition2028 bool) (*splitReplacement, error) {
 	for _, rule := range splitConventionalRulesFor(edition2028) {
 		from := slices.Index(rule.Shinkansen, steps[start].StationName)
-		conventionalStart := slices.Index(rule.Conventional, steps[start].StationName)
+		conventionalStart := slices.Index(rule.Conventional, splitConventionalStation(steps, start))
 		if from < 0 || conventionalStart < 0 || !slices.Contains(rule.LineCodes, steps[start].LineName) {
 			continue
 		}
@@ -85,10 +111,10 @@ func replacementAtForEdition(steps []ViaStep, start int, g graph.Graph, edition2
 				break
 			}
 			from = at
-			to := slices.Index(rule.Conventional, steps[end].StationName)
+			to := slices.Index(rule.Conventional, splitConventionalStation(steps, end))
 			if to < 0 {
 				continue
-			} // 新幹線単独駅は区間の途中にある場合だけ置換し、発着駅の場合は残します。
+			}
 			names := []string{}
 			if to > conventionalStart {
 				names = append(names, rule.Conventional[conventionalStart:to+1]...)
@@ -96,47 +122,95 @@ func replacementAtForEdition(steps []ViaStep, start int, g graph.Graph, edition2
 				names = append(names, rule.Conventional[to:conventionalStart+1]...)
 				slices.Reverse(names)
 			}
-			ids := make([]int, len(names))
-			for i, name := range names {
-				id, ok := g.GetID(name)
-				if !ok {
-					return nil, fmt.Errorf("在来線置き換えの駅が見つかりません: %s", name)
-				}
-				ids[i] = id
-			}
-			for i := 0; i < len(ids)-1; i++ {
-				connected := false
-				for _, edge := range g.GetEdges(ids[i]) {
-					if edge.ToID == ids[i+1] && !shinkansenLines[edge.Line] {
-						connected = true
-						break
-					}
-				}
-				if !connected {
-					return nil, fmt.Errorf("在来線置き換えの経路が接続していません: %s〜%s", names[i], names[i+1])
-				}
-			}
-			return &splitReplacement{
-				start: start,
-				end:   end,
-				path:  ids,
-				sections: []splitReplacementSection{{
-					from:     steps[start].StationName,
-					to:       steps[end].StationName,
-					ruleName: rule.Name,
-				}},
-			}, nil
+			return conventionalBlock(steps, start, end, names, rule.Name, g)
 		}
 	}
 	return nil, nil
 }
 
-func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, original []int) ([]int, []split.RouteReplacement, error) {
+func conventionalBlock(steps []ViaStep, start, end int, names []string, ruleName string, g graph.Graph) (*splitReplacement, error) {
+	ids := make([]int, len(names))
+	for i, name := range names {
+		id, ok := g.GetID(name)
+		if !ok {
+			return nil, fmt.Errorf("在来線置き換えの駅が見つかりません: %s", name)
+		}
+		ids[i] = id
+	}
+	for i := 0; i < len(ids)-1; i++ {
+		connected := false
+		for _, edge := range g.GetEdges(ids[i]) {
+			if edge.ToID == ids[i+1] && !shinkansenLines[edge.Line] {
+				connected = true
+				break
+			}
+		}
+		if !connected {
+			return nil, fmt.Errorf("在来線置き換えの経路が接続していません: %s〜%s", names[i], names[i+1])
+		}
+	}
+	return &splitReplacement{
+		start: start,
+		end:   end,
+		path:  ids,
+		sections: []splitReplacementSection{{
+			from:     steps[start].StationName,
+			to:       steps[end].StationName,
+			ruleName: ruleName,
+		}},
+	}, nil
+}
+
+// 第157条第1項第26号では新大阪〜西明石だけを置換すると大阪が重複する。
+// 前後の接続と方向は運賃計算と同じ年版の規則で照合し、大阪からまとめて置換する。
+func (c *RouteTicketCalculator) selectionBlocks(steps []ViaStep, original []int) (map[int]*splitReplacement, error) {
+	rules := rule157CorrectorFor(c.edition2028)
+	var blocks map[int]*splitReplacement
+	for _, m := range rules.matchStations(nil, original, c.graph) {
+		rule := rules.rules[m.index]
+		if len(rule.splitLines) == 0 {
+			continue
+		}
+		names, lines := rule.to, rule.splitLines
+		if m.reverse {
+			names, lines = reverseStrings(names), reverseStrings(lines)
+		}
+		if !slices.EqualFunc(steps[m.start:m.end], lines, func(s ViaStep, line string) bool { return s.LineName == line }) {
+			continue
+		}
+		block, err := conventionalBlock(steps, m.start, m.end, names, "第157条第1項第26号", c.graph)
+		if err != nil {
+			return nil, err
+		}
+		if blocks == nil {
+			blocks = make(map[int]*splitReplacement)
+		}
+		blocks[m.start] = block
+	}
+	return blocks, nil
+}
+
+func (c *RouteTicketCalculator) cheapestSplitPlan(steps []ViaStep, original []int) (splitPathPlan, []split.RouteReplacement, error) {
+	plan, changes, err := c.conventionalSplitPlan(steps, original)
+	if err == nil {
+		err = plan.addSelections(c.graph, c.edition2028)
+	}
+	return plan, changes, err
+}
+
+func (c *RouteTicketCalculator) conventionalSplitPlan(steps []ViaStep, original []int) (splitPathPlan, []split.RouteReplacement, error) {
+	selections, err := c.selectionBlocks(steps, original)
+	if err != nil {
+		return splitPathPlan{}, nil, err
+	}
 	blocks := []*splitReplacement{}
 	for i := 0; i < len(steps)-1; {
-		block, err := replacementAtForEdition(steps, i, c.graph, c.edition2028)
-		if err != nil {
-			return nil, nil, err
+		block := selections[i]
+		if block == nil {
+			block, err = replacementAtForEdition(steps, i, c.graph, c.edition2028)
+			if err != nil {
+				return splitPathPlan{}, nil, err
+			}
 		}
 		if block == nil {
 			i++
@@ -147,7 +221,7 @@ func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, origin
 	}
 	target, err := resolveConventionalReplacements(original, blocks, c.graph)
 	if err != nil {
-		return nil, nil, err
+		return splitPathPlan{}, nil, err
 	}
 	changes := []split.RouteReplacement{}
 	changeRules := []string{}
@@ -166,11 +240,11 @@ func (c *RouteTicketCalculator) prepareConventionalSplit(steps []ViaStep, origin
 			changeRules = append(changeRules, section.ruleName)
 		}
 	}
-	return target, changes, nil
+	return newSplitPathPlan(original, target, blocks), changes, nil
 }
 
 // 分割候補を作る段階では、重複を生む置換だけを取り消す。
-// 近郊区間や特定区間の補正は分割後の各乗車券で行う。
+// 運賃計算のための近郊区間や特定区間の補正は分割後の各乗車券で行う。
 func resolveConventionalReplacements(original []int, blocks []*splitReplacement, g graph.Graph) ([]int, error) {
 	if len(original) == 0 {
 		return nil, nil
@@ -190,10 +264,15 @@ func resolveConventionalReplacements(original []int, blocks []*splitReplacement,
 			if b.disabled {
 				appendOriginal(original[b.start+1 : b.end+1])
 			} else {
+				// 選択乗車によって発着駅自体が変わる場合も、重複時に復元できるようにする。
+				if b.path[0] != original[b.start] {
+					assembled[len(assembled)-1] = b.path[0]
+					owners[len(owners)-1] = index
+				}
 				assembled = append(assembled, b.path[1:]...)
 				for j := 1; j < len(b.path); j++ {
-					// 接続駅は元から存在するため、置換で増えた途中駅だけに印を付けます。
-					if j == len(b.path)-1 {
+					// 元から存在する接続駅には印を付けない。
+					if j == len(b.path)-1 && b.path[j] == original[b.end] {
 						owners = append(owners, -1)
 					} else {
 						owners = append(owners, index)

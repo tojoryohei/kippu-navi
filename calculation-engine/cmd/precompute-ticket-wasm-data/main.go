@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"calculation-engine/internal/ticket/engine"
+	"calculation-engine/internal/ticket/graph"
+	"calculation-engine/internal/ticket/usecase"
+	"compress/gzip"
 	"encoding/binary"
 	"io"
 	"log"
@@ -61,7 +65,7 @@ func main() {
 	}()
 
 	ticketLoader := &graphio.JSONLoader{}
-	g, _, err := ticketLoader.LoadSeparatedGraphs(
+	g, full, err := ticketLoader.LoadSeparatedGraphs(
 		[]io.Reader{inEdgesFile},
 		inFareEdgesReaders,
 	)
@@ -170,9 +174,50 @@ func main() {
 	if _, err := outFile.Write(namesBlob.Bytes()); err != nil {
 		log.Fatalf("namesBlobの書き込みに失敗しました: %v", err)
 	}
+	if err := writeSuburbanTables(outFile, full); err != nil {
+		log.Fatalf("近郊区間データの生成に失敗しました: %v", err)
+	}
 	if err := outFile.Close(); err != nil {
 		log.Fatalf("出力ファイルのクローズに失敗しました: %v", err)
 	}
 
 	log.Println("Wasm用事前計算データが完了しました。")
+}
+
+// 年版ごとに独立して生成し、既存のグラフと同じファイルで配信する。
+func writeSuburbanTables(w io.Writer, full *graph.RailwayGraph) error {
+	zones, err := graphio.LoadSpecialZones()
+	if err != nil {
+		return err
+	}
+	_, next, err := (&graphio.JSONLoader{}).LoadSeparatedGraphs([]io.Reader{ticketgraphdata.GetEdges2028Reader()}, ticketgraphdata.GetFareGraphEdgeReaders2028())
+	if err != nil {
+		return err
+	}
+	previous := graphio.ZoneCenterStations["大阪市内"]
+	defer func() { graphio.ZoneCenterStations["大阪市内"] = previous }()
+	compressed := gzip.NewWriter(w)
+	var base *usecase.SuburbanTable
+	for i, g := range []*graph.RailwayGraph{full, next} {
+		year := uint16(2026)
+		if i == 1 {
+			year = 2028
+			graphio.ZoneCenterStations["大阪市内"] = "新大阪"
+		}
+		log.Printf("%d年版の近郊区間の運賃と距離を計算しています", year)
+		g.EnablePathCache()
+		_, corrector, err := engine.NewEvaluator(g, zones, year)
+		if err != nil {
+			return err
+		}
+		table, err := corrector.BuildSuburbanTable(g)
+		if err != nil {
+			return err
+		}
+		if err := table.WriteDelta(compressed, year, base); err != nil {
+			return err
+		}
+		base = table
+	}
+	return compressed.Close()
 }

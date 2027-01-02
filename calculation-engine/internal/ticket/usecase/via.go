@@ -1101,7 +1101,7 @@ func suburbanPrivateZoneViaPath(g graph.Graph, path []int) []int {
 		if fromOrigin {
 			a, b = center, physical[segment.endIndex]
 		}
-		shortest, found := applier.findShortestGiseiSuburban(a, b, area)
+		shortest, found := applier.findShortestGiseiSuburban(a, b, area, nil)
 		if !found {
 			continue
 		}

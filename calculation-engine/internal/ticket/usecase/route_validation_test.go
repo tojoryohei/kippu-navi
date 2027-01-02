@@ -85,9 +85,9 @@ func TestPrivateInteriorInTicketRoute(t *testing.T) {
 				t.Fatalf("重複判定: 経路=%v、エラー=%v、期待値=%v", tc.stations, err, tc.want)
 			}
 			if err == nil {
-				got, _, err := c.prepareConventionalSplit(steps, path)
-				if err != nil || !slices.Equal(got, path) {
-					t.Fatalf("prepareConventionalSplit(%v) = %v, %v", tc.stations, got, err)
+				got, _, err := c.conventionalSplitPlan(steps, path)
+				if err != nil || !slices.Equal(got.target, path) {
+					t.Fatalf("conventionalSplitPlan(%v) = %v, %v", tc.stations, got, err)
 				}
 			}
 		})

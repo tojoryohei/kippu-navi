@@ -220,10 +220,23 @@ func TestCheapestDiscountExtendedTickets(t *testing.T) {
 		kilo, amount                 int
 		via                          []string
 	}{
+		{"品川 新横浜 小田原", "東京山手線内", "松田", 1003, 990, nil},
+		{"熱海 小田原 新横浜", "片浜", "新横浜", 1015, 990, nil},
+		// 名古屋で折り返して鶴舞まで延ばすと、120.1kmの入力が控除後に119.1kmになる。
+		{"磐田 豊田町 天竜川 浜松 豊橋 三河安城 名古屋", "磐田", "鶴舞", 1191, 990, nil},
+		// 京都〜新大阪を新幹線で通るこの券には電車特定区間の運賃を適用できる。
+		{"野洲 守山 栗東 草津 南草津 （東）瀬田 石山 膳所 大津 山科 京都 新大阪", "野洲", "灘", 1007, 940, nil},
 		{"横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原 早川 根府川 真鶴 湯河原 熱海", "横浜", "片浜", 1015, 1020, nil},
 		{"一日市場 中萱 南豊科 豊科 柏矢町 穂高 有明 安曇追分 細野 北細野 信濃松川 安曇沓掛 信濃常盤 南大町 信濃大町 北大町 信濃木崎 稲尾 海ノ口 簗場 南神城 神城 飯森 白馬 信濃森上 白馬大池 千国 南小谷 中土 北小谷 平岩 小滝 根知", "梓橋", "糸魚川", 1002, 1020, nil},
 		{"上盛岡 山岸 上米内 区界 松草 （山）川内 箱石 陸中川井", "花巻空港", "陸中川井", 1031, 1040, nil},
 		{"大宮 熊谷 本庄早稲田 高崎", "大宮", "金島", 1013, 1040, []string{"大宮", "新幹線", "高崎", "上越", "吾妻"}},
+		// 近郊区間表がない場合も、着側を下曽我まで延ばした候補で探索を終えず、熊谷発を拾う。
+		{"武蔵浦和 西浦和 北朝霞 新座 東所沢 新秋津 新小平 西国分寺 国立 立川 日野 豊田 八王子 片倉 八王子みなみ野 相原 （横）橋本 相模原 矢部 淵野辺 古淵 町田", "熊谷", "町田", 1020, 1040, nil},
+		// 川越側だけを先に探索すると、新町側の割引候補を見つける前に上限に達する。
+		{"新町 神保原 本庄 岡部 深谷 籠原 熊谷 行田 吹上 北鴻巣 鴻巣 北本 桶川 北上尾 上尾 宮原 大宮 （川）日進 西大宮 指扇 南古谷 川越", "湯檜曽", "川越", 1535, 1370, nil},
+		// 探索順だけでは上限を超える。近郊区間を出る湯檜曽までの延長は残す。
+		{"神保原 本庄 岡部 深谷 籠原 熊谷 行田 吹上 北鴻巣 鴻巣 北本 桶川 北上尾 上尾 宮原 大宮 （川）日進 西大宮 指扇 南古谷 川越 西川越 的場 笠幡", "湯檜曽", "笠幡", 1612, 1590, nil},
+		{"岡部 深谷 籠原 熊谷 行田 吹上 北鴻巣 鴻巣 北本 桶川 北上尾 上尾 宮原 大宮 北与野 与野本町 南与野 中浦和 武蔵浦和 北戸田 （北）戸田", "駒形", "（北）戸田", 1027, 1040, nil},
 		// 熱海までの延長では八王子経由が消える。函南まで延ばすと入力経路が残る。
 		{"東京 神田 御茶ノ水 水道橋 飯田橋 市ケ谷 四ツ谷 信濃町 千駄ケ谷 代々木 新宿 （中）大久保 東中野 中野 高円寺 阿佐ケ谷 荻窪 西荻窪 吉祥寺 三鷹 武蔵境 東小金井 武蔵小金井 国分寺 西国分寺 国立 立川 日野 豊田 八王子 片倉 八王子みなみ野 相原 （横）橋本 相模原 矢部 淵野辺 古淵 町田 成瀬 長津田 十日市場 中山 鴨居 小机 新横浜 菊名 大口 東神奈川 横浜 保土ケ谷 東戸塚 戸塚 大船 藤沢 辻堂 茅ケ崎 平塚 大磯 二宮 国府津 鴨宮 小田原", "東京山手線内", "函南", 1775, 1590, []string{"中央東", "横浜線", "東海道"}},
 	} {
@@ -242,6 +255,40 @@ func TestCheapestDiscountExtendedTickets(t *testing.T) {
 			}
 			if tc.via != nil && !slices.Equal(got.PrintedViaLines, tc.via) {
 				t.Fatalf("経由=%v、期待値=%v", got.PrintedViaLines, tc.via)
+			}
+		})
+	}
+}
+
+// 分割途中の券が1枚でも探索上限を超えると、通しの最安額が判明していても失敗する。
+func TestShinkansenDiscountSplitWithinExtensionLimit(t *testing.T) {
+	_, calculator, _ := setupAutomaticTicket(t)
+	const osaka = "東京 品川 新横浜 小田原 熱海 三島 （東）新富士 静岡 掛川 浜松 豊橋 三河安城 名古屋 岐阜羽島 米原 京都 新大阪"
+	for _, tc := range []struct {
+		stations, discount string
+		through, total     int
+	}{
+		{"品川 新横浜 小田原", "disability", 990, 990},
+		{osaka, "disability", 4450, 4450},
+		{osaka, "zipangu30", 6230, 6230},
+		{osaka, "student", 7120, 7100},
+		{osaka, "otona30", 8910, 8820},
+	} {
+		t.Run(tc.discount+"/"+tc.stations, func(t *testing.T) {
+			names := strings.Fields(tc.stations)
+			steps := make([]usecase.ViaStep, len(names))
+			for i, name := range names {
+				steps[i].StationName = name
+				if i+1 < len(names) {
+					steps[i].LineName = "シンカ"
+				}
+			}
+			got, err := calculator.SplitWithPricing(steps, "cheapest", usecase.TicketPricingOptions{DiscountID: tc.discount})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Normal.Fare != tc.through || len(got.Results) == 0 || got.Results[0].TotalFare != tc.total {
+				t.Fatalf("通し%d円、分割%d円を期待: %+v", tc.through, tc.total, got)
 			}
 		})
 	}

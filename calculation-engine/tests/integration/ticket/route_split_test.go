@@ -163,7 +163,24 @@ func TestRouteSplitRealRoutesAndModes(t *testing.T) {
 							via = append([]usecase.ViaStep(nil), steps[i:j+1]...)
 							via[len(via)-1].LineName = ""
 						}
-						want, _, err := calculator.Calculate(target[i:j+1], via, mode)
+						section := target[i : j+1]
+						if mode == "cheapest" && tc.name == "新幹線都市区内" {
+							// 途中で分けなかった新幹線駅間は、入力した東海道新幹線で計算する。
+							first, last := -1, -1
+							for k, id := range section {
+								if slices.Contains(path, id) {
+									if first < 0 {
+										first = k
+									}
+									last = k
+								}
+							}
+							if first >= 0 && first < last {
+								a, b := slices.Index(path, section[first]), slices.Index(path, section[last])
+								section = slices.Concat(section[:first], path[a:b+1], section[last+1:])
+							}
+						}
+						want, _, err := calculator.Calculate(section, via, mode)
 						if err != nil || !reflect.DeepEqual(want, segment.Fare) {
 							t.Fatalf("分割区間のモード別計算結果が一致しません: %+v %+v %v", want, segment.Fare, err)
 						}
@@ -205,5 +222,94 @@ func TestCheapestSplitKeepsOriginalThroughTicket(t *testing.T) {
 	plan := got.Results[0]
 	if plan.TotalFare != 1590 || len(plan.Segments) != 1 || !slices.Equal(plan.Segments[0].Fare.PrintedViaLines, []string{"高崎", "新幹線", "東京", "中央東"}) {
 		t.Fatalf("入力経路の通し券を期待しました: %+v", plan)
+	}
+}
+
+func TestSplitShinkansenSelection(t *testing.T) {
+	c, g := setupPricedRoute(t)
+	for _, names := range [][]string{{"（東）新富士", "三島"}, {"三島", "（東）新富士"}} {
+		_, steps := connectionSteps(t, g, names)
+		got, err := c.Split(steps, "cheapest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		best := got.Results[0]
+		if got.Normal.Fare != 510 || best.TotalFare != 480 || len(best.Segments) != 2 || best.Segments[0].ArrivalStation != "原" {
+			t.Fatalf("富士〜原〜三島の併用を期待: %+v", got)
+		}
+		first, last := best.Segments[0], best.Segments[1]
+		if first.DepartureStation != names[0] || last.ArrivalStation != names[1] || (first.Fare.DepartureStation != "富士" && last.Fare.ArrivalStation != "富士") {
+			t.Fatalf("利用駅と券面の対応が不正: %+v", best)
+		}
+		blocked, err := c.Split(steps, "cheapest", split.RouteSplitOptions{NoSplitStations: []string{"原"}})
+		if err != nil || !reflect.DeepEqual(blocked.Results[0].Segments[0].Fare, got.Normal) {
+			t.Fatalf("原を禁止した場合は新幹線の通し券: %+v %v", blocked, err)
+		}
+	}
+	_, steps := connectionSteps(t, g, []string{"岐阜羽島", "名古屋"})
+	candidates, err := c.SplitCandidates(steps, "cheapest")
+	if err != nil || len(candidates) != 0 {
+		t.Fatalf("第157条第1項第23号の除外区間: %v %v", candidates, err)
+	}
+}
+
+func TestSplitShinkansenSuburbanCorrection(t *testing.T) {
+	c, g := setupPricedRoute(t)
+	names := strings.Fields("本庄早稲田 熊谷 大宮 （川）日進 西大宮 指扇 南古谷 川越 西川越 的場 笠幡 武蔵高萩 高麗川")
+	_, steps := connectionSteps(t, g, names)
+	got, err := c.SplitWithPricing(steps, "cheapest", usecase.TicketPricingOptions{DiscountID: "disability"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := got.Results[0]
+	if plan.TotalFare != 1040 || len(plan.Segments) != 1 || !slices.Equal(plan.Segments[0].Fare.PrintedViaLines, []string{"本庄早稲田", "新幹線", "大宮", "川越線", "八高"}) {
+		t.Fatalf("大宮まで新幹線で箱根ケ崎まで延長: %+v", plan)
+	}
+	// 行田〜寄居の券を倉賀野経由に補正すると大宮を通らず、併用しても新幹線に乗れない。
+	names = append(names, strings.Fields("毛呂 越生 明覚 小川町 竹沢 折原 寄居")...)
+	for range 2 {
+		_, steps = connectionSteps(t, g, names)
+		got, err = c.Split(steps, "cheapest")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range got.Results {
+			if p.TotalFare != 2170 {
+				t.Fatalf("高崎線・川越線を通る分割を期待: %+v", p)
+			}
+			for _, s := range p.Segments {
+				if slices.Contains(s.Fare.PrintedViaLines, "八高") && slices.Contains(s.Fare.PrintedViaLines, "高崎線") && !slices.Contains(s.Fare.PrintedViaLines, "川越線") {
+					t.Fatalf("倉賀野経由に補正された区間: %+v", s)
+				}
+			}
+		}
+		slices.Reverse(names)
+	}
+}
+
+func TestSplitOsakaNishiAkashiSelection(t *testing.T) {
+	c, g := setupPricedRoute(t)
+	for _, tc := range []struct {
+		route    string
+		eligible bool
+	}{
+		{"大阪 新大阪 新神戸 西明石 姫路", true},
+		{"天満 大阪 新大阪 新神戸 西明石 （陽）大久保", true},
+		{"（環）福島 大阪 新大阪 新神戸 西明石", true},
+		{"塚本 大阪 新大阪 新神戸 西明石", false},
+		{"大阪 新大阪 新神戸 西明石 明石", false},
+	} {
+		names := strings.Fields(tc.route)
+		for range 2 {
+			_, steps := connectionSteps(t, g, names)
+			candidates, err := c.SplitCandidateDetails(steps, "cheapest")
+			if err != nil {
+				t.Fatal(names, err)
+			}
+			if slices.Contains(candidates.Names, "元町") != tc.eligible {
+				t.Fatalf("%v: 第26号の適用条件と異なる分割候補 %+v", names, candidates)
+			}
+			slices.Reverse(names)
+		}
 	}
 }

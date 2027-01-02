@@ -121,7 +121,7 @@ func (u *CalculateAmount) evaluateConnection(path []int, evaluate func([]int) (*
 	return res, nil
 }
 
-func (r *CalculationResult) ticketEndpoints() (int, int) {
+func (r *ticketFaceData) ticketEndpoints() (int, int) {
 	first, last := r.FinalPath[0], r.FinalPath[len(r.FinalPath)-1]
 	if c := r.connection; c != nil {
 		if c.start == 0 {
@@ -134,7 +134,7 @@ func (r *CalculationResult) ticketEndpoints() (int, int) {
 	return first, last
 }
 
-func (r *CalculationResult) printedVia(mode string, steps []ViaStep, source, printed []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
+func (r *ticketFaceData) printedVia(mode string, steps []ViaStep, source, printed []int, g graph.Graph, zones *graphio.SpecialZoneRegistry) []string {
 	c := r.connection
 	if c == nil {
 		return getCalculatedFareVia(mode, steps, source, printed, r.FinalPath, g, zones, r.edition2028)

@@ -5,7 +5,6 @@ import (
 	"container/heap"
 	"fmt"
 	"slices"
-
 	"sync"
 )
 
@@ -252,9 +251,20 @@ func eigyoFirst(_, _ int, e *domain.Edge) (domain.DeciKilo, domain.DeciKilo) {
 // FindShortestPathGiseiSuburban は対象の近郊区間に限定した最短擬制キロ経路を検索します。
 func (g *RailwayGraph) FindShortestPathGiseiSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*PathResult, error) {
 	return g.cached(pathKey{startID, endID, areaID, 1}, func() (*PathResult, error) {
-		return g.findShortestPathWithFilter(startID, endID, giseiFirst, func(edge *domain.Edge) bool {
-			return edge.SuburbanArea == areaID
+		inside := func(edge *domain.Edge) bool { return edge.SuburbanArea == areaID }
+		if g.cache == nil || areaID == domain.SuburbanAreaNone {
+			return g.findShortestPathWithFilter(startID, endID, giseiFirst, inside)
+		}
+		if err := g.validateFilteredEndpoints(startID, endID); err != nil {
+			return nil, err
+		}
+		prev := g.cache.suburbanTree(suburbanTreeKey{startID, areaID}, func() []int32 {
+			scratch := filteredSearchPool.Get().(*filteredSearchScratch)
+			defer filteredSearchPool.Put(scratch)
+			// 探索順と同距離時の優先順位を保ち、着駅で止めず全駅分を確定する。
+			return slices.Clone(g.filteredPredecessors(scratch, startID, -1, giseiFirst, inside))
 		})
+		return filteredPath(prev, startID, endID)
 	})
 }
 
@@ -286,33 +296,45 @@ func (g *RailwayGraph) FindShortestPathWithFilter(startID, endID int, weightFunc
 type filteredSearchScratch struct {
 	dist      []domain.DeciKilo
 	secondary []domain.DeciKilo
-	prev      []int
+	prev      []int32
 }
 
 var filteredSearchPool = sync.Pool{
 	New: func() any { return new(filteredSearchScratch) },
 }
 
-func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc func(fromID, toID int, edge *domain.Edge) (domain.DeciKilo, domain.DeciKilo), filterFunc func(edge *domain.Edge) bool) (*PathResult, error) {
+func (g *RailwayGraph) validateFilteredEndpoints(startID, endID int) error {
 	if startID < 0 || startID >= len(g.IDToName) {
-		return nil, fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, startID)
+		return fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, startID)
 	}
 	if endID < 0 || endID >= len(g.IDToName) {
-		return nil, fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, endID)
+		return fmt.Errorf("FindShortestPathWithFilter: %w: ID %d", domain.ErrStationNotFound, endID)
 	}
-
-	numStations := len(g.IDToName)
-
 	if g.GetGroupID(startID) != g.GetGroupID(endID) {
-		return nil, fmt.Errorf("FindShortestPathWithFilter: %w", domain.ErrNoPathExists)
+		return fmt.Errorf("FindShortestPathWithFilter: %w", domain.ErrNoPathExists)
 	}
+	return nil
+}
 
+type filteredWeight func(fromID, toID int, edge *domain.Edge) (domain.DeciKilo, domain.DeciKilo)
+
+func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc filteredWeight, filterFunc func(edge *domain.Edge) bool) (*PathResult, error) {
+	if err := g.validateFilteredEndpoints(startID, endID); err != nil {
+		return nil, err
+	}
 	scratch := filteredSearchPool.Get().(*filteredSearchScratch)
 	defer filteredSearchPool.Put(scratch)
+	prev := g.filteredPredecessors(scratch, startID, endID, weightFunc, filterFunc)
+	return filteredPath(prev, startID, endID)
+}
+
+// endID が -1 のときは到達できる全駅を探索する。戻り値は scratch を参照する。
+func (g *RailwayGraph) filteredPredecessors(scratch *filteredSearchScratch, startID, endID int, weightFunc filteredWeight, filterFunc func(edge *domain.Edge) bool) []int32 {
+	numStations := len(g.IDToName)
 	if len(scratch.dist) < numStations {
 		scratch.dist = make([]domain.DeciKilo, numStations)
 		scratch.secondary = make([]domain.DeciKilo, numStations)
-		scratch.prev = make([]int, numStations)
+		scratch.prev = make([]int32, numStations)
 	}
 	dist := scratch.dist[:numStations]
 	secondary := scratch.secondary[:numStations]
@@ -356,12 +378,12 @@ func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc
 			// 第2条件だけの改善ではキューへの再登録は不要。
 			if alt == dist[v] && next < secondary[v] {
 				secondary[v] = next
-				prev[v] = u.stationID
+				prev[v] = int32(u.stationID)
 			}
 			if dist[v] == -1 || alt < dist[v] {
 				dist[v] = alt
 				secondary[v] = next
-				prev[v] = u.stationID
+				prev[v] = int32(u.stationID)
 				heap.Push(&pq, &node{
 					stationID: v,
 					cost:      alt,
@@ -370,7 +392,11 @@ func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc
 		}
 	}
 
-	if dist[endID] == -1 {
+	return prev
+}
+
+func filteredPath(prev []int32, startID, endID int) (*PathResult, error) {
+	if startID != endID && prev[endID] == -1 {
 		return nil, fmt.Errorf("FindShortestPathWithFilter: %w", domain.ErrNoPathExists)
 	}
 
@@ -378,7 +404,7 @@ func (g *RailwayGraph) findShortestPathWithFilter(startID, endID int, weightFunc
 	curr := endID
 	for curr != -1 {
 		path = append(path, curr)
-		curr = prev[curr]
+		curr = int(prev[curr])
 	}
 	slices.Reverse(path)
 

@@ -4,6 +4,7 @@ import (
 	"calculation-engine/internal/domain"
 	"calculation-engine/internal/ticket/graph"
 	"fmt"
+	"slices"
 )
 
 // SuburbanAreaCorrector は大都市近郊区間内完結の場合に、最安経路へ補正する機能を提供します。
@@ -11,6 +12,7 @@ import (
 type SuburbanAreaCorrector struct {
 	fareEval    func(path []int) (int, error)
 	edition2028 bool
+	table       *SuburbanTable
 }
 
 type suburbanJRSegment struct {
@@ -27,6 +29,10 @@ func New2028SuburbanAreaCorrector(fareEval func(path []int) (int, error)) *Subur
 }
 
 func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error) {
+	return s.correct(path, g, false)
+}
+
+func (s *SuburbanAreaCorrector) correct(path []int, g graph.Graph, overlapChecked bool) ([]int, error) {
 	if len(path) < 2 {
 		return path, nil
 	}
@@ -37,21 +43,25 @@ func (s *SuburbanAreaCorrector) Correct(path []int, g graph.Graph) ([]int, error
 		return path, nil
 	}
 	// 最安経路への置換で、入力経路の折り返しが消える前に検査する。
-	if err := validateTicketOverlapForEdition(path, g, s.edition2028); err != nil {
-		return nil, err
+	if !overlapChecked {
+		if err := validateTicketOverlapForEdition(path, g, s.edition2028); err != nil {
+			return nil, err
+		}
 	}
 	if path[0] == path[len(path)-1] {
 		return nil, domain.ErrRequestedSection
 	}
 
-	segmentCandidates := make([][][]int, 0, len(segments))
-	for _, segment := range segments {
-		segmentCandidates = append(segmentCandidates, s.segmentCandidates(path, segment, jrArea, g))
-	}
-
-	selectedCandidates := firstCandidates(segmentCandidates)
-	if s.fareEval != nil {
-		for i, candidates := range segmentCandidates {
+	selectedCandidates := make([][]int, len(segments))
+	for i, segment := range segments {
+		original := path[segment.startIndex : segment.endIndex+1]
+		if selected := s.selectFromTable(original, jrArea, g); selected != nil {
+			selectedCandidates[i] = selected
+			continue
+		}
+		candidates := s.segmentCandidates(path, segment, jrArea, g)
+		selectedCandidates[i] = candidates[0]
+		if s.fareEval != nil {
 			selectedCandidates[i] = s.selectCheapestCandidate(candidates, g)
 		}
 	}
@@ -81,23 +91,24 @@ func (s *SuburbanAreaCorrector) selectCheapestCandidate(candidates [][]int, g gr
 	return bestCandidate
 }
 
-func shorterSuburbanPath(candidate, best []int, g graph.Graph) bool {
-	distances := func(path []int) (gisei, eigyo domain.DeciKilo, ok bool) {
-		for i := 0; i+1 < len(path); i++ {
-			edge := edgeForPathStep(path, i, g)
-			if edge == nil {
-				return 0, 0, false
-			}
-			gisei += edge.GiseiKilo
-			eigyo += edge.EigyoKilo
+func suburbanPathDistances(path []int, g graph.Graph) (gisei, eigyo domain.DeciKilo, ok bool) {
+	for i := 0; i+1 < len(path); i++ {
+		edge := edgeForPathStep(path, i, g)
+		if edge == nil {
+			return 0, 0, false
 		}
-		return gisei, eigyo, true
+		gisei += edge.GiseiKilo
+		eigyo += edge.EigyoKilo
 	}
-	cg, ce, ok := distances(candidate)
+	return gisei, eigyo, true
+}
+
+func shorterSuburbanPath(candidate, best []int, g graph.Graph) bool {
+	cg, ce, ok := suburbanPathDistances(candidate, g)
 	if !ok {
 		return false
 	}
-	bg, be, ok := distances(best)
+	bg, be, ok := suburbanPathDistances(best, g)
 	return ok && (cg < bg || (cg == bg && ce < be))
 }
 
@@ -162,78 +173,134 @@ func pureJRSuburbanArea(path []int, g graph.Graph) (domain.SuburbanAreaID, bool)
 	return area, true
 }
 
+// 返す辺は読み取り専用。綾瀬発着で会社を読み替えるときだけ複製する。
 func edgeForPathStep(path []int, index int, g graph.Graph) *domain.Edge {
 	if index < 0 || index+1 >= len(path) {
 		return nil
 	}
 
 	var edge *domain.Edge
-	for _, e := range g.GetEdges(path[index]) {
+	edges := g.GetEdges(path[index])
+	for i := range edges {
+		e := &edges[i]
 		if e.ToID != path[index+1] {
 			continue
 		}
 		if edge == nil || (edge.SuburbanArea == domain.SuburbanAreaNone && e.SuburbanArea != domain.SuburbanAreaNone) {
 			// 近郊区間に属するエッジを優先して選択する（新幹線と在来線が並行している場合など）
-			edgeCopy := e.Edge
-			edge = &edgeCopy
+			edge = &e.Edge
 		}
 	}
 	if edge != nil && (index == 0 || index == len(path)-2) && index == ayaseMetroEdge(path, g) {
-		edge.Company = domain.Other
+		metro := *edge
+		metro.Company = domain.Other
+		return &metro
 	}
 	return edge
 }
 
-func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJRSegment, jrArea domain.SuburbanAreaID, g graph.Graph) [][]int {
-	startID := path[segment.startIndex]
-	endID := path[segment.endIndex]
-	original := path[segment.startIndex : segment.endIndex+1]
-	candidates := make([][]int, 0, 4)
-	appendCandidate := func(candidate []int) {
-		if len(candidate) == 0 {
-			return
-		}
-		for _, existing := range candidates {
-			if equalStationPath(existing, candidate) {
+func (s *SuburbanAreaCorrector) fixedSuburbanCandidates(g graph.Graph, area domain.SuburbanAreaID, from, to int) [][]int {
+	candidates := make([][]int, 0, 3)
+	appendCandidate := func(p []int) {
+		for _, other := range candidates {
+			if slices.Equal(other, p) {
 				return
 			}
 		}
-		candidates = append(candidates, append([]int(nil), candidate...))
-	}
-
-	if s.fareEval != nil {
-		appendCandidate(original)
-	}
-	// 1. 最短擬制キロ経路
-	if result, err := s.findShortestPathGisei(startID, endID, jrArea, g); err == nil {
-		// 乗車券全体が北千住〜綾瀬の1駅間に補正される場合は、運賃比較で
-		// 発売不可の候補を除外して迂回経路に戻さず、補正後の発売判定に委ねる。
-		if len(original) == len(path) && domain.IsKitaSenjuAyasePath(result.StationIDs, g.GetName) {
-			return [][]int{result.StationIDs}
+		if len(p) > 0 {
+			candidates = append(candidates, p)
 		}
+	}
+	if result, err := s.findShortestPathGisei(from, to, area, g); err == nil {
 		appendCandidate(result.StationIDs)
 	}
-	// 2. 地方交通線のみで完結すると運賃表が変わるため、同じ近郊区間内で別途探索する。
-	if result, err := s.findShortestPathEigyoLocal(startID, endID, jrArea, g); err == nil {
+	if result, err := s.findShortestPathEigyoLocal(from, to, area, g); err == nil {
 		appendCandidate(result.StationIDs)
 	}
-	// 3. 電車特定区間内の最短営業キロ経路
-	if result, err := s.findShortestPathEigyoTrainSpecific(startID, endID, g); err == nil {
+	if result, err := s.findShortestPathEigyoTrainSpecific(from, to, g); err == nil {
 		appendCandidate(result.StationIDs)
-	}
-
-	if len(candidates) == 0 {
-		appendCandidate(original)
 	}
 	return candidates
 }
 
-func firstCandidates(candidates [][][]int) [][]int {
-	first := make([][]int, len(candidates))
-	for i := range candidates {
-		first[i] = candidates[i][0]
+func (s *SuburbanAreaCorrector) segmentCandidates(path []int, segment suburbanJRSegment, jrArea domain.SuburbanAreaID, g graph.Graph) [][]int {
+	original := path[segment.startIndex : segment.endIndex+1]
+	fixed := s.fixedSuburbanCandidates(g, jrArea, original[0], original[len(original)-1])
+	// 北千住〜綾瀬の単独区間は、迂回経路に戻さず補正後の発売判定に委ねる。
+	if len(original) == len(path) && len(fixed) > 0 && domain.IsKitaSenjuAyasePath(fixed[0], g.GetName) {
+		return fixed[:1]
 	}
-	return first
+	candidates := make([][]int, 0, 4)
+	if s.fareEval != nil || len(fixed) == 0 {
+		candidates = append(candidates, slices.Clone(original))
+	}
+	for _, candidate := range fixed {
+		if s.fareEval == nil || !slices.Equal(original, candidate) {
+			candidates = append(candidates, slices.Clone(candidate))
+		}
+	}
+	return candidates
+}
+
+// 入力経路は駅対ごとの表には含まれない。運賃・擬制キロ・営業キロが
+// すべて同じ場合も、入力経路を優先する。
+func (s *SuburbanAreaCorrector) selectFromTable(original []int, area domain.SuburbanAreaID, g graph.Graph) []int {
+	if s.table == nil || s.fareEval == nil {
+		return nil
+	}
+	from, to := original[0], original[len(original)-1]
+	entry := s.table.lookup(area, from, to)
+	if entry.fare == 0 {
+		return nil
+	}
+	// 候補が最短擬制キロ経路だけなら、駅列が同じ入力の運賃を再計算しない。
+	var shortest []int
+	if s.table.onlyGiseiCandidate(from, to) {
+		result, err := s.findShortestPathGisei(from, to, area, g)
+		if err != nil {
+			return nil
+		}
+		shortest = result.StationIDs
+		if slices.Equal(original, shortest) {
+			return shortest
+		}
+	}
+	amount, err := s.fareEval(original)
+	if err == nil {
+		if amount < int(entry.fare) {
+			return slices.Clone(original)
+		}
+		if amount == int(entry.fare) {
+			k, e, ok := suburbanPathDistances(original, g)
+			if !ok {
+				return nil
+			}
+			if k < domain.DeciKilo(entry.gisei) || k == domain.DeciKilo(entry.gisei) && e <= domain.DeciKilo(entry.eigyo) {
+				return slices.Clone(original)
+			}
+		}
+	}
+	if shortest != nil {
+		return shortest
+	}
+	// 表の営業キロと擬制キロの両方に一致する候補が一つなら、再評価は不要。
+	// 同距離の別経路があるときだけ、従来の順序で運賃を比較する。
+	candidates := s.fixedSuburbanCandidates(g, area, from, to)
+	if len(candidates) == 1 {
+		return candidates[0]
+	}
+	var match []int
+	for _, candidate := range candidates {
+		k, e, ok := suburbanPathDistances(candidate, g)
+		if !ok || k != domain.DeciKilo(entry.gisei) || e != domain.DeciKilo(entry.eigyo) {
+			continue
+		}
+		if match != nil {
+			return s.selectCheapestCandidate(candidates, g)
+		}
+		match = candidate
+	}
+	return match
 }
 
 func combineSuburbanCandidates(path []int, segments []suburbanJRSegment, selected [][]int) []int {
@@ -263,18 +330,6 @@ func appendPathWithoutDuplicate(path, addition []int) []int {
 		start = 1
 	}
 	return append(path, addition[start:]...)
-}
-
-func equalStationPath(left, right []int) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if left[i] != right[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *SuburbanAreaCorrector) findShortestPathGisei(startID, endID int, jrArea domain.SuburbanAreaID, g graph.Graph) (*graph.PathResult, error) {

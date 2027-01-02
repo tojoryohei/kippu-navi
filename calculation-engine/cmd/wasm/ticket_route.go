@@ -50,7 +50,8 @@ func calculateRouteSplitTicket(this js.Value, args []js.Value) interface{} {
 	if err := decodeRequest(args, &req); err != nil {
 		return wasmError(err)
 	}
-	calculator := ticketusecase.NewRouteTicketCalculator(ticketFullGraph, ticketCorrector, ticketSegmentEvaluator, ticketRouteExtensions, ticketZoneRegistry)
+	calculator, restore := ticketCalculatorForEdition(req.FareEdition)
+	defer restore()
 	if req.CandidatesOnly {
 		names, err := calculator.SplitCandidateDetails(req.ViaSteps(), req.CalculationMode)
 		if err != nil {

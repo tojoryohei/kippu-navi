@@ -16,34 +16,60 @@ type AppliedZoneInfo struct {
 
 // SpecialZoneApplier は経路に対して特定都区市内などの特例を適用する役割を担います。
 type SpecialZoneApplier struct {
+	suburban            *SuburbanTable
 	graph               graph.Graph
 	zoneRegistry        *graphio.SpecialZoneRegistry
 	unifyOsakaCityRules bool
+	zoneBits            []uint64
+	yamanote            *ticketdomain.SpecialZone
+	yamanoteStations    []bool
 	boundaries          map[string]zoneBoundary
 }
 
 type zoneBoundary struct {
 	stations []string
-	inside   []bool
+	mask     uint64
+}
+
+// 市内と山手線内など、1駅が所属する全区域を保持する。
+// 区域が64個を超える場合や駅名索引しかない場合は従来の照合を使う。
+func suburbanZoneBits(g graph.Graph, zones *graphio.SpecialZoneRegistry) []uint64 {
+	if zones == nil || len(zones.Zones) == 0 || len(zones.Zones) > 64 {
+		return nil
+	}
+	bits := make([]uint64, g.NumStations())
+	for i, z := range zones.Zones {
+		for _, name := range z.Stations {
+			if id, ok := g.GetID(name); ok {
+				bits[id] |= 1 << i
+			}
+		}
+	}
+	return bits
 }
 
 // NewSpecialZoneApplier は新しい SpecialZoneApplier を作成します。
 func NewSpecialZoneApplier(g graph.Graph, reg *graphio.SpecialZoneRegistry) *SpecialZoneApplier {
 	a := &SpecialZoneApplier{graph: g, zoneRegistry: reg}
+	if reg != nil {
+		a.yamanote = reg.FindZoneByName("東京山手線内")
+	}
 	if _, ok := g.(*graph.RailwayGraph); ok && reg != nil {
+		// 山手線内の発着対象は区域定義の仮想駅や第70条の境界駅と異なる。
+		if a.yamanote != nil {
+			a.yamanoteStations = make([]bool, g.NumStations())
+			for id := range a.yamanoteStations {
+				a.yamanoteStations[id] = ticketdomain.IsYamanoteStation(g.GetName(id))
+			}
+		}
+		a.zoneBits = suburbanZoneBits(g, reg)
 		a.boundaries = make(map[string]zoneBoundary)
 		for i := range reg.Zones {
 			z := &reg.Zones[i]
 			if len(z.Stations) == 0 || z.Name == "東京山手線内" {
 				continue
 			}
-			inside := make([]bool, g.NumStations())
-			for _, name := range z.Stations {
-				if id, ok := g.GetID(name); ok && id >= 0 && id < len(inside) {
-					inside[id] = true
-				}
-			}
-			a.boundaries[z.Name] = zoneBoundary{slices.Clone(z.Stations), inside}
+			a.boundaries[z.Name] = zoneBoundary{slices.Clone(z.Stations), 1 << i}
 		}
 	}
 	return a
@@ -86,24 +112,34 @@ func (s *SpecialZoneApplier) applySuburban(path []int, areaID domain.SuburbanAre
 	}
 
 	opts := singleStationOptions(options)
+	// 片側だけの単駅指定でも反対側の中心駅判定を含めて都度計算する。
+	if opts != (SingleStationOptions{}) && s.suburban != nil {
+		local := *s
+		local.suburban = nil
+		s = &local
+	}
 	startName := s.graph.GetName(path[0])
 	endName := s.graph.GetName(path[len(path)-1])
 
 	// 東京山手線内を先に判定します。
-	if yamanote := s.zoneRegistry.FindZoneByName("東京山手線内"); yamanote != nil {
+	if yamanote := s.yamanote; yamanote != nil {
 		centerID, centerOK := s.graph.GetID("東京")
-		stationsInYamanote := ticketdomain.IsYamanoteStation
-		if !opts.ArrivalSingleStation && centerOK && !stationsInYamanote(startName) && stationsInYamanote(endName) {
-			if shortest, ok := s.findShortestGiseiSuburban(path[0], centerID, areaID); ok &&
-				shortest.EigyoKilo > yamanote.MinDistanceDeciKilo && shortest.EigyoKilo <= yamanote.MaxDistanceDeciKilo {
+		inside := func(id int, name string) bool {
+			if uint(id) < uint(len(s.yamanoteStations)) {
+				return s.yamanoteStations[id]
+			}
+			return ticketdomain.IsYamanoteStation(name)
+		}
+		from, to := inside(path[0], startName), inside(path[len(path)-1], endName)
+		if !opts.ArrivalSingleStation && centerOK && !from && to {
+			if shortest, ok := s.findShortestGiseiSuburban(path[0], centerID, areaID, yamanote); ok {
 				if info, applied := s.applyDestinationZone(shortest.StationIDs, yamanote, s.zoneChangesWithOsakaPassage); applied {
 					return info, true
 				}
 			}
 		}
-		if !opts.DepartureSingleStation && centerOK && stationsInYamanote(startName) && !stationsInYamanote(endName) {
-			if shortest, ok := s.findShortestGiseiSuburban(centerID, path[len(path)-1], areaID); ok &&
-				shortest.EigyoKilo > yamanote.MinDistanceDeciKilo && shortest.EigyoKilo <= yamanote.MaxDistanceDeciKilo {
+		if !opts.DepartureSingleStation && centerOK && from && !to {
+			if shortest, ok := s.findShortestGiseiSuburban(centerID, path[len(path)-1], areaID, yamanote); ok {
 				if info, applied := s.applyOriginZone(shortest.StationIDs, yamanote, s.zoneChangesWithOsakaPassage); applied {
 					return info, true
 				}
@@ -117,6 +153,16 @@ func (s *SpecialZoneApplier) applySuburban(path []int, areaID domain.SuburbanAre
 		if zone.Name == "東京山手線内" {
 			continue
 		}
+		inside := func(id int, name string) bool {
+			if uint(id) < uint(len(s.zoneBits)) {
+				return s.zoneBits[id]&(1<<i) != 0
+			}
+			return isStationInSet(name, zone.Stations)
+		}
+		from, to := inside(path[0], startName), inside(path[len(path)-1], endName)
+		if from == to {
+			continue
+		}
 		centerName, ok := graphio.ZoneCenterStations[zone.Name]
 		if !ok {
 			continue
@@ -125,16 +171,15 @@ func (s *SpecialZoneApplier) applySuburban(path []int, areaID domain.SuburbanAre
 		if !ok {
 			continue
 		}
-		stationsInZone := func(name string) bool { return isStationInSet(name, zone.Stations) }
-		if !opts.ArrivalSingleStation && !stationsInZone(startName) && stationsInZone(endName) {
-			if shortest, found := s.findShortestGiseiSuburban(path[0], centerID, areaID); found && shortest.EigyoKilo > zone.MinDistanceDeciKilo {
+		if !opts.ArrivalSingleStation && to {
+			if shortest, ok := s.findShortestGiseiSuburban(path[0], centerID, areaID, zone); ok {
 				if info, applied := s.applyDestinationZone(shortest.StationIDs, zone, s.zoneChangesWithOsakaPassage); applied {
 					return info, true
 				}
 			}
 		}
-		if !opts.DepartureSingleStation && stationsInZone(startName) && !stationsInZone(endName) {
-			if shortest, found := s.findShortestGiseiSuburban(centerID, path[len(path)-1], areaID); found && shortest.EigyoKilo > zone.MinDistanceDeciKilo {
+		if !opts.DepartureSingleStation && from {
+			if shortest, ok := s.findShortestGiseiSuburban(centerID, path[len(path)-1], areaID, zone); ok {
 				if info, applied := s.applyOriginZone(shortest.StationIDs, zone, s.zoneChangesWithOsakaPassage); applied {
 					return info, true
 				}
@@ -145,7 +190,7 @@ func (s *SpecialZoneApplier) applySuburban(path []int, areaID domain.SuburbanAre
 	return nil, false
 }
 
-func (s *SpecialZoneApplier) findShortestGiseiSuburban(startID, endID int, areaID domain.SuburbanAreaID) (*graph.PathResult, bool) {
+func (s *SpecialZoneApplier) findShortestGiseiSuburban(startID, endID int, areaID domain.SuburbanAreaID, zone *ticketdomain.SpecialZone) (*graph.PathResult, bool) {
 	if startID < 0 || endID < 0 {
 		return nil, false
 	}
@@ -155,17 +200,31 @@ func (s *SpecialZoneApplier) findShortestGiseiSuburban(startID, endID int, areaI
 	if !ok {
 		return nil, false
 	}
+	// 券面復元時（zone == nil）は駅列だけが必要で、距離条件を判定しない。
+	eligible := func(k domain.DeciKilo) bool {
+		return k > zone.MinDistanceDeciKilo && (zone.Name != "東京山手線内" || k <= zone.MaxDistanceDeciKilo)
+	}
+	// 最安候補が最短擬制キロ経路なら、距離条件を満たさない駅対では駅列の復元も省ける。
+	var known bool
+	if zone != nil && s.suburban != nil {
+		v := s.suburban.lookup(areaID, startID, endID)
+		known = v.fare != 0 && s.suburban.onlyGiseiCandidate(startID, endID)
+		if known && !eligible(domain.DeciKilo(v.eigyo)) {
+			return nil, false
+		}
+	}
 	result, err := f.FindShortestPathGiseiSuburban(startID, endID, areaID)
 	if err != nil || result == nil || len(result.StationIDs) < 2 {
 		return nil, false
 	}
-	// FindShortestPathWithFilter は探索コストだけを返し、営業キロを
-	// 後続計算に委ねています。片側特例の閾値判定では営業キロが必要なため、
-	// 物理経路のエッジからここで合計します。
-	if eigyo, ok := s.pathEigyoKilo(result.StationIDs, areaID); ok && eigyo > 0 {
-		resultCopy := *result
-		resultCopy.EigyoKilo = eigyo
-		result = &resultCopy
+	if zone != nil && !known {
+		eigyo, ok := s.pathEigyoKilo(result.StationIDs, areaID)
+		if !ok || eigyo <= 0 {
+			eigyo = result.EigyoKilo
+		}
+		if !eligible(eigyo) {
+			return nil, false
+		}
 	}
 	return result, true
 }
@@ -214,10 +273,10 @@ func (s *SpecialZoneApplier) zoneChanges(path []int, zone *ticketdomain.SpecialZ
 	}
 	// 登録された駅列と同一の場合に限り、駅IDで境界を判定する。
 	boundary := s.boundaries[zone.Name]
-	indexed := boundary.inside != nil && slices.Equal(zone.Stations, boundary.stations)
+	indexed := boundary.mask != 0 && slices.Equal(zone.Stations, boundary.stations)
 	contains := func(id int) bool {
-		if indexed && id >= 0 && id < len(boundary.inside) {
-			return boundary.inside[id]
+		if indexed && uint(id) < uint(len(s.zoneBits)) {
+			return s.zoneBits[id]&boundary.mask != 0
 		}
 		return zoneBoundaryContains(zone, s.graph.GetName(id))
 	}
