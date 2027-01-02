@@ -4,6 +4,7 @@ import (
 	"calculation-engine/internal/domain"
 	"errors"
 	"math"
+	"slices"
 	"sort"
 	"time"
 )
@@ -83,6 +84,22 @@ func restoreSegment(cache map[[2]int]RouteSplitSegment, from, to int) RouteSplit
 }
 
 func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegment, error), callback ProgressCallback, now func() time.Time, limits ...int) ([]RouteSplitPlan, error) {
+	return optimizeWithFareLimit(n, func(i, j, _ int) (RouteSplitSegment, error) {
+		return evaluate(i, j)
+	}, callback, now, false, limits...)
+}
+
+// ErrDominatedSegment は区間運賃の下限でも最安案に並べない場合に限り返せる。
+var ErrDominatedSegment = errors.New("区間運賃の下限が最安案を超えています")
+
+// OptimizeFixedRouteWithFareLimit は同額の案を残すため、最安案に並べる
+// 区間運賃の上限を渡す。上限を決められないときは math.MaxInt を渡す。
+// fromEnd が真なら着駅までの最安額を着駅側から確定する。各券の評価方向は変えない。
+func OptimizeFixedRouteWithFareLimit(n int, evaluate func(i, j, maxFare int) (RouteSplitSegment, error), callback ProgressCallback, fromEnd bool, limits ...int) ([]RouteSplitPlan, error) {
+	return optimizeWithFareLimit(n, evaluate, callback, time.Now, fromEnd, limits...)
+}
+
+func optimizeWithFareLimit(n int, evaluate func(i, j, maxFare int) (RouteSplitSegment, error), callback ProgressCallback, now func() time.Time, fromEnd bool, limits ...int) ([]RouteSplitPlan, error) {
 	if n < 2 {
 		return nil, domain.ErrInvalidPath
 	}
@@ -98,7 +115,10 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 		callback(Progress{"calculating", 0, total})
 	}
 	if len(limits) > 0 && limits[0] > 0 {
-		return optimizeLimitedRoute(n, limits[0], evaluate, progress)
+		// 枚数制限ありでは同じ区間を別の層でも再利用するため、特定の層の上限は使わない。
+		return optimizeLimitedRoute(n, limits[0], func(i, j int) (RouteSplitSegment, error) {
+			return evaluate(i, j, math.MaxInt)
+		}, progress)
 	}
 	best := make([]int, n)
 	previous := make([][]int, n)
@@ -110,9 +130,17 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 			if best[i] == math.MaxInt {
 				continue
 			}
-			segment, err := evaluate(i, j)
+			maxFare := math.MaxInt
+			if best[j] != math.MaxInt {
+				maxFare = best[j] - best[i]
+			}
+			from, to := i, j
+			if fromEnd {
+				from, to = n-1-j, n-1-i
+			}
+			segment, err := evaluate(from, to, maxFare)
 			if err != nil {
-				if IsUnavailableSegment(err) {
+				if errors.Is(err, ErrDominatedSegment) || IsUnavailableSegment(err) {
 					continue
 				}
 				return nil, err
@@ -151,6 +179,14 @@ func optimizeFixedRouteWithClock(n int, evaluate func(int, int) (RouteSplitSegme
 			for k := range reversed {
 				cuts[k+1] = reversed[len(reversed)-1-k]
 				segments[k] = restoreSegment(cache, cuts[k], cuts[k+1])
+			}
+			if fromEnd {
+				// 同額案の並び順も入力の発駅から数えた分割位置で決める。
+				slices.Reverse(segments)
+				slices.Reverse(cuts)
+				for k := range cuts {
+					cuts[k] = n - 1 - cuts[k]
+				}
 			}
 			found = append(found, indexedPlan{RouteSplitPlan{segments, best[n-1]}, cuts})
 			return

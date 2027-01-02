@@ -245,3 +245,103 @@ test('採用した分割券の全項目が同じ利用区間の単独計算と�
         }
     }
 });
+
+test('第157条第1項第26号の大阪〜西明石は現行版の最安分割だけで在来線駅を候補にする', () => {
+    const fullPath = [
+        ['大阪', 'トウカ'], ['新大阪', 'シンカ'], ['新神戸', 'シンカ'], ['西明石', ''],
+    ].map(([stationName, lineName]) => ({ stationName, lineName }));
+    const run = options => JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+        fullPath, calculationMode: 'cheapest', ...options,
+    })));
+    const candidates = run({ candidatesOnly: true });
+    for (const name of ['塚本', '三ノ宮', '元町']) assert.ok(candidates.names.includes(name));
+    const { normal, results } = run({ fareEdition: '2026' }).data;
+    assert.equal(normal.fare, 960);
+    assert.equal(results[0].totalFare, 830);
+    assert.deepEqual(results[0].segments.map(s => [s.departureStation, s.arrivalStation, s.fare.fare]),
+        [['大阪', '元町', 420], ['元町', '西明石', 410]]);
+    const blocked = run({ noSplitStations: candidates.names }).data;
+    assert.deepEqual(blocked.results[0].segments.map(s => s.fare), [normal]);
+    for (const options of [{ calculationMode: 'normal' }]) {
+        assert.deepEqual(run({ ...options, candidatesOnly: true }).names, ['新大阪', '新神戸']);
+    }
+});
+
+test('大阪〜姫路を灘で分けても西明石〜姫路は新幹線経由を維持する', () => {
+    const stations = ['大阪', '新大阪', '新神戸', '西明石', '姫路'];
+    const lines = ['トウカ', 'シンカ', 'シンカ', 'シンカ'];
+    for (const reverse of [false, true]) {
+        const names = reverse ? [...stations].reverse() : stations;
+        const codes = reverse ? [...lines].reverse() : lines;
+        const fullPath = names.map((stationName, i) => ({ stationName, lineName: codes.at(i) ?? '' }));
+        const result = JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+            fullPath, calculationMode: 'cheapest', fareEdition: '2026',
+        })));
+        assert.equal(result.error, undefined);
+        const plan = result.data.results.find(p => p.segments.length === 2 && p.segments[0].arrivalStation === '灘');
+        assert.equal(plan?.totalFare, 1380);
+        const via = plan.segments[reverse ? 0 : 1].fare.printedViaLines;
+        assert.deepEqual(reverse ? via.slice(0, 3) : via.slice(-3), reverse ? ['姫路', '新幹線', '西明石'] : ['西明石', '新幹線', '姫路']);
+    }
+});
+
+test('分割禁止駅は辰野〜塩尻の乗車経路の後に別経路の途中駅を進行方向順に並べる', () => {
+    const okaya = ['川岸', '岡谷', 'みどり湖'];
+    const ono = ['信濃川島', '（中）小野'];
+    for (const [via, other] of [[okaya, ono], [ono, okaya]]) {
+        const stations = ['羽場', '伊那新町', '宮木', '辰野', ...via, '塩尻', '洗馬'];
+        const list = names => JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+            fullPath: names.map(stationName => ({ stationName })), calculationMode: 'cheapest', candidatesOnly: true,
+        }))).names;
+        assert.deepEqual(list(stations), ['伊那新町', '宮木', '辰野', ...via, ...other, '塩尻']);
+        assert.deepEqual(list(stations.toReversed()), ['塩尻', ...via.toReversed(), ...other.toReversed(), '辰野', '宮木', '伊那新町']);
+    }
+});
+
+test('岡谷経由の羽場〜洗馬は最安モードで小野分割を併用できる', () => {
+    const stations = ['羽場', '伊那新町', '宮木', '辰野', '川岸', '岡谷', 'みどり湖', '塩尻', '洗馬'];
+    for (const names of [stations, [...stations].reverse()]) {
+        const fullPath = names.map(stationName => ({ stationName }));
+        const run = options => JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+            fullPath, calculationMode: 'cheapest', fareEdition: '2026', ...options,
+        })));
+        const { normal, results } = run({ maxSplits: 1 }).data;
+        assert.equal(normal.fare, 530);
+        assert.equal(results[0].totalFare, 500);
+        assert.deepEqual(results[0].segments.map(s => [s.fare.departureStation, s.fare.arrivalStation, s.fare.fare]),
+            [[names[0], '（中）小野', 250], ['（中）小野', names.at(-1), 250]]);
+        assert.equal(run({ noSplitStations: ['（中）小野'] }).data.results[0].totalFare, 530);
+        for (const calculationMode of ['normal', 'uncorrect']) {
+            assert.deepEqual(run({ calculationMode, candidatesOnly: true }).names, names.slice(1, -1));
+        }
+    }
+});
+
+test('長与着の券で現川経由の道ノ尾まで乗れるが、本川内経由の浦上までは乗れない', () => {
+    const run = stations => JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+        fullPath: stations.map(stationName => ({ stationName })), calculationMode: 'cheapest', fareEdition: '2026',
+    }))).data.results[0];
+    const stop = run(['西諫早', '喜々津', '市布', '肥前古賀', '現川', '浦上', '西浦上', '道ノ尾']);
+    assert.equal(stop.totalFare, 450);
+    assert.equal(stop.segments[0].fare.arrivalStation, '長与');
+    const through = run(['西諫早', '喜々津', '東園', '大草', '本川内', '長与', '（長）高田', '道ノ尾', '西浦上', '浦上']);
+    assert.equal(through.totalFare, 560);
+    assert.equal(through.segments.at(-1).fare.arrivalStation, '浦上');
+});
+
+test('第69条第1項第6号の米原経由は最安モードで湖西線の分割券も比べる', () => {
+    const stations = '山科 大津 膳所 石山 （東）瀬田 南草津 草津 栗東 守山 野洲 篠原 近江八幡 安土 能登川 稲枝 河瀬 南彦根 彦根 米原 坂田 田村 長浜 虎姫 河毛 高月 木ノ本 余呉 近江塩津'.split(' ');
+    const run = options => JSON.parse(globalThis.calculateRouteSplitTicket(JSON.stringify({
+        fullPath: stations.map(stationName => ({ stationName })), calculationMode: 'cheapest',
+        fareEdition: '2026', maxSplits: 1, ...options,
+    })));
+    const { normal, results } = run({}).data;
+    assert.equal(normal.fare, 1340);
+    assert.equal(results[0].totalFare, 1230);
+    assert.deepEqual(results[0].segments.map(s => [s.fare.departureStation, s.fare.arrivalStation, s.fare.fare]),
+        [['山科', 'おごと温泉', 240], ['おごと温泉', '近江塩津', 990]]);
+    assert.equal(run({ noSplitStations: ['おごと温泉'] }).data.results[0].totalFare, 1270);
+    for (const calculationMode of ['normal', 'uncorrect']) {
+        assert.deepEqual(run({ calculationMode, candidatesOnly: true }).names, stations.slice(1, -1));
+    }
+});

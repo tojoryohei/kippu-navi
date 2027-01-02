@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"calculation-engine/internal/domain"
+	"calculation-engine/internal/split"
 	"calculation-engine/internal/ticket/graph"
 	"errors"
 	"math"
@@ -78,7 +79,7 @@ func (s *discountExtensionSearch) consider(p []int, side extensionSide, added do
 		return
 	}
 	corrected, suburban, err := correctPathForModeWithPreShinkansenPath(p, s.graph, s.corrector, "normal")
-	if err != nil || s.validateInputPath(corrected) != nil {
+	if err != nil || !s.splitCoverage.coversSelection(corrected) || s.validateInputPath(corrected) != nil {
 		return
 	}
 	base, transformed, err := s.evaluator.ExecuteWithOptions(corrected, "normal", s.single)
@@ -95,6 +96,9 @@ func (s *discountExtensionSearch) consider(p []int, side extensionSide, added do
 	if !s.better(priced.TotalAmount(), side, added, p) {
 		return
 	}
+	if !s.canUseSelectionExtension(suburban, corrected) {
+		return
+	}
 	f, _, err := s.presentRoute(p, nil, "cheapest", false, suburban, priced, transformed)
 	if err != nil {
 		return
@@ -108,8 +112,25 @@ func (s *discountExtensionSearch) consider(p []int, side extensionSide, added do
 	s.bestPath = slices.Clone(p)
 }
 
+// 100km超を探す延長でも、券面外の途中駅から乗る案や、下車に区間変更を
+// 要する案を採用しない。基準規程第148条により第19・26号と第53号を区別する。
+func (s *discountExtensionSearch) canUseSelectionExtension(path, corrected []int) bool {
+	rules := s.splitCoverage.rules
+	if rules == nil || slices.Equal(path, corrected) {
+		return true
+	}
+	origin, destination := s.input[0], s.input[len(s.input)-1]
+	for _, m := range rules.matchStations(nil, path, s.graph) {
+		inside := path[m.start+1 : m.end]
+		if slices.Contains(inside, origin) || (!rules.rules[m.index].allowDestinationExtension && slices.Contains(inside, destination)) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *discountExtensionSearch) existing(p []int, original domain.DeciKilo, special bool) {
-	if len(p) <= len(s.input) || !s.validExtension(p) {
+	if len(p) <= len(s.input) || !s.splitCoverage.covers(p) || !s.validExtension(p) {
 		return
 	}
 	summary, err := analyzePath(s.graph, p)
@@ -185,6 +206,9 @@ func (c *RouteTicketCalculator) searchDiscountExtensions(input []int, options Ti
 	if c.pricingSearch.limitExceeded {
 		return PricedRouteTicketFare{}, errPricingExtensionLimit
 	}
+	if s.splitFareLimit > 0 && s.best.Fare > s.splitFareLimit {
+		return PricedRouteTicketFare{}, split.ErrDominatedSegment
+	}
 	return s.best, nil
 }
 
@@ -222,6 +246,9 @@ func extensionCorrector(c PathCorrector, input []int) PathCorrector {
 
 func (s *discountExtensionSearch) walk(p []int, side extensionSide, added domain.DeciKilo, distance extensionDistance) {
 	origin := side == originOnly
+	if origin && s.splitCoverage.prefix != nil || !origin && s.splitCoverage.suffix != nil {
+		return
+	}
 	end, prev := p[len(p)-1], p[len(p)-2]
 	if origin {
 		end, prev = p[0], p[1]
@@ -247,7 +274,7 @@ func (s *discountExtensionSearch) walk(p []int, side extensionSide, added domain
 		d := added + e.EigyoKilo
 		dist := s.addEdge(distance, e)
 		floor := s.extensionFloor(dist)
-		if floor > s.best.Fare || floor == s.best.Fare && (side > s.bestSide || side == s.bestSide && d > s.bestAdded) {
+		if s.splitFareLimit > 0 && floor > s.splitFareLimit || floor > s.best.Fare || floor == s.best.Fare && (side > s.bestSide || side == s.bestSide && d > s.bestAdded) {
 			continue
 		}
 		var next []int

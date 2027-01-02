@@ -111,14 +111,13 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 	for _, tc := range []struct {
 		names                        []string
 		code, conventional           string
-		singleWant, want             []string
+		want                         []string
 		retained, excluded, replaced string
 	}{
-		{[]string{"三島", "（東）新富士", "静岡", "東静岡"}, "シンカ", "トウカ", []string{"三島", "新幹線", "静岡", "東海道"}, []string{"三島", "新幹線", "静岡", "東海道"}, "（東）新富士", "富士", ""},
-		{[]string{"一ノ関", "くりこま高原", "古川", "仙台", "白石蔵王", "（北）福島", "東福島"}, "トホシ", "トウホ", []string{"一ノ関", "新幹線", "（北）福島", "東北"}, []string{"東北", "仙台", "新幹線", "（北）福島", "東北"}, "白石蔵王", "白石", "鹿島台"},
+		{[]string{"三島", "（東）新富士", "静岡", "東静岡"}, "シンカ", "トウカ", []string{"三島", "新幹線", "静岡", "東海道"}, "（東）新富士", "富士", ""},
+		{[]string{"一ノ関", "くりこま高原", "古川", "仙台", "白石蔵王", "（北）福島", "東福島"}, "トホシ", "トウホ", []string{"一ノ関", "新幹線", "（北）福島", "東北"}, "白石蔵王", "白石", "鹿島台"},
 	} {
 		for _, reverse := range []bool{false, true} {
-			singleWant := slices.Clone(tc.singleWant)
 			names, want := slices.Clone(tc.names), slices.Clone(tc.want)
 			lines := make([]string, len(names)-1)
 			for i := range lines {
@@ -129,7 +128,6 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 				slices.Reverse(names)
 				slices.Reverse(lines)
 				slices.Reverse(want)
-				slices.Reverse(singleWant)
 			}
 			t.Run(strings.Join(names, "→"), func(t *testing.T) {
 				steps := make([]usecase.ViaStep, len(names))
@@ -148,8 +146,8 @@ func TestCheapestThroughReplacementDuplicate(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(fare.PrintedViaLines, singleWant) {
-					t.Fatalf("経由 = %v, 期待値 %v", fare.PrintedViaLines, singleWant)
+				if !reflect.DeepEqual(fare.PrintedViaLines, want) {
+					t.Fatalf("経由 = %v, 期待値 %v", fare.PrintedViaLines, want)
 				}
 				if strings.Count(logged, `"`+tc.code+`"`) != 1 {
 					t.Fatalf("新幹線コードが保持されていません: %s", logged)
