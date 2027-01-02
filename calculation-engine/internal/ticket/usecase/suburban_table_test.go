@@ -152,6 +152,63 @@ func TestSuburbanTableResolvesEqualDistanceRoutes(t *testing.T) {
 	}
 }
 
+func TestSuburbanExtensionDoesNotUseLongerCheapestPathAsLowerBound(t *testing.T) {
+	g := graph.NewGraph(5)
+	addFareExtensionEdge(g, "A", "B", 80, domain.JREast)
+	addFareExtensionEdge(g, "A", "X", 50, domain.JREast)
+	addFareExtensionEdge(g, "X", "B", 50, domain.JREast)
+	addFareExtensionEdge(g, "B", "D", 200, domain.JREast)
+	addFareExtensionEdge(g, "D", "Y", 50, domain.JREast)
+	y := g.GetOrAddID("Y")
+	a, b, x, d := g.GetOrAddID("A"), g.GetOrAddID("B"), g.GetOrAddID("X"), g.GetOrAddID("D")
+	for _, edges := range g.Edges {
+		for i := range edges {
+			e := &edges[i]
+			e.SuburbanArea = domain.SuburbanAreaTokyo
+			e.IsLocal = e.FromID == x || e.ToID == x || e.FromID == y || e.ToID == y
+		}
+	}
+	s := NewSuburbanAreaCorrector(func(p []int) (int, error) {
+		if slices.Contains(p, x) {
+			return 300, nil
+		}
+		return 400, nil
+	})
+	table, err := s.BuildSuburbanTable(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A〜B単独では地方交通線経由の10kmが安い。A〜Dの採用経路は幹線経由の28km。
+	if v := table.lookup(domain.SuburbanAreaTokyo, a, b); v.gisei != 100 {
+		t.Fatalf("A〜Bの擬制キロ=%d", v.gisei)
+	}
+	// 2候補のうち、表の距離に一致するのはX経由だけ。入力との比較だけで確定する。
+	calls := 0
+	corrector := NewSuburbanAreaCorrector(func(path []int) (int, error) { calls++; return s.fareEval(path) })
+	corrector.table = table
+	input := []int{a, b}
+	want, err := s.Correct(input, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := corrector.Correct(input, g)
+	if err != nil || !slices.Equal(got, want) || !slices.Equal(got, []int{a, x, b}) || calls != 1 {
+		t.Fatalf("表あり=%v 表なし=%v 評価回数=%d エラー=%v", got, want, calls, err)
+	}
+	// B・Dとも地方交通線に接するが、地方交通線だけでは接続しない。
+	if !table.onlyGiseiCandidate(b, d) {
+		t.Fatal("B〜Dの最短擬制キロを下限として利用できません")
+	}
+	for _, ends := range [][4]int{{a, b, d, d}, {d, d, b, a}} {
+		from, to := ends[0], ends[3]
+		bounds := suburbanExtensionBounds{table: table, input: ends[1:3], inputGisei: 200}
+		chosen := table.lookup(domain.SuburbanAreaTokyo, from, to)
+		if chosen.gisei != 280 || bounds.cannotContain(from, to, domain.DeciKilo(chosen.gisei)) {
+			t.Fatalf("B〜Dを含む経路を誤って除外: %v, %+v", ends, chosen)
+		}
+	}
+}
+
 func TestSuburbanTableRejectsDifferentGraph(t *testing.T) {
 	g := graph.NewGraph(3)
 	for _, pair := range [][2]string{{"A", "B"}, {"A", "C"}, {"B", "C"}} {

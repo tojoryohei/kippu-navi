@@ -116,17 +116,25 @@ func (s *discountExtensionSearch) initShortening() {
 // これから完成する特定区間で短縮され得る距離を除いた、運賃比較用の距離。
 type extensionDistance struct {
 	minJR, minEast domain.DeciKilo
+	minStandard    domain.DeciKilo // 追加の控除を見込んだ基準運賃用。0なら割引の最低距離のみ。
 	onlyEast       bool
+	tokyoGisei     domain.DeciKilo
 }
 
 func (s *discountExtensionSearch) addEdge(d extensionDistance, e ticketdomain.TicketEdge) extensionDistance {
 	d.onlyEast = d.onlyEast && e.Company == domain.JREast && !e.IsTrainSpecificSection
+	// 近郊区間の候補比較は第70条補正より前。ここでは太線区間の擬制キロも残す。
+	if s.suburban != nil && d.tokyoGisei >= 0 && d.onlyEast && s.tokyoEdge(e) {
+		d.tokyoGisei += e.GiseiKilo
+	} else {
+		d.tokyoGisei = -1
+	}
 	if e.Company == domain.Other {
 		return d
 	}
 
-	// 太線区間・東京山手線内は発着の変更で再計算される。
-	if e.IsBoldLineArea {
+	// 太線区間と、折り返し控除の対象になり得る辺は数えない。
+	if e.IsBoldLineArea || s.pricingSearch.turnback[[2]int{e.FromID, e.ToID}] != 0 {
 		return d
 	}
 	k := max(0, min(e.GiseiKilo, e.EigyoKilo)-s.pricingSearch.shortening[[2]int{min(e.FromID, e.ToID), max(e.FromID, e.ToID)}])
@@ -139,15 +147,29 @@ func (s *discountExtensionSearch) addEdge(d extensionDistance, e ticketdomain.Ti
 
 // 年版ごとの不変なグラフと運賃表から一度だけ構築する。
 type extensionIndex struct {
-	registered       map[int][][]int
-	trainBarrierFree bool
-	privateEdges     bool
+	registered          map[int][][]int
+	specialPairs        map[[2]int][][]int
+	specialDestinations []uint64
+	trainBarrierFree    bool
+	privateEdges        bool
 }
 
 func buildExtensionIndex(g graph.Graph, matchers ...*fare.PathMatcher) *extensionIndex {
-	index := &extensionIndex{registered: map[int][][]int{}, trainBarrierFree: true}
+	index := &extensionIndex{
+		registered:          map[int][][]int{},
+		specialPairs:        map[[2]int][][]int{},
+		specialDestinations: make([]uint64, g.NumStations()),
+		trainBarrierFree:    true,
+	}
 	for _, m := range matchers {
 		m.Range(func(entry fare.PathEntry) {
+			if len(entry.Path) > 1 {
+				key := [2]int{entry.Path[0], entry.Path[len(entry.Path)-1]}
+				index.specialPairs[key] = append(index.specialPairs[key], entry.Path)
+				if uint(key[0]) < uint(len(index.specialDestinations)) {
+					index.specialDestinations[key[0]] |= 1 << (uint(key[1]) % 64)
+				}
+			}
 			k, ok := pathJREigyoKiloStrict(g, entry.Path)
 			if ok && k <= 1000 {
 				return
@@ -170,6 +192,16 @@ func buildExtensionIndex(g graph.Graph, matchers ...*fare.PathMatcher) *extensio
 	}
 	return index
 }
+
+// 各発駅について着駅IDの下位6ビットを記録する。衝突した場合も
+// 必ず正確な駅対で照合し、未登録と確定した場合だけマップを引かない。
+func (index *extensionIndex) specialPaths(key [2]int) [][]int {
+	if uint(key[0]) < uint(len(index.specialDestinations)) && index.specialDestinations[key[0]]&(1<<(uint(key[1])%64)) == 0 {
+		return nil
+	}
+	return index.specialPairs[key]
+}
+
 func (s *discountExtensionSearch) prepareBounds() {
 	cache := s.pricingSearch
 	if cache.extensionIndex != nil {
@@ -183,10 +215,47 @@ func (s *discountExtensionSearch) prepareBounds() {
 	l, _ := fare.CalculateEastFare(p)
 	cache.eastFloor = s.discounted(min(f, l))
 	s.initShortening()
+	applier := s.evaluator.calculation.resolver.applier
+	if g, ok := s.graph.(*graph.RailwayGraph); ok && applier != nil && applier.graph == g && applier.zoneRegistry == s.evaluator.zones {
+		cache.zoneBits = applier.zoneBits
+	}
+	if overlap := overlapFromCorrector(s.corrector); overlap != nil {
+		cache.turnback = make(map[[2]int]domain.DeciKilo)
+		for _, names := range overlap.overlapDeductions {
+			path, err := resolveExtensionPath(names, s.graph)
+			if err != nil {
+				continue
+			}
+			for i, id := range path[1:] {
+				if d, ok := pathJREigyoKiloStrict(s.graph, path[:i+2]); ok {
+					key := [2]int{path[i], id}
+					cache.turnback[key] = max(cache.turnback[key], d)
+				}
+			}
+		}
+	}
+}
+
+// 延長後に折り返し控除が成立すると、入力の末端まで控除対象になり得る。
+// 新幹線を展開し、末端の辺と向きが一致する規則の最大控除距離を引く。
+func (s *discountExtensionSearch) turnbackAllowance() domain.DeciKilo {
+	turnback := s.pricingSearch.turnback
+	if len(turnback) == 0 {
+		return 0
+	}
+	p, _ := overlapFromCorrector(s.corrector).expand(s.input, s.graph)
+	last := len(p) - 1
+	return turnback[[2]int{p[1], p[0]}] + turnback[[2]int{p[last-1], p[last]}]
 }
 
 func (s *discountExtensionSearch) extensionFloor(dist extensionDistance) int {
 	floor := s.floor(dist.minJR)
+	// 電車特定区間まで延ばす場合と、幹線・地方交通線の基準運賃で
+	// 計算する場合の安い方を取る。どちらも従来の下限を下回る必要はない。
+	if floor < s.trainFloor {
+		standard := standardExtensionFloor(max(dist.minStandard, s.discount.MinEigyoKilo+1))
+		floor = max(floor, min(s.trainFloor, s.discounted(standard)))
+	}
 	if dist.minEast > 0 && len(s.pricingSearch.eastDifference) > 0 {
 		// 東日本区間が残るため電車特定区間の運賃は適用されない。
 		diff := s.pricingSearch.eastDifference
@@ -230,5 +299,91 @@ func (s *discountExtensionSearch) boundaryDistances() []domain.DeciKilo {
 		}
 	}
 	s.pricingSearch.toBoundary = dist
+	return dist
+}
+
+func (s *discountExtensionSearch) sameZone(from, to int) bool {
+	c := s.pricingSearch
+	if uint(from) >= uint(len(c.zoneBits)) || uint(to) >= uint(len(c.zoneBits)) {
+		return s.evaluator.zones != nil
+	}
+	return c.zoneBits[from]&c.zoneBits[to] != 0
+}
+
+// 電車特定区間運賃には補正後の両端とも区域内にあることが必要。
+// 入力の辺だけでは補正後の適否が分からないので、両端から区域に届く
+// 最短の延長を加えた時点で従来の枝刈りを通る候補はすべて残す。
+func (s *discountExtensionSearch) trainExtensionFloor(k domain.DeciKilo) int {
+	c := s.pricingSearch
+	// 市内の索引を使えないグラフでは、発着駅の置換を除外できない。
+	if s.evaluator.zones != nil && len(s.evaluator.zones.StationToZones) > 0 && c.zoneBits == nil {
+		return 0
+	}
+	if c.toTrain == nil {
+		c.toTrain = s.trainDistances()
+	}
+	for _, id := range []int{s.input[0], s.input[len(s.input)-1]} {
+		if c.toTrain[id] == math.MaxInt {
+			return math.MaxInt
+		}
+		k += c.toTrain[id]
+	}
+	return s.floor(k)
+}
+
+// 新幹線を含む運賃計算用の辺から発着可能な駅を拾い、延長できる物理辺を
+// 逆向きにたどる。発着駅が中心駅に変わり得る市内では全駅を起点に含める。
+func (s *discountExtensionSearch) trainDistances() []domain.DeciKilo {
+	type incoming struct {
+		from int
+		k    domain.DeciKilo
+	}
+	dist := make([]domain.DeciKilo, s.physical.NumStations())
+	reverse := make([][]incoming, len(dist))
+	for id := range dist {
+		dist[id] = math.MaxInt
+	}
+	for id := range dist {
+		for _, e := range s.graph.GetEdges(id) {
+			if e.IsTrainSpecificSection {
+				dist[id], dist[e.ToID] = 0, 0
+			}
+			// 連絡券の会社線部分はJRの距離に含めない。入力にだけ現れる仮想辺も
+			// 距離0でたどるが、区域に届かない接続駅は起点にしない。
+			if e.Company == domain.Other && s.options.DiscountID != "disability" {
+				reverse[e.ToID] = append(reverse[e.ToID], incoming{id, 0})
+			}
+		}
+		for _, e := range s.physical.GetEdges(id) {
+			if e.Company == domain.Other {
+				continue
+			}
+			k := s.addEdge(extensionDistance{}, e).minJR
+			reverse[e.ToID] = append(reverse[e.ToID], incoming{id, k})
+		}
+	}
+	bits := s.pricingSearch.zoneBits
+	var zones uint64
+	for id, mask := range bits {
+		if dist[id] == 0 {
+			zones |= mask
+		}
+	}
+	var queue []int
+	for id, d := range dist {
+		if d == 0 || id < len(bits) && bits[id]&zones != 0 {
+			dist[id] = 0
+			queue = append(queue, id)
+		}
+	}
+	for i := 0; i < len(queue); i++ {
+		v := queue[i]
+		for _, e := range reverse[v] {
+			if k := dist[v] + e.k; k < dist[e.from] {
+				dist[e.from] = k
+				queue = append(queue, e.from)
+			}
+		}
+	}
 	return dist
 }

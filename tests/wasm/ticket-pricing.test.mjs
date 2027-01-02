@@ -76,6 +76,20 @@ for (const mode of ['normal', 'cheapest', 'uncorrect']) {
     }
 }
 
+test('東京〜新大阪の最安計算は100km超の割引の会社条件を両年度で判定する', () => {
+    const stations = [...tokai, ...'三島 （東）新富士 静岡 掛川 浜松 豊橋 三河安城 名古屋 岐阜羽島 米原 京都 新大阪'.split(' ')];
+    for (const fareEdition of ['2026', '2028']) {
+        for (const [discountId, fare, applied] of [
+            ['zipangu30', 6230, true], ['student', 7120, true], ['otona30', 8910, false],
+            ['zipangu20', 7120, true], ['disability', 4450, true], ['otona05', 8910, false],
+        ]) {
+            const result = calculate(stations, { discountId, fareEdition, calculationMode: 'cheapest' });
+            assert.equal(result.error, undefined);
+            assert.deepEqual([result.data.fare, result.data.discountApplied], [fare, applied]);
+        }
+    }
+});
+
 test('身障（単独）は会社線を含む経路を分割前に拒否し、JR線内では計算する', () => {
     const fullPath = [
         ['野辺地', '青い森鉄道'], ['青森', 'オウウ'], ['新青森', ''],
@@ -183,6 +197,24 @@ test('北千住〜綾瀬の単独発着を拒否し、券ごとにJRと千代田
             const beyond = calculate([], { ...options, fullPath: path.slice(1) }).data;
             assert.equal(beyond.fare, 360);
             assert.equal(beyond.correctedDistances[0].eigyoKilo, 43);
+        }
+    }
+});
+
+test('名古屋から鶴舞への延長で折り返し控除が成立し、120km以下になる券を両方向で残す', () => {
+    const stations = ['磐田', '豊田町', '天竜川', '浜松', '豊橋', '三河安城', '名古屋'];
+    for (const fareEdition of ['2026', '2028']) {
+        for (const reverse of [false, true]) {
+            const path = reverse ? [...stations].reverse() : stations;
+            const fullPath = path.map(stationName => ({ stationName }));
+            const options = { fullPath, fareEdition, discountId: 'disability' };
+            const normal = calculate([], options).data;
+            assert.deepEqual([normal.totalEigyoKilo, normal.fare], [1201, 1150]);
+            const result = calculate([], { ...options, calculationMode: 'cheapest' });
+            assert.equal(result.error, undefined);
+            const ticket = result.data;
+            assert.deepEqual([ticket.totalEigyoKilo, ticket.fare], [1191, 990]);
+            assert.equal(reverse ? ticket.departureStation : ticket.arrivalStation, '鶴舞');
         }
     }
 });

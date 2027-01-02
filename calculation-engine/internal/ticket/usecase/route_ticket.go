@@ -87,7 +87,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 			if err := c.validateInputPath(candidate); err != nil {
 				return 0, err
 			}
-			res, _, err := c.evaluator.ExecuteWithOptions(candidate, "normal", singleStationOptions(options))
+			res, _, err := c.evaluateSegment(candidate, "normal", singleStationOptions(options))
 			if err != nil {
 				return 0, err
 			}
@@ -109,7 +109,7 @@ func (c *RouteTicketCalculator) calculatePresented(path []int, steps []ViaStep, 
 	if err := c.validateInputPath(corrected); err != nil {
 		return fare, nil, err
 	}
-	res, transformed, err := c.evaluator.ExecuteWithOptions(corrected, evaluationMode, singleStationOptions(options))
+	res, transformed, err := c.evaluateSegment(corrected, evaluationMode, singleStationOptions(options))
 	if err != nil {
 		return fare, nil, err
 	}
@@ -224,6 +224,7 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 	local := *c
 	c = &local
 	c.pricingSearch = newPricingSearchCache()
+	c.pricingSearch.evaluations = &extensionEvaluationCache{}
 	var rules *SpecificSectionCorrector
 	if discount := pricing.discount(); mode == "cheapest" && discount != nil && discount.MinEigyoKilo == 1000 {
 		rules = rule157CorrectorFor(c.edition2028)
