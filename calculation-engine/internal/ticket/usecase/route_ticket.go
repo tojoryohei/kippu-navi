@@ -287,7 +287,7 @@ func (c *RouteTicketCalculator) SplitWithPricing(steps []ViaStep, mode string, p
 		}
 		return false
 	}
-	fromEnd := rules != nil && opts.MaxSplits == 0 && inBoldArea(path[0]) && !inBoldArea(path[len(path)-1])
+	fromEnd := rules != nil && inBoldArea(path[0]) && !inBoldArea(path[len(path)-1])
 	plans, err := split.OptimizeFixedRouteWithFareLimit(len(target), func(i, j, maxFare int) (RouteSplitSegment, error) {
 		// 延長探索の短い券が続く場合にも、WASMでGCが進む機会を作る。
 		if runtime.GOARCH == "wasm" && rules != nil && (j-i)%64 == 1 {

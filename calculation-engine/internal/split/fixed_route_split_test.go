@@ -136,15 +136,31 @@ func TestLimitedFixedRouteSplitMatchesExhaustiveEnumeration(t *testing.T) {
 					costs[key] = key[1] - key[0]
 				}
 			}
-			got, err := OptimizeFixedRoute(n, func(i, j int) (RouteSplitSegment, error) {
-				calls[[2]int{i, j}]++
+			evaluate := func(i, j, maxFare int) (RouteSplitSegment, error) {
+				if limit == 1 && i != 0 && j != n-1 {
+					t.Fatalf("最大1分割で途中駅同士の区間を評価: %d〜%d", i, j)
+				}
 				if (i > 0 && i == forbidden) || (j < n-1 && j == forbidden) {
 					return RouteSplitSegment{}, domain.ErrInvalidPath
 				}
-				return RouteSplitSegment{DepartureStation: fmt.Sprint(i), ArrivalStation: fmt.Sprint(j), Fare: RouteFare{Fare: costs[[2]int{i, j}]}}, nil
+				fare := costs[[2]int{i, j}]
+				if fare > maxFare {
+					return RouteSplitSegment{}, ErrDominatedSegment
+				}
+				return RouteSplitSegment{DepartureStation: fmt.Sprint(i), ArrivalStation: fmt.Sprint(j), Fare: RouteFare{Fare: fare}}, nil
+			}
+			got, err := OptimizeFixedRoute(n, func(i, j int) (RouteSplitSegment, error) {
+				calls[[2]int{i, j}]++
+				return evaluate(i, j, math.MaxInt)
 			}, limit)
 			if err != nil {
 				t.Fatal(err)
+			}
+			for _, fromEnd := range []bool{false, true} {
+				bounded, err := OptimizeFixedRouteWithFareLimit(n, evaluate, nil, fromEnd, limit)
+				if err != nil || !reflect.DeepEqual(got, bounded) {
+					t.Fatalf("試行%d、最大分割数%d、着駅から=%v、枝刈り前=%v、枝刈り後=%v、エラー=%v", trial, limit, fromEnd, got, bounded, err)
+				}
 			}
 			minimum := math.MaxInt
 			var want []string
@@ -245,9 +261,9 @@ func TestFixedRouteFareLimitPreservesTies(t *testing.T) {
 		skipped := 0
 		plans, err := OptimizeFixedRouteWithFareLimit(4, func(i, j, maxFare int) (RouteSplitSegment, error) {
 			fare := (j - i) * 100
-			if maxSplits > 0 || i == 0 {
+			if i == 0 {
 				if maxFare != math.MaxInt {
-					t.Fatalf("枚数制限あり、または初回の区間に上限あり: %d", maxFare)
+					t.Fatalf("初回の区間に上限あり: %d", maxFare)
 				}
 			} else if maxFare != fare {
 				t.Fatalf("区間%d〜%dの上限=%d、期待値=%d", i, j, maxFare, fare)
@@ -261,7 +277,7 @@ func TestFixedRouteFareLimitPreservesTies(t *testing.T) {
 			}
 			return RouteSplitSegment{Fare: RouteFare{Fare: fare}}, nil
 		}, nil, false, maxSplits)
-		if err != nil || len(plans) != 3 || (maxSplits == 0 && skipped != 1) || (maxSplits > 0 && skipped != 0) {
+		if err != nil || len(plans) != 3 || skipped != 1 {
 			t.Fatalf("分割上限=%d、省略=%d、同額案=%v、エラー=%v", maxSplits, skipped, plans, err)
 		}
 	}

@@ -60,7 +60,8 @@ func TestProgressDoesNotCompleteOnEvaluationError(t *testing.T) {
 			}
 			return RouteSplitSegment{}, failure
 		}, func(p Progress) { events = append(events, p) }, func() time.Time { return now }, limit)
-		if !errors.Is(err, failure) || len(events) != 2 || events[0].Completed != 0 || events[1].Completed != 1 || events[1].Phase != "calculating" {
+		// 最初の区間について全枚数の遷移を処理したところで次の区間が失敗する。
+		if !errors.Is(err, failure) || len(events) != 2 || events[0].Completed != 0 || events[1].Completed != limit+1 || events[1].Phase != "calculating" {
 			t.Fatalf("エラー=%v 進捗通知=%+v", err, events)
 		}
 	}
